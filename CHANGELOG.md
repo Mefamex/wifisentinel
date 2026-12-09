@@ -12,6 +12,23 @@
 
 ---
 
+## Unreleased - fixes from the first Windows report (issue #3)
+
+- **Fix :** Windows `netsh` state `disconnected` was read as connected; exact match now (`connected`, `bağlı`, `bağlandı`).
+- **Fix :** `settings show` lists every setting (some keys were missing).
+- **Fix :** after a disconnect `status --json` shows an empty SSID instead of `"\"\""`; human output prints `(none)`.
+- **Fix :** `go install ...@vX.Y.Z` builds report the real version.
+- **Docs :** README needs Go 1.27+; clone folder is `wifisentinel`.
+- **Pending (contributor PRs, not merged yet) :** reconnect with default config (#4), `duration_ms` unit (#1), Windows build/BSSID/RSSI (#2), hermetic CLI tests (#5).
+
+## Unreleased - update check (J1)
+
+- **Update check :** GitHub Releases check once per 24h; only when healthy; never installs; runs inside `run` too (not in `once`); `update`, `version --check`, `update_check_enabled`, `WIFISENTINEL_UPDATE_CHECK_ENABLED`, `WIFISENTINEL_UPDATE_URL` (hidden testing). Failure is silent in daemon; `update` reports why it could not check.
+
+## Unreleased - replace-run design
+
+- **Docs :** Add proposed `replace-run` spec + decision record for explicit `wifisentinel run --replace`, last-run-wins single instance, graceful stop + lock handoff, shipped launchers, concurrency + shutdown + rate-limit + test + verification + release checklist. **Not implemented; no runtime/launcher changes in this docs-only phase.** Currently shipped `run`, `once`, no-args read-only, `ErrAlreadyRunning`, and launchers calling `run` remain unchanged.
+
 ## 2026-12-09 | v0.1.1 | working engine, safe CLI and clean public history
 
 - **Breaking Change — CLI naming :** Primary commands are `run`, `once`, `probe`, `status`, `paths`, `priority`, `settings`, `logs`, `doctor`, `reconnect`, `version`, `help`, `update`. `settings` uses `show`, `set`, `preset`, `init`, `keys`. `settings set key value` or `key=value`. `logs export`. `logs --export`, `settings --edit`, `settings --preset`, `settings --show`, `--once`, `--probe`, `--current`, `--daemon`, `--help`, `--version` remain hidden aliases. `--redact-level` accepted for `logs export`, `--level` preferred.
@@ -23,7 +40,3 @@
 - **Docs :** rewritten README + Turkish README, conventions docs, features, standards, corrected CHANGELOG/TODO, honest verification.
 - **Security :** removed tracked build artifacts; no personal paths; `check-leaks`; hooks + CI gitleaks; `plan.md` private; `.env` removed.
 - **Removed :** `.env.example`, `wifisentinel.desktop` at root (moved to `launchers/linux/`), tracked `wifisentinel` binary, `.gitignore` Python/Node scaffolding, `cmd/wifisentinel/commands`.
-
-## Unreleased — update check (J1)
-
-- **Update check :** GitHub Releases check once per 24h; only when healthy; never installs; `update`, `version --check`, `update_check_enabled`, `WIFISENTINEL_UPDATE_CHECK_ENABLED`, `WIFISENTINEL_UPDATE_URL` (hidden testing). Failure is silent in daemon; `update` reports why it could not check.

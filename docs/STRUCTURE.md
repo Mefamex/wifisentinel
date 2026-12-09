@@ -17,8 +17,9 @@
     - archive/           # (optional) monthly/yearly
     - features/          # per-feature current-state docs + index
     - standards/         # rulebooks from mfmx-project-conventions
+    - superpowers/specs/ # proposed + implemented design specs; check current-state docs for verified status
 - internal/
-    - buildinfo/         # version/commit/date injected at link time
+    - buildinfo/         # version/commit/date: link-time -X, else go install module version
     - cli/               # command table, help, settings, run, logs, doctor, update
     - config/            # schema, env > file > defaults, Secret, presets, template
     - contract/          # `paths --json`, `status --json`, shared types

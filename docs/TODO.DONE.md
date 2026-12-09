@@ -12,12 +12,33 @@
 
 ---
 
+### [2026-12-09 21:39 +03:00] - Replace-run design (docs only, not implemented)
+- **Changes:** opencode (session `ses_da445abfcffeiGDn78GNpJ8C2g`, driven by Mefamex) wrote the last-run-wins design: `docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`, `docs/ASKED/replace-run.md`, `docs/ASK.md` S7, `docs/NOTES.md`, `docs/TODO.md` item 13, `CHANGELOG.md` Unreleased. An independent opencode subagent recheck found 8 wording errors (lock path, launcher line, `PRE_PUSH_CHECKLIST.md` path, `stopped` vs `Stopped`, goreleaser remote publish, ...); all fixed in the docs. No Go or launcher file changed.
+- **Finding kept for later:** `wifisentinel run --replace` today is **not rejected**; `cmdRun` ignores extra args and starts a normal `run`. The implementation must parse the flag and test it.
+- **Verification:** `make check -> 34 PASS, 0 FAIL`; `git diff --check -> 0`; `dist/` empty. The opencode session then stopped at 22:30 (free-model limit, then "Compaction summary reached the output token limit").
+
+### [2026-12-09 21:24 +03:00] - Empty SSID + startup log key (issue #3)
+- **Changes:** `logx.SafeSSID("")` returns `""` (was `"\"\""`, so `status --json` showed a quoted empty string after a disconnect); human `status`/`once` print `(none)`; daemon start log key `version_state` -> `state`. Commit `20a3713`.
+- **Verification:** `go test -race -count=1 ./... -> ok`; CI run 48373441385 success. Re-tested on Windows by MERCANX25 (issue #3).
+
+### [2026-12-09 20:07 +03:00] - `settings show` lists every key (issue #3)
+- **Changes:** hand-written field list replaced by a loop over `config.Keys()` + `currentValue`; new `settings_show_test.go` (reads `ErrOut`, because human output goes to stderr via `App.printf`). Commit `44f0a87`. README / README.tr: Go 1.27+ and lowercase clone folder (`6720bba`).
+- **Verification:** `go test ./internal/cli -count=1 -> ok`; CI runs 48357708647 and 48357394955 success.
+
+### [2026-12-09 20:05 +03:00] - Daemon update check (J1 finished)
+- **Changes:** opencode (detailed brief, model `opencode/seaglass-alpha-free`) added `flow.Options.UpdateCheck`; the daemon checks GitHub Releases once per 24h, only while `Healthy`, only if `update_check_enabled`, never in `once`; logs Info "update available", errors at Debug. `internal/cli/run.go` wires `update.Check`. Tests: `TestDaemonUpdateCheckOncePerDayWhenHealthy`, `...Disabled`, `...SkippedInOnce`. Diff reviewed by the Claude orchestrator before commit `bbcad15`.
+- **Verification:** `go test -race -count=1 ./internal/flow ./internal/cli -> ok`; `GOOS=windows go vet ./...`, `GOOS=darwin go vet ./...` clean; CI run 48357275471 success.
+
+### [2026-12-09 19:54 +03:00] - `internal/wifi` parser tests + netsh fix
+- **Changes:** opencode (detailed brief) added `cmd_test.go`, `adapter_linux_test.go`, `adapter_windows_test.go`, `adapter_darwin_test.go` (10 tests) and `isConnectedState` in `adapter_windows.go`: `strings.Contains(state, "connected")` also matched `"disconnected"`; now exact match on `connected` / `bağlı` / `bağlandı`. opencode also checked the Windows/Darwin tests on Linux in a scratch copy (build tags removed). Commit `00c4b2e`.
+- **Verification:** `go test -count=1 ./internal/wifi -> ok`; `GOOS=windows go test -c -o /dev/null ./internal/wifi`, same for darwin -> builds; CI run 48354954549 success.
+
 ### [2026-12-09 18:55 +03:00] - CI green on all OSes + version fallback
 - **Changes:** `config_test` skips POSIX 0600 check on Windows; `TestDaemonSingleInstance` waits for the background daemon before TempDir cleanup (macOS race); `release.yml` YAML fixed (`fallback: make` in a plain scalar broke parsing, so every push showed a failed Release run); `buildinfo.Version` default 0.1.1 + `go install ...@vX.Y.Z` reads the module version.
 - **Verification:** GitHub Actions CI run 48339800341: 6/6 jobs success (ubuntu, windows, macos, cross-compile, gitleaks, checks); `go test -count=1 ./... -> ok`.
 
-### [2026-12-09 03:30 +03:00] - v0.1.1 released (clean history)
-- **Changes:** History squashed to one commit, old v0.1.0 tag/release removed, `v0.1.1` published with 6 archives + `checksums.txt` (decision A in `docs/ASK.md` S1).
+### [2026-12-09 05:23 +03:00] - v0.1.1 released (clean history)
+- **Changes:** History squashed to one commit, old v0.1.0 tag/release removed, `v0.1.1` published with 6 archives + `checksums.txt` (decision A in `docs/ASK.md` S1; Mefamex: "A seçeneği tabiki"). Done by the Claude orchestrator in night mode after the opencode rework (`147fec7` local) was reviewed.
 - **Verification:** `gh release view v0.1.1` lists 6 archives + checksums.txt.
 
 ### [2026-12-09 05:02 +03:00] — Feedback-driven rework + verification

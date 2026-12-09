@@ -46,6 +46,25 @@
 - **A:** Read-only summary + hint + Enter-pause on double-click (V6). **Recommendation.**
 - **B:** Start `run`.
 - **Developer Answer:** A (Mefamex, 2026-12-09).
+- **Revision 2026-12-09:** No-args remains unchanged. Separate shipped launcher + last-run-wins replacement for `wifisentinel run` is tracked in S7; currently shipped launchers call `run`, target change would rewire them to `run --replace`, not start no-args.
+
+### S7 - Tekrar run + ayrı starter + last-run-wins?
+- **Context:** `run` currently returns `ErrAlreadyRunning` when `lockfile.Acquire` finds an active instance; exit code `4`. Single instance exists; no restart/replace. Separate shipped launchers `wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel.desktop`, `wifisentinel-launcher.sh` exist and call `run`.
+- **User Goal:** Only one sentinel; no two processes blocking each other; newly launched run stops first + takes its place; end user will not click `restart`. Two files conceptually: main app + separate double-click starter; starter shows active process in visible terminal.
+- **Option A:** Keep reject; stop old manually.
+- **Option B (recommended target):** `wifisentinel run --replace`; last-run-wins; gracefully stop matching currently running `run`; wait lock release; start new; plain `run` remains reject. Reuse shipped launcher; rewire `run`→`run --replace`. No hard kill; no wrong-instance kill; no raw `.exe` if shipped `.cmd` is sufficient; no `wifisentinel-start` if shipped launcher satisfies requirement.
+- **Option C:** Change plain `run` re-run to auto replace. Simpler user command, but breaks existing contract + accidental takeover; not recommended.
+- **Option D:** `restart`, `restart-in-place`, original cwd/exe/args/env restart, force kill, separate extra `wifisentinel-start` in addition to shipped launcher, `once` replace, no-args raw app replace. Out of scope.
+- **Concurrency + Safety:** Atomic `Acquire`; matching `instanceID`; stop request token; verified identity; serialized concurrent replacement; stop timeout no second; no overlap; no wrong-instance stop; graceful `ctx` cancellation; `EnsureRadioOn`; final `saveRuntime`; `machine.json`; `runtime.json`; `lock.Close`; no writes after lock release; persisted state accuracy; in-memory `lastUpdateCheck`, keepalive, reminder, profile, `RateLimiter` reset; hourly rate-limit safety must be preserved/tested or explicitly changed. Current repo has no such replace implementation.
+- **Location:** Same resolved `paths.LockFile`, same OS user. `contract.Resolve` per-user paths; `WIFISENTINEL_CONFIG`; working directory not restart location. Original location restart requires separate design.
+- **Developer Answer:** User requested last-run-wins + separate double-click starter; agent recommendation is Option B; scoped `--replace`, shipped-launcher reuse, no hard kill, no restart-in-place, plain `run` unchanged. **Docs-only; implementation not started.** Full explicit steps + test matrix + multi-perspective recheck + release + clean `dist`: [`docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`](./superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md); decision log [`docs/ASKED/replace-run.md`](./ASKED/replace-run.md).
+- **Status:** Direction B accepted by Mefamex (2026-12-09 20:53, "tamam kodlamadan md dosyalarını tamamen güncelle"); docs written; implementation not started (`docs/TODO.md` item 13).
+
+### S8 - Contributor PR'ları (#1, #2, #4, #5) main'e alınsın mı?
+- **Context:** MERCANX25 tested v0.1.1 on real Windows 11 (issue #3) and opened 4 small PRs with tests. All mergeable; #2 rebased onto `00c4b2e`. Fork CI runs wait for approval (`action_required`). Agent tooling refused to merge fork PRs without the owner's explicit yes.
+- **Option A:** Approve CI, merge all four (squash), then run `go vet` + `go test -race` on `main` and reply on issue #3. **Recommended:** #4 fixes a critical default-config bug.
+- **Option B:** Merge only #4 and #1 now; review #2 and #5 later.
+- **Developer Answer:** Pending (asked 2026-12-09 ~21:30).
 
 ---
 
@@ -61,6 +80,7 @@ Decisions applied per instructions; not yet approved/rejected.
 | 2026-12-09 | V4 task runner | Makefile only | Simplicity | Pending |
 | 2026-12-09 | V5 CLI | `run/once/probe/status/paths/priority/settings/logs/doctor/reconnect/version/help/open/update`; `settings show|set|preset|init|keys`; `logs export`; hidden aliases `--daemon --once --probe --current --version -v --help -h logs--export settings--edit key=value settings--preset settings--show`; `--level` + `--redact-level` | One mental model | Pending |
 | 2026-12-09 | V6 no-args | Read-only summary + hint + pause; launchers call `run` | No network touch | Pending |
+| 2026-12-09 | replace-run | Target `run --replace`, last-run-wins, graceful stop, reuse shipped launchers, plain `run` unchanged; preserve/test rate limits; no hard kill / restart-in-place | Single instance + safety; not implemented | Pending |
 | 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher per review | Public + user | Pending |
 | 2026-12-09 | V8 max_retries | Keep name; semantic same-network L7 recovery; `+2` removed; failover threshold `max_retries`; Bash→Go map; probe count corrected to 4 (3 in example) | Consistency | Pending |
 | 2026-12-09 | V9 .env | `.env.example` removed; no `.env`; no secrets | No secrets | Pending |
@@ -90,6 +110,7 @@ Decisions applied per instructions; not yet approved/rejected.
 ## 4. Decided Gate
 
 - **platform-order:** Linux verified; Windows/macOS experimental; no remote without approval → `docs/ASKED/platform-order.md`
+- **replace-run:** explicit `run --replace`; last-run-wins; gracefully replace current `run`; shipped launcher; plain `run` rejects; no hard kill; no restart-in-place; not implemented → `docs/ASKED/replace-run.md`
 - **cli-naming:** `run` + hidden aliases → `docs/ASKED/cli-naming.md` (if created)
 - **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown → `docs/ASKED/portal-safety.md` (if created)
 - **log-safety:** SafeSSID + redaction + untrusted + no secrets → `docs/ASKED/log-safety.md` (if created)
