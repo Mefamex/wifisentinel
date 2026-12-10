@@ -395,3 +395,36 @@ func TestSlowRetryBackoffDoubling(t *testing.T) {
 		t.Fatalf("cap 4h got %s", got)
 	}
 }
+
+// With no ssid configured, losing the link must reconnect to the network we
+// were last connected to, not idle in "no wireless connection".
+func TestLinkLostWithoutConfiguredSSIDReconnectsLastNetwork(t *testing.T) {
+	m := New(testCfg()) // cfg.SSID == ""
+	at := time.Unix(0, 0)
+	m.Observe(healthyObs("Home", at))
+	m.Observe(healthyObs("Home", at.Add(15*time.Second)))
+
+	lost := Observation{At: at.Add(30 * time.Second), Link: wifi.LinkStatus{}, L2OK: false, L3OK: false}
+	d := m.Observe(lost)
+	if !hasKind(d, ActionConnect) {
+		t.Fatalf("want connect action after link loss, got state=%s actions=%v", d.State, d.Actions)
+	}
+	for _, a := range d.Actions {
+		if a.Kind == ActionConnect && a.SSID != "Home" {
+			t.Fatalf("connect target = %q, want last network %q", a.SSID, "Home")
+		}
+	}
+}
+
+// Never connected since start and no ssid configured: nothing to reconnect to.
+func TestLinkLostWithoutAnyKnownNetworkWaits(t *testing.T) {
+	m := New(testCfg())
+	at := time.Unix(0, 0)
+	d := m.Observe(Observation{At: at, Link: wifi.LinkStatus{}, L2OK: false, L3OK: false})
+	if len(d.Actions) != 0 {
+		t.Fatalf("want no actions without any known network, got %v", d.Actions)
+	}
+	if d.State != Disconnected {
+		t.Fatalf("want disconnected, got %s", d.State)
+	}
+}

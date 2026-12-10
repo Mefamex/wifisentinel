@@ -195,6 +195,12 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 	if connected && (target == "" || strings.EqualFold(current, target)) {
 		return Decision{}, false
 	}
+	// With no configured ssid the target is "the currently connected
+	// network". Once the link drops there is no current network, so fall back
+	// to the last network we were connected to instead of waiting forever.
+	if target == "" && !connected {
+		target = m.lastSSID
+	}
 
 	if target == "" {
 		m.state = Disconnected
