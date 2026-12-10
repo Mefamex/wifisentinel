@@ -37,14 +37,14 @@ type L7Result struct {
 
 // Result is a complete layered measurement.
 type Result struct {
-	Link     wifi.LinkStatus `json:"link"`
-	L2OK     bool            `json:"l2_ok"`
-	L3OK     bool            `json:"l3_ok"`
-	L7       L7Result        `json:"l7"`
-	Layers   contract.Layers `json:"layers"`
-	At       time.Time       `json:"at"`
-	Duration time.Duration   `json:"duration_ms"`
-	Err      string          `json:"err"`
+	Link       wifi.LinkStatus `json:"link"`
+	L2OK       bool            `json:"l2_ok"`
+	L3OK       bool            `json:"l3_ok"`
+	L7         L7Result        `json:"l7"`
+	Layers     contract.Layers `json:"layers"`
+	At         time.Time       `json:"at"`
+	DurationMS int64           `json:"duration_ms"`
+	Err        string          `json:"err"`
 }
 
 // Run measures L2, L3 and L7 in order. It never modifies the network.
@@ -88,7 +88,7 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 		res.L7 = L7Result{Kind: KindSkipped, Detail: "L2/L3 not ready"}
 		res.Layers.L7DNS = "skipped"
 		res.Layers.L7HTTP = "skipped"
-		res.Duration = time.Since(start)
+		res.DurationMS = time.Since(start).Milliseconds()
 		return res, nil
 	}
 
@@ -96,7 +96,7 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 		res.L7 = L7Result{Kind: KindDNSDead, Err: err.Error(), Detail: "DNS resolution failed"}
 		res.Layers.L7DNS = "dead"
 		res.Layers.L7HTTP = "skipped"
-		res.Duration = time.Since(start)
+		res.DurationMS = time.Since(start).Milliseconds()
 		return res, nil
 	}
 	res.Layers.L7DNS = "ok"
@@ -114,7 +114,7 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 		res.Layers.L7HTTP = string(l7.Kind)
 	}
 
-	res.Duration = time.Since(start)
+	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
 }
 
