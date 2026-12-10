@@ -12,6 +12,11 @@
 
 ---
 
+### [2026-12-10 23:56 +03:00] - Contributor PRs #4, #1, #5, #2 merged
+- **Changes:** Squash-merged MERCANX25's fixes from the Windows 11 report (issue #3): `4582e1d` default config (`ssid` empty) now reconnects to the last connected network after the link drops (cooldown and portal guards still apply); `e13c4c0` `probe --json` `duration_ms` is milliseconds (`DurationMS int64`); `4a74ce4` CLI tests use an isolated `TestMain` home and unset `WIFISENTINEL_*`; `d54e64f` Windows `windowsBuild()` reads the build (3rd field), `AP BSSID` parsed, real `Rssi` used before the `Signal %` estimate.
+- **Review:** each diff read line by line; no workflow or packaging files touched; all four merged together on a temp branch first; reverting only the #4 fix makes its new test fail (test is real).
+- **Verification:** fork CI runs approved: 48353739942, 48378588709, 48358154058, 48358409238 all success. On merged `main` (`d54e64f`, code identical to the tested branch): `gofmt -l` empty; `go vet ./...` linux/windows/darwin clean; `go test -race -count=1 ./... -> ok`; `make check -> 34 PASS, 0 FAIL`.
+
 ### [2026-12-09 21:39 +03:00] - Replace-run design (docs only, not implemented)
 - **Changes:** opencode (session `ses_da445abfcffeiGDn78GNpJ8C2g`, driven by Mefamex) wrote the last-run-wins design: `docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`, `docs/ASKED/replace-run.md`, `docs/ASK.md` S7, `docs/NOTES.md`, `docs/TODO.md` item 13, `CHANGELOG.md` Unreleased. An independent opencode subagent recheck found 8 wording errors (lock path, launcher line, `PRE_PUSH_CHECKLIST.md` path, `stopped` vs `Stopped`, goreleaser remote publish, ...); all fixed in the docs. No Go or launcher file changed.
 - **Finding kept for later:** `wifisentinel run --replace` today is **not rejected**; `cmdRun` ignores extra args and starts a normal `run`. The implementation must parse the flag and test it.

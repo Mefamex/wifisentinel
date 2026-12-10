@@ -19,7 +19,10 @@
 - **Fix :** after a disconnect `status --json` shows an empty SSID instead of `"\"\""`; human output prints `(none)`.
 - **Fix :** `go install ...@vX.Y.Z` builds report the real version.
 - **Docs :** README needs Go 1.27+; clone folder is `wifisentinel`.
-- **Pending (contributor PRs, not merged yet) :** reconnect with default config (#4), `duration_ms` unit (#1), Windows build/BSSID/RSSI (#2), hermetic CLI tests (#5).
+- **Fix (#4) :** with the default config (no `ssid` set) `run` now reconnects to the last network after the link drops; before, it only logged "no wireless connection". Thanks MERCANX25.
+- **Fix (#1) :** `probe --json` `duration_ms` is milliseconds (was nanoseconds).
+- **Fix (#2) :** Windows: correct build number (24H2+ location check works), `AP BSSID` read, real `Rssi` in dBm.
+- **Tests (#5) :** CLI tests no longer read your real wifisentinel state.
 
 ## Unreleased - update check (J1)
 

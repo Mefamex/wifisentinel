@@ -64,7 +64,7 @@
 - **Context:** MERCANX25 tested v0.1.1 on real Windows 11 (issue #3) and opened 4 small PRs with tests. All mergeable; #2 rebased onto `00c4b2e`. Fork CI runs wait for approval (`action_required`). Agent tooling refused to merge fork PRs without the owner's explicit yes.
 - **Option A:** Approve CI, merge all four (squash), then run `go vet` + `go test -race` on `main` and reply on issue #3. **Recommended:** #4 fixes a critical default-config bug.
 - **Option B:** Merge only #4 and #1 now; review #2 and #5 later.
-- **Developer Answer:** Pending (asked 2026-12-09 ~21:30).
+- **Developer Answer:** A, after careful review (Mefamex, 2026-12-10: "eğer uygunsa pr'ları main'e alabilirsin. ama dikkatli ol. tek tek incele detaylıca"). Merged `4582e1d`, `e13c4c0`, `4a74ce4`, `d54e64f`.
 
 ---
 
