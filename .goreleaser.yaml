@@ -5,10 +5,8 @@ before:
   hooks:
     - go mod tidy
 
-# Common build settings are repeated per OS so each archive can carry its
-# matching launcher.
-common_env: &common_env
-  CGO_ENABLED: "0"
+# Build settings are repeated per OS so each archive can carry its matching
+# launcher.
 
 builds:
   - id: wifisentinel-linux

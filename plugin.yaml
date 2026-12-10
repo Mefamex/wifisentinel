@@ -5,7 +5,7 @@
 schema_version: 1
 id: wifisentinel
 name: WiFi Sentinel
-version: 0.1.1
+version: 0.1.2
 description: "Evrensel Wi-Fi bağlantı koruyucu, captive portal uyumlu kurtarma, failover ve öncelik yöneticisi."
 platforms: [linux] # windows ve darwin deneysel; yalnız test edilen GOOS eklenir
 

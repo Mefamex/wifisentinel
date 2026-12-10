@@ -12,25 +12,23 @@
 
 ---
 
-## Unreleased - fixes from the first Windows report (issue #3)
+## Unreleased - replace-run design
 
+- **Docs :** Add proposed `replace-run` spec + decision record for explicit `wifisentinel run --replace`, last-run-wins single instance, graceful stop + lock handoff, shipped launchers, concurrency + shutdown + rate-limit + test + verification + release checklist. **Not implemented; no runtime/launcher changes in this docs-only phase.** Currently shipped `run`, `once`, no-args read-only, `ErrAlreadyRunning`, and launchers calling `run` remain unchanged.
+
+## 2026-12-11 | v0.1.2 | reconnect with default config + Windows fixes
+
+- **Upgrade note :** if you run with the default config (no `ssid` set), please update: v0.1.1 never reconnected after the link dropped.
+- **Fix (#4, important) :** with the default config (no `ssid` set) `run` now reconnects to the last network after the link drops; before, it only logged "no wireless connection". Thanks MERCANX25.
 - **Fix :** Windows `netsh` state `disconnected` was read as connected; exact match now (`connected`, `bağlı`, `bağlandı`).
 - **Fix :** `settings show` lists every setting (some keys were missing).
 - **Fix :** after a disconnect `status --json` shows an empty SSID instead of `"\"\""`; human output prints `(none)`.
 - **Fix :** `go install ...@vX.Y.Z` builds report the real version.
 - **Docs :** README needs Go 1.27+; clone folder is `wifisentinel`.
-- **Fix (#4) :** with the default config (no `ssid` set) `run` now reconnects to the last network after the link drops; before, it only logged "no wireless connection". Thanks MERCANX25.
 - **Fix (#1) :** `probe --json` `duration_ms` is milliseconds (was nanoseconds).
 - **Fix (#2) :** Windows: correct build number (24H2+ location check works), `AP BSSID` read, real `Rssi` in dBm.
 - **Tests (#5) :** CLI tests no longer read your real wifisentinel state.
-
-## Unreleased - update check (J1)
-
 - **Update check :** GitHub Releases check once per 24h; only when healthy; never installs; runs inside `run` too (not in `once`); `update`, `version --check`, `update_check_enabled`, `WIFISENTINEL_UPDATE_CHECK_ENABLED`, `WIFISENTINEL_UPDATE_URL` (hidden testing). Failure is silent in daemon; `update` reports why it could not check.
-
-## Unreleased - replace-run design
-
-- **Docs :** Add proposed `replace-run` spec + decision record for explicit `wifisentinel run --replace`, last-run-wins single instance, graceful stop + lock handoff, shipped launchers, concurrency + shutdown + rate-limit + test + verification + release checklist. **Not implemented; no runtime/launcher changes in this docs-only phase.** Currently shipped `run`, `once`, no-args read-only, `ErrAlreadyRunning`, and launchers calling `run` remain unchanged.
 
 ## 2026-12-09 | v0.1.1 | working engine, safe CLI and clean public history
 
