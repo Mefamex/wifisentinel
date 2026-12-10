@@ -73,7 +73,7 @@ Apply order from the review. Each item has verification.
 
 ## 4. Backlog
 
-- [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser.
+- [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run worked for v0.1.2; a local check is still missing.)
 - [ ] `staticcheck` + `gocyclo` scans.
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.

@@ -12,6 +12,10 @@
 
 ---
 
+### [2026-12-11 00:20 +03:00] - v0.1.2 released
+- **Changes:** `4c16fde` version 0.1.2 (`buildinfo`, `plugin.yaml`), CHANGELOG section, removed the unknown top-level `common_env` key from `.goreleaser.yaml`. Annotated tag `v0.1.2`; the tag-triggered `release.yml` (GoReleaser) published 6 archives + `checksums.txt` (first successful CI release; v0.1.1 was uploaded by hand). Release notes replaced with a readable summary. Mefamex approved ("benim yerime de onları sen yap. hallet her şeyi").
+- **Verification:** CI 4c16fde success; release run 48649415261 success; `gh release download v0.1.2` + `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.1.2, `update` -> "v0.1.2 is up to date", `strings | grep -cE '/home/|/mnt/'` -> 0; Windows zip has `.exe` + `.cmd`, darwin tar has `.command`. Local `make dist VERSION=0.1.2` also built and verified as a fallback.
+
 ### [2026-12-10 23:56 +03:00] - Contributor PRs #4, #1, #5, #2 merged
 - **Changes:** Squash-merged MERCANX25's fixes from the Windows 11 report (issue #3): `4582e1d` default config (`ssid` empty) now reconnects to the last connected network after the link drops (cooldown and portal guards still apply); `e13c4c0` `probe --json` `duration_ms` is milliseconds (`DurationMS int64`); `4a74ce4` CLI tests use an isolated `TestMain` home and unset `WIFISENTINEL_*`; `d54e64f` Windows `windowsBuild()` reads the build (3rd field), `AP BSSID` parsed, real `Rssi` used before the `Signal %` estimate.
 - **Review:** each diff read line by line; no workflow or packaging files touched; all four merged together on a temp branch first; reverting only the #4 fix makes its new test fail (test is real).
