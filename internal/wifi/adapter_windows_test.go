@@ -199,3 +199,68 @@ func TestNormalizeNetshKey(t *testing.T) {
 		})
 	}
 }
+
+// Captured from `netsh wlan show interfaces` on Windows 11 (build 26300),
+// identifying values replaced. Newer builds print "AP BSSID" and "Rssi".
+const netshInterfacesWin11 = `
+There is 1 interface on the system:
+
+    Name                   : Wi-Fi
+    Description            : Intel(R) Wi-Fi 6 AX201 160MHz
+    State                  : connected
+    SSID                   : ExampleNet
+    AP BSSID               : 02:00:00:00:00:02
+    Band                   : 2.4 GHz
+    Signal                 : 90%
+    Rssi                   : -46
+    Profile                : ExampleNet
+`
+
+func TestParseNetshInterfacesAPBSSIDAndRSSI(t *testing.T) {
+	block := firstInterfaceBlock(netshInterfacesWin11)
+	if got := block["bssid"]; got != "02:00:00:00:00:02" {
+		t.Errorf("bssid = %q, want value from \"AP BSSID\"", got)
+	}
+	if dbm, ok := parseRSSI(block["rssi"]); !ok || dbm != -46 {
+		t.Errorf("rssi = %d, %v; want -46, true", dbm, ok)
+	}
+}
+
+func TestParseRSSI(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"-46", -46, true},
+		{" -90 ", -90, true},
+		{"", 0, false},
+		{"0", 0, false},
+		{"46", 0, false},
+		{"-200", 0, false},
+		{"n/a", 0, false},
+	}
+	for _, c := range cases {
+		got, ok := parseRSSI(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("parseRSSI(%q) = %d, %v; want %d, %v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestParseWindowsBuild(t *testing.T) {
+	cases := map[string]int{
+		"\r\nMicrosoft Windows [Version 10.0.26100.1742]\r\n": 26100,
+		"Microsoft Windows [Version 10.0.26300.9974]":         26300,
+		"Microsoft Windows [Version 10.0.22631.4602]":         22631,
+		"Microsoft Windows [Sürüm 10.0.26100.2605]":           26100,
+		"Microsoft Windows [Version 10.0.19045]":              19045,
+		"garbage":                                             0,
+		"":                                                    0,
+	}
+	for in, want := range cases {
+		if got := parseWindowsBuild(in); got != want {
+			t.Errorf("parseWindowsBuild(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

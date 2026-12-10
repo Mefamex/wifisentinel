@@ -44,7 +44,9 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	status.SSID = block["ssid"]
 	status.BSSID = block["bssid"]
 	status.Connected = isConnectedState(block["state"]) && status.SSID != ""
-	if pct := parsePercent(block["signal"]); pct >= 0 {
+	if dbm, ok := parseRSSI(block["rssi"]); ok {
+		status.RSSIDBM = dbm
+	} else if pct := parsePercent(block["signal"]); pct >= 0 {
 		status.RSSIDBM = ApproxDBMFromPercent(pct)
 	}
 	radio := strings.ToLower(block["radio"])
@@ -137,8 +139,11 @@ func normalizeNetshKey(key string) string {
 		return "state"
 	case key == "ssid":
 		return "ssid"
-	case key == "bssid":
+	case key == "bssid" || key == "ap bssid":
+		// Recent Windows builds label the field "AP BSSID".
 		return "bssid"
+	case key == "rssi":
+		return "rssi"
 	case key == "signal" || key == "sinyal":
 		return "signal"
 	case key == "radio status" || key == "radyo durumu":
@@ -164,14 +169,43 @@ func windowsBuild() int {
 	if err != nil {
 		return 0
 	}
-	// Microsoft Windows [Version 10.0.26100.1742]
-	start := strings.LastIndex(out, ".")
-	end := strings.Index(out[start+1:], "]")
-	if start < 0 || end < 0 {
+	return parseWindowsBuild(out)
+}
+
+// parseWindowsBuild extracts the build number (third component) from `ver`
+// output such as "Microsoft Windows [Version 10.0.26100.1742]" -> 26100.
+// The last component is the revision (UBR), not the build.
+func parseWindowsBuild(out string) int {
+	open := strings.LastIndex(out, "[")
+	if open < 0 {
 		return 0
 	}
-	n, _ := strconv.Atoi(out[start+1 : start+1+end])
+	rest := out[open+1:]
+	if end := strings.Index(rest, "]"); end >= 0 {
+		rest = rest[:end]
+	}
+	fields := strings.Fields(rest)
+	if len(fields) == 0 {
+		return 0
+	}
+	parts := strings.Split(fields[len(fields)-1], ".")
+	if len(parts) < 3 {
+		return 0
+	}
+	n, err := strconv.Atoi(parts[2])
+	if err != nil {
+		return 0
+	}
 	return n
+}
+
+// parseRSSI parses the "Rssi" field (dBm) that newer netsh versions print.
+func parseRSSI(s string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n >= 0 || n < -120 {
+		return 0, false
+	}
+	return n, true
 }
 
 func (a *windowsAdapter) VisibleSSIDs(ctx context.Context, device string) ([]string, error) {
