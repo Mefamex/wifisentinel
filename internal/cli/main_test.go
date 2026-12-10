@@ -1,0 +1,37 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+// testRoot is an isolated home for the whole package. CLI tests must not read
+// or write the developer's real config, runtime state or logs: a previous
+// `wifisentinel run` on the same machine would otherwise change what
+// `status --json` reports.
+var testRoot string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "ws")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "create test root:", err)
+		os.Exit(1)
+	}
+	testRoot = dir
+
+	// Drop developer overrides such as WIFISENTINEL_SSID or WIFISENTINEL_CONFIG.
+	for _, kv := range os.Environ() {
+		if name, _, ok := strings.Cut(kv, "="); ok && strings.HasPrefix(name, "WIFISENTINEL_") {
+			os.Unsetenv(name)
+		}
+	}
+	for _, name := range []string{"HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"} {
+		os.Setenv(name, dir)
+	}
+
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}

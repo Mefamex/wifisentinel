@@ -44,6 +44,11 @@ func TestHelpListsCommands(t *testing.T) {
 		}
 	}
 	for _, line := range strings.Split(errOut, "\n") {
+		// "On this machine" lines print real paths whose length depends on
+		// the user's home directory, not on the help layout.
+		if strings.Contains(line, testRoot) {
+			continue
+		}
 		if len(line) > 80 {
 			t.Fatalf("line too long (%d): %s", len(line), line)
 		}
