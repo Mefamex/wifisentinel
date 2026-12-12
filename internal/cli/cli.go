@@ -105,8 +105,8 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 	case "settings":
 		return a.cmdSettings(ctx, rest)
 	case "logs":
-		if len(rest) > 0 && rest[0] == "--export" {
-			return a.cmdLogsExport(append([]string{"export"}, rest[1:]...))
+		if len(rest) > 0 && (rest[0] == "export" || rest[0] == "--export") {
+			return a.cmdLogsExport(rest[1:])
 		}
 		return a.cmdLogs(rest)
 	case "open":
