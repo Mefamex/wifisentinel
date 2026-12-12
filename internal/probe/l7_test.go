@@ -156,3 +156,33 @@ func TestTimeout(t *testing.T) {
 		t.Fatalf("timeout should be dead, got %+v", got)
 	}
 }
+
+func TestSanitizeLocationIPv6AndRelative(t *testing.T) {
+	cases := map[string]string{
+		"http://[2001:db8::1]:8080/login": "2001:db8::1",
+		"https://portal.example:8443/a?b": "portal.example",
+		"http://user:pass@captive.local/": "captive.local",
+		"/relative/login":                 "(none)",
+		"":                                "(none)",
+	}
+	for in, want := range cases {
+		if got := sanitizeLocation(in); got != want {
+			t.Errorf("sanitizeLocation(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestProbeURLsIgnoresEnvProxy(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	// Point HTTP_PROXY at a closed/unreachable address; ProbeURLs must bypass it.
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
+	t.Setenv("http_proxy", "http://127.0.0.1:1")
+	res := ProbeURLs(context.Background(), []string{srv.URL + "/generate_204"}, 2*time.Second)
+	if res.Kind != KindOK {
+		t.Fatalf("ProbeURLs with broken HTTP_PROXY = %+v, want KindOK", res)
+	}
+}

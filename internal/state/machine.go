@@ -280,6 +280,12 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 		return m.decide(NoIP, "warn", "associated but no IPv4 address", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "no IPv4 address"}), true
 	}
+	// H1 safety: never escalate to disruptive disconnect/radio recovery on
+	// portal-marked networks when DHCP is delayed.
+	if m.isPortalNetwork(current, at) || (target != "" && m.isPortalNetwork(target, at)) {
+		m.state = PortalBlocked
+		return m.decide(PortalBlocked, "warn", "portal-marked network without IPv4; waiting", m.cooldownWait(), ""), true
+	}
 	m.connectFails++
 	m.state = Recovering
 	return m.decide(Recovering, "warn", "DHCP renewal did not produce an address; escalating", m.backoff(m.connectFails), "connect",

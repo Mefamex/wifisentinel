@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ var portalMarkers = []string{
 // Redirects are not followed: a 30x response is the captive portal signal.
 func ProbeURLs(ctx context.Context, urls []string, timeout time.Duration) L7Result {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil // always probe the direct Wi-Fi path, never an env proxy
 	transport.DisableKeepAlives = true
 	transport.TLSHandshakeTimeout = timeout
 	transport.ResponseHeaderTimeout = timeout
@@ -203,18 +205,12 @@ func sanitizeLocation(loc string) string {
 	}
 	cleaned := b.String()
 	// Extract host if parseable; relative redirects get no host.
-	if i := strings.Index(cleaned, "://"); i >= 0 {
-		rest := cleaned[i+3:]
-		if j := strings.IndexAny(rest, "/?#"); j >= 0 {
-			rest = rest[:j]
+	if strings.Contains(cleaned, "://") {
+		if u, err := url.Parse(cleaned); err == nil && u.Host != "" {
+			cleaned = u.Hostname()
+		} else {
+			cleaned = ""
 		}
-		if at := strings.IndexByte(rest, '@'); at >= 0 {
-			rest = rest[at+1:]
-		}
-		if colon := strings.IndexByte(rest, ':'); colon >= 0 {
-			rest = rest[:colon]
-		}
-		cleaned = rest
 	} else {
 		cleaned = "" // relative redirect: no host to report
 	}
