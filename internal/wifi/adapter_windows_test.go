@@ -313,3 +313,24 @@ Bağlantı ayarları
 		t.Errorf("empty parseProfileSSID = %q, want empty", got)
 	}
 }
+
+func TestWindows24H2LocationPermissionDetection(t *testing.T) {
+	if isLocationPermissionMissing("disconnected", "", 26300) {
+		t.Error("normal disconnected interface on Win11 24H2 must not be treated as PermissionDenied")
+	}
+	if isLocationPermissionMissing("bağlantı kesildi", "", 26300) {
+		t.Error("Turkish disconnected interface on Win11 24H2 must not be treated as PermissionDenied")
+	}
+	if !isLocationPermissionMissing("connected", "", 26300) {
+		t.Error("connected interface with redacted/empty SSID on Win11 24H2 should be PermissionDenied")
+	}
+	if !isLocationPermissionMissing("bağlı", "", 26100) {
+		t.Error("Turkish connected interface with empty SSID on Win11 24H2 should be PermissionDenied")
+	}
+	if isLocationPermissionMissing("connected", "MyWiFi", 26300) {
+		t.Error("connected interface with visible SSID must not be PermissionDenied")
+	}
+	if isLocationPermissionMissing("connected", "", 22631) {
+		t.Error("pre-24H2 build should not trigger 24H2 location check")
+	}
+}

@@ -7,7 +7,13 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+)
+
+var (
+	windowsBuildOnce   sync.Once
+	windowsBuildCached int
 )
 
 type windowsAdapter struct{}
@@ -58,7 +64,9 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	status.Gateway = defaultGateway()
 
 	// Windows 11 24H2+ hides SSID/BSSID when location permission is denied.
-	if status.SSID == "" && windowsBuild() >= 26100 {
+	// Only flag PermissionDenied when netsh reports the interface is connected
+	// yet omits the SSID; a normal disconnected interface has an empty SSID.
+	if isLocationPermissionMissing(block["state"], status.SSID, windowsBuild()) {
 		status.PermissionDenied = true
 	}
 	return status, nil
@@ -159,11 +167,17 @@ func parsePercent(s string) int {
 }
 
 func windowsBuild() int {
-	out, err := runCmd(context.Background(), "cmd", "/c", "ver")
-	if err != nil {
-		return 0
-	}
-	return parseWindowsBuild(out)
+	windowsBuildOnce.Do(func() {
+		out, err := runCmd(context.Background(), "cmd", "/c", "ver")
+		if err == nil {
+			windowsBuildCached = parseWindowsBuild(out)
+		}
+	})
+	return windowsBuildCached
+}
+
+func isLocationPermissionMissing(state, ssid string, build int) bool {
+	return isConnectedState(state) && strings.TrimSpace(ssid) == "" && build >= 26100
 }
 
 // parseWindowsBuild extracts the build number (third component) from `ver`
@@ -385,8 +399,12 @@ func (a *windowsAdapter) RenewDHCP(ctx context.Context, device string) error {
 
 func (a *windowsAdapter) EnsureRadioOn(ctx context.Context) error {
 	_, _ = runCmd(ctx, "netsh", "wlan", "set", "autoconfig", "enabled=yes")
-	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name=Wi-Fi", "admin=enable"); err != nil {
-		// The friendly name may differ; a failure here is non-fatal.
+	iface := "Wi-Fi"
+	if detected, err := a.DetectDevice(ctx); err == nil && detected != "" {
+		iface = detected
+	}
+	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name="+iface, "admin=enable"); err != nil {
+		// The friendly name may differ or require elevation; non-fatal here.
 		return nil
 	}
 	return nil
