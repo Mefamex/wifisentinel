@@ -74,7 +74,7 @@ func IsLocked(path string) bool {
 		0,
 	)
 	if err != nil {
-		return errors.Is(err, errorSharingViolation)
+		return errors.Is(err, errorSharingViolation) || errors.Is(err, syscall.ERROR_ACCESS_DENIED)
 	}
 	_ = syscall.CloseHandle(handle)
 	return false

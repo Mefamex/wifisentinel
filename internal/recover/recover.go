@@ -93,6 +93,29 @@ func (r *RateLimiter) Counts() (actions, radioCycles int) {
 	return len(r.actions), len(r.radioCycles)
 }
 
+// Export returns copies of active rolling-hour timestamps for persistence.
+func (r *RateLimiter) Export() (actions, radioCycles []time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.prune(r.now())
+	if len(r.actions) > 0 {
+		actions = append([]time.Time(nil), r.actions...)
+	}
+	if len(r.radioCycles) > 0 {
+		radioCycles = append([]time.Time(nil), r.radioCycles...)
+	}
+	return actions, radioCycles
+}
+
+// Restore loads previously persisted rolling-hour timestamps and prunes expired entries.
+func (r *RateLimiter) Restore(actions, radioCycles []time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.actions = append([]time.Time(nil), actions...)
+	r.radioCycles = append([]time.Time(nil), radioCycles...)
+	r.prune(r.now())
+}
+
 // Executor applies actions.
 type Executor struct {
 	Adapter wifi.Adapter

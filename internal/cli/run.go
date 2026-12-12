@@ -83,6 +83,10 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	runCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	replace := false
+	if !once {
+		replace = hasFlag(args, "--replace")
+	}
 	err = flow.RunDaemon(runCtx, flow.Options{
 		Cfg:     cfg,
 		Paths:   paths,
@@ -90,13 +94,14 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		Logger:  logger,
 		Device:  device,
 		Once:    once,
+		Replace: replace,
 		UpdateCheck: func(c context.Context) update.Result {
 			return update.Check(c, version(), paths.StateDir, false, version())
 		},
 	})
 
 	if err == flow.ErrAlreadyRunning {
-		return a.failf(ExitAlreadyRunning, "another wifisentinel is already running; stop it first or run 'wifisentinel status'")
+		return a.failf(ExitAlreadyRunning, "another wifisentinel is already running; stop it first, run 'wifisentinel run --replace', or run 'wifisentinel status'")
 	}
 	if err == flow.ErrNoConnection {
 		return a.failf(ExitNoConnection, "no wireless connection and no target SSID configured")

@@ -22,7 +22,7 @@ type commandHelp struct {
 
 var commands = []commandHelp{
 	// Everyday
-	{name: "run", aliases: []string{"daemon", "--daemon"}, summary: "start protection in the foreground", usage: "wifisentinel run", example: []string{"wifisentinel run"}, group: "Everyday"},
+	{name: "run", aliases: []string{"daemon", "--daemon"}, summary: "start protection (--replace replaces an active run)", usage: "wifisentinel run [--replace]", example: []string{"wifisentinel run", "wifisentinel run --replace"}, group: "Everyday"},
 	{name: "once", aliases: []string{"--once"}, summary: "check and recover one time, then exit", usage: "wifisentinel once", example: []string{"wifisentinel once"}, group: "Everyday"},
 	{name: "status", summary: "show current protection state", usage: "wifisentinel status [--json]", example: []string{"wifisentinel status", "wifisentinel status --json"}, group: "Everyday"},
 	{name: "current", summary: "show the currently connected network", usage: "wifisentinel current [--json]", example: []string{"wifisentinel current"}, group: "Everyday"},
