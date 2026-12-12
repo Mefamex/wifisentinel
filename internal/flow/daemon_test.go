@@ -251,3 +251,43 @@ func TestDaemonPopulatesProbeURLAndSkippedLayers(t *testing.T) {
 		t.Fatalf("layers when disconnected = %+v, want l2=disconnected l3/l7=skipped", snap2.Details.Layers)
 	}
 }
+
+func TestDaemonCleanShutdownWritesRunningFalseAndEmptyLastError(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", IPv4: "192.0.2.10", Connected: true, InterfaceUp: true, RadioOn: true})
+	cfg := config.Default()
+	cfg.IntervalSec = 60
+	paths := testPaths(t)
+	_ = paths.EnsureDirs()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- RunDaemon(ctx, Options{
+			Cfg: cfg, Paths: paths, Adapter: mock, Logger: logx.Discard(), Device: "wlan0",
+			Probe: func(context.Context, wifi.Adapter, string, config.Config) (probe.Result, error) {
+				return probe.Result{L7: probe.L7Result{Kind: probe.KindOK}}, nil
+			},
+		})
+	}()
+	time.Sleep(150 * time.Millisecond)
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("RunDaemon error: %v", err)
+	}
+
+	raw, err := os.ReadFile(paths.RuntimeFile())
+	if err != nil {
+		t.Fatalf("read runtime: %v", err)
+	}
+	var snap contract.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatalf("unmarshal runtime: %v", err)
+	}
+	if snap.Running {
+		t.Fatalf("snap.Running = true after clean shutdown, want false")
+	}
+	if snap.LastError != "" {
+		t.Fatalf("snap.LastError = %q after clean shutdown, want empty", snap.LastError)
+	}
+}

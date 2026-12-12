@@ -12,9 +12,13 @@
 
 ---
 
-## Unreleased - replace-run design
+## Unreleased
 
-- **Docs :** Add proposed `replace-run` spec + decision record for explicit `wifisentinel run --replace`, last-run-wins single instance, graceful stop + lock handoff, shipped launchers, concurrency + shutdown + rate-limit + test + verification + release checklist. **Not implemented; no runtime/launcher changes in this docs-only phase.** Currently shipped `run`, `once`, no-args read-only, `ErrAlreadyRunning`, and launchers calling `run` remain unchanged.
+- **Feature (#8) :** Cooperative `wifisentinel run --replace` (last-run-wins single instance) with verified instance metadata, serialized replacement lock, bounded graceful stop (no hard kill), persisted rolling-hour rate-limiter budgets in `machine.json`, and updated platform launchers (`wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel-launcher.sh`). Plain `wifisentinel run` still rejects duplicate instances with exit code `4`.
+- **Fix (#7, #6) :** Populate `details.probe_url`, fallback `details.layers` when L7 probing is skipped, and `link.l2_link`/`link.l3_ip` in JSON diagnostics; prevent false `recovered: internet reachable` log on the first healthy poll after restoring a non-healthy state; handle Windows 11 24H2+ omitted/Turkish `Radio status`, profile-name-to-SSID resolution, and `RegistryKeyword`-based power-save disabling.
+- **Fix (#11, #10) :** `wifisentinel logs export` now dispatches to the redacted bundle exporter instead of silently tailing logs.
+- **Fix (daemon & state) :** Cap daemon sleep at `interval_sec` during `l7_exhausted` / cooldown waits so passive recovery and `runtime.json` updates stay live (no 15–30 minute blind sleep); fix first-exhaustion `slow_retry` multiplier off-by-one (starts at `1x` instead of `2x`); move steady-state `internet reachable` and repeated wait ticks to `DEBUG` and drop duplicate `detail=` log attributes; write `running: false` and empty `last_error` on clean shutdown.
+- **Tests (#9, #11) :** Expanded hermetic unit tests across `internal/state` (`>= 85%`), `internal/logx`, `internal/recover`, `internal/contract`, `internal/cli`, `internal/config`, and `internal/lockfile`.
 
 ## 2026-12-11 | v0.1.2 | reconnect with default config + Windows fixes
 

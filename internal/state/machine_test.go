@@ -449,3 +449,53 @@ func TestRestoredNonHealthyDoesNotLogRecoveredOnFirstHealthyPoll(t *testing.T) {
 		t.Fatalf("recovery after in-run outage = %q, want %q", d2.Message, "recovered: internet reachable")
 	}
 }
+
+func TestSteadyHealthyLogsAtDebugAndFirstExhaustionUsesBaseSlowRetry(t *testing.T) {
+	cfg := testCfg()
+	cfg.OfflineLimit = 1
+	cfg.MaxRetries = 1
+	cfg.SlowRetrySec = 600
+	cfg.FailoverEnabled = false
+	m := New(cfg)
+	at := time.Unix(1000, 0)
+
+	// First healthy poll logs at info; consecutive steady-state healthy polls log at debug.
+	d1 := m.Observe(healthyObs("Home", at))
+	if d1.Level != "info" {
+		t.Fatalf("first healthy level = %q, want info", d1.Level)
+	}
+	d2 := m.Observe(healthyObs("Home", at.Add(15*time.Second)))
+	if d2.Level != "debug" {
+		t.Fatalf("steady-state healthy level = %q, want debug", d2.Level)
+	}
+
+	// Exhaust L7 recovery: first exhaustion must wait 1x SlowRetry (600s), not 2x (1200s).
+	failObs := func(ts time.Time) Observation {
+		return Observation{
+			At:   ts,
+			Link: wifi.LinkStatus{Device: "wlan0", SSID: "Home", IPv4: "192.0.2.1", Connected: true, InterfaceUp: true, RadioOn: true},
+			L2OK: true, L3OK: true, L7: probe.KindDead, L7Err: "timeout",
+		}
+	}
+	_ = m.Observe(failObs(at.Add(30 * time.Second))) // attempt 1/1
+	ex1 := m.Observe(failObs(at.Add(45 * time.Second)))
+	if ex1.State != L7Exhausted {
+		t.Fatalf("state = %s, want l7_exhausted", ex1.State)
+	}
+	if ex1.Wait != 600*time.Second {
+		t.Fatalf("first exhaustion wait = %v, want 10m0s", ex1.Wait)
+	}
+
+	// Intermediate poll during slow-retry window stays exhausted and logs at debug.
+	mid := m.Observe(failObs(at.Add(100 * time.Second)))
+	if mid.State != L7Exhausted || mid.Level != "debug" {
+		t.Fatalf("mid slow-retry = (%s, %s), want (l7_exhausted, debug)", mid.State, mid.Level)
+	}
+
+	// After 600s elapses, recovery retries and a second exhaustion doubles to 2x (1200s).
+	_ = m.Observe(failObs(at.Add(646 * time.Second))) // retry attempt 1/1
+	ex2 := m.Observe(failObs(at.Add(660 * time.Second)))
+	if ex2.State != L7Exhausted || ex2.Wait != 1200*time.Second {
+		t.Fatalf("second exhaustion = (%s, %v), want (l7_exhausted, 20m0s)", ex2.State, ex2.Wait)
+	}
+}

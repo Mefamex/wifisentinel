@@ -232,7 +232,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 				continue
 			}
 			if daemonCtx.Err() != nil {
-				saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, "cancelled")
+				saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
 				logger.Info("stopped by signal", "err", daemonCtx.Err())
 				return nil
 			}
@@ -243,7 +243,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 					m.NoteRecoverFailure(target, at)
 				}
 				if daemonCtx.Err() != nil {
-					saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, "cancelled")
+					saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
 					logger.Info("stopped by signal", "err", daemonCtx.Err())
 					return nil
 				}
@@ -277,7 +277,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			}
 		}
 
-		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, probeErr(pres))
+		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, !opts.Once, probeErr(pres))
 
 		if opts.Once {
 			return nil
@@ -287,14 +287,14 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 
 		wait := decision.Wait
-		if wait <= 0 {
+		if wait <= 0 || wait > opts.Cfg.Interval() {
 			wait = opts.Cfg.Interval()
 		}
-		// Never sleep longer than needed; always sleep at least one interval
-		// unless an action asked for a quicker re-check (e.g. portal re-probe).
+		// Never sleep longer than one poll interval so passive health checks
+		// and runtime.json updates continue even during long slow-retry waits.
 		select {
 		case <-daemonCtx.Done():
-			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, "stopped")
+			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
 			logger.Info("stopped by signal")
 			return nil
 		case <-time.After(wait):
@@ -321,7 +321,10 @@ func logDecision(logger *slog.Logger, d state.Decision) {
 	if d.Message != "" {
 		msg = d.Message
 	}
-	attrs := []any{"state", string(d.State), "detail", d.Message}
+	attrs := []any{"state", string(d.State)}
+	if d.Message != "" && d.Message != msg {
+		attrs = append(attrs, "detail", d.Message)
+	}
 	if len(d.Actions) > 0 {
 		kinds := make([]string, 0, len(d.Actions))
 		for _, a := range d.Actions {
@@ -341,9 +344,9 @@ func logDecision(logger *slog.Logger, d state.Decision) {
 	}
 }
 
-func saveRuntime(opts Options, m *state.Machine, limiter *rec.RateLimiter, logger *slog.Logger, at time.Time, status wifi.LinkStatus, obs state.Observation, d state.Decision, layers contract.Layers, probeURL, lastError string) {
+func saveRuntime(opts Options, m *state.Machine, limiter *rec.RateLimiter, logger *slog.Logger, at time.Time, status wifi.LinkStatus, obs state.Observation, d state.Decision, layers contract.Layers, probeURL string, running bool, lastError string) {
 	// Contract snapshot -> runtime.json (atomic).
-	snapshot := BuildSnapshot(opts.Cfg, m, at, status, obs, d, layers, true, lastError)
+	snapshot := BuildSnapshot(opts.Cfg, m, at, status, obs, d, layers, running, lastError)
 	snapshot.Details.ProbeURL = probeURL
 	if err := writeStatusSnapshot(opts.Paths, snapshot); err != nil {
 		logger.Warn("save status snapshot failed", "err", err)

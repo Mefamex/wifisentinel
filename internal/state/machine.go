@@ -163,10 +163,13 @@ func (m *Machine) onHealthy(obs Observation, at time.Time, current string, conne
 	previous := m.state
 	m.state = Healthy
 	msg := "internet reachable"
-	if previous != Healthy && previous != Init && wasObserved {
+	level := "info"
+	if previous == Healthy && wasObserved {
+		level = "debug"
+	} else if previous != Healthy && previous != Init && wasObserved {
 		msg = "recovered: internet reachable"
 	}
-	return m.decide(Healthy, "info", msg, m.cfg.Interval(), ""), true
+	return m.decide(Healthy, level, msg, m.cfg.Interval(), ""), true
 }
 
 func (m *Machine) onGrace(obs Observation, at time.Time) (Decision, bool) {

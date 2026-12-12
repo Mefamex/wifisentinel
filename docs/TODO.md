@@ -48,9 +48,9 @@ Apply order from the review. Each item has verification.
   - [x] **#5 (`4a74ce4`):** CLI tests read the developer's real `runtime.json`; fix `TestMain` isolates state dirs.
   - [x] **#2 (`d54e64f`):** Windows `windowsBuild()` read the revision instead of the build (24H2 location check never fired), `AP BSSID` not parsed, real `Rssi` ignored. Contributor rebased it onto `00c4b2e` (head `ca1fc34`, mergeable); the agent's local `pr2` merge branch is obsolete.
   - [x] Approve fork CI runs before merge (`gh api -X POST repos/Mefamex/wifisentinel/actions/runs/<id>/approve`), then `go vet ./...` + `go test -race -count=1 ./...` on `main`.
-  - [ ] **Issue #3 leftovers after the PRs:** `link.l2_link` / `link.l3_ip` always empty (copy from layers); Windows profile name vs SSID; `DisablePowerSave` matches localized `-DisplayName 'Power Saving Mode'` (never matches on non-English drivers; use `RegistryKeyword` or make it opt-in); `Radio status` not printed by netsh on new builds; `recovered` logged right after start.
+  - [x] **Issue #3 leftovers after the PRs:** addressed in PR #7 (`link.l2_link` / `link.l3_ip`, Windows profile name vs SSID, `RegistryKeyword` `DisablePowerSave`, omitted/Turkish `Radio status`, first-poll `recovered` guard); pending real-device confirmation on issue #3.
   - [x] Reply on issue #3 (thanks + plan): posted 2026-12-11 (issuecomment-7600313939).
-- [ ] **13. Replace Run - last-run-wins single instance:** Do after item 12 (#4 and #5 touch `internal/flow` and CLI tests). Direction accepted by Mefamex on 2026-12-09 ("tamam kodlamadan md dosyalarını tamamen güncelle"); **docs only, no code yet**. Full proposed target + explicit phases + test matrix + multi-perspective recheck + release checklist: [`docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`](./superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md); decision [`docs/ASKED/replace-run.md`](./ASKED/replace-run.md).
+- [x] **13. Replace Run - last-run-wins single instance:** Implemented and merged via PR #8 (`internal/lockfile/replace.go`, `internal/flow/daemon.go`, `internal/recover/recover.go`, `internal/state/persist.go`, `internal/cli/run.go`, `launchers/*`). Remaining: real-device double-click check + release prep when ready.
   - [ ] **Goal / purpose:** one sentinel per resolved `paths.LockFile`; new `wifisentinel run --replace` gracefully stops currently running `wifisentinel run`, waits lock release + cancellation/restoration + persistence, starts new; last run wins; no overlap; no hard kill; plain `run` still rejects `ErrAlreadyRunning`.
   - [ ] **CLI:** add `wifisentinel run --replace`; preserve `run`, `once`, no-args read-only; help + error docs; `Once`; compatibility `ErrAlreadyRunning`, `ExitAlreadyRunning`, `ErrNoConnection`, `SIGINT`, `SIGTERM`.
   - [ ] **Lifecycle:** verified matching `instanceID` + stop request + concurrent replacement serialization + stale request safety + timeout fail-closed; `ctx` cancellation; no killing wrong/unrelated/old-version process; no bypass lockfile; no start before old releases; no old write after new acquisition; no hard kill.
@@ -77,7 +77,7 @@ Apply order from the review. Each item has verification.
 - [ ] `staticcheck` + `gocyclo` scans.
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.
-- [ ] Coverage targets (state >=85% where tests permit).
+- [x] Coverage targets (`internal/state >= 85%` reached via PR #9).
 
 ---
 

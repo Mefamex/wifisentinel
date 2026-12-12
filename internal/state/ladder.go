@@ -39,8 +39,12 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 	}
 
 	if m.cooldownUntilActive(target, at) {
+		level := "info"
+		if m.state == L7Exhausted {
+			level = "debug"
+		}
 		m.state = L7Exhausted
-		return m.decide(L7Exhausted, "info", "network in cooldown; waiting", m.cooldownWait(), "")
+		return m.decide(L7Exhausted, level, "network in cooldown; waiting", m.cooldownWait(), "")
 	}
 
 	// Exhausted networks retry slowly instead of locking forever, with
@@ -48,8 +52,9 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 	if m.state == L7Exhausted && !m.lastSlowRetry.IsZero() {
 		required := m.slowRetryWait(target)
 		if elapsed := at.Sub(m.lastSlowRetry); elapsed < required {
-			return m.decide(L7Exhausted, "info", "waiting for slow retry", required-elapsed, "")
+			return m.decide(L7Exhausted, "debug", "waiting for slow retry", required-elapsed, "")
 		}
+		m.slowRetryMul[target]++
 		m.l7Recover = 0
 		m.offline = 0
 	}
@@ -64,7 +69,6 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 	m.addCooldown(target, at)
 	m.lastRecovery = "l7_exhausted"
 	m.lastSlowRetry = at
-	m.slowRetryMul[target]++
 	wait := m.slowRetryWait(target)
 
 	if m.cfg.FailoverEnabled && obs.Candidate != nil {

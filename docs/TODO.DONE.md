@@ -12,6 +12,10 @@
 
 ---
 
+### [2026-12-12 20:50 +03:00] - PRs #7, #8, #9, #11 merged + daemon/state log-driven fixes
+- **Changes:** Merged contributor PRs from `yusufyasincelik2-sys`: #11 (`logs export` dispatch, fixes #10), #7 (Windows 24H2 adapter + `probe_url`/`layers`/first-poll `recovered`, fixes #6, refs #3), #8 (cooperative `run --replace`, persisted `RateLimiter`, launchers), and #9 (`state >= 85%` + `logx`/`recover`/`contract` coverage, with synthetic `/home/` path fix for `check-leaks.sh`). Added follow-up fixes from real Linux usage logs: capped daemon sleep at `interval_sec` during `l7_exhausted`/cooldown waits, fixed first-exhaustion `slow_retry` multiplier off-by-one (`1x` then `2x`), demoted steady-state `internet reachable` and repeated wait logs to `debug`, removed duplicate `detail=` attribute in `logDecision`, and wrote `running: false` + `last_error: ""` on clean shutdown. Populated labels, issue types, and assignees across all issues and PRs.
+- **Verification:** `make verify` (gofmt, `go vet ./...`, 6-target cross-vet, `go test -race -count=1 ./...`, `scripts/check-leaks.sh`, `gitleaks`, `scripts/check.sh -> 34 PASS, 0 FAIL`) all green.
+
 ### [2026-12-11 00:20 +03:00] - v0.1.2 released
 - **Changes:** `4c16fde` version 0.1.2 (`buildinfo`, `plugin.yaml`), CHANGELOG section, removed the unknown top-level `common_env` key from `.goreleaser.yaml`. Annotated tag `v0.1.2`; the tag-triggered `release.yml` (GoReleaser) published 6 archives + `checksums.txt` (first successful CI release; v0.1.1 was uploaded by hand). Release notes replaced with a readable summary. Mefamex approved ("benim yerime de onları sen yap. hallet her şeyi").
 - **Verification:** CI 4c16fde success; release run 48649415261 success; `gh release download v0.1.2` + `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.1.2, `update` -> "v0.1.2 is up to date", `strings | grep -cE '/home/|/mnt/'` -> 0; Windows zip has `.exe` + `.cmd`, darwin tar has `.command`. Local `make dist VERSION=0.1.2` also built and verified as a fallback.
