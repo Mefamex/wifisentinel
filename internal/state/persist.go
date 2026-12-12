@@ -29,6 +29,8 @@ type PersistedState struct {
 	LastRecovery    string               `json:"last_recovery,omitempty"`
 	LastSlowRetry   time.Time            `json:"last_slow_retry,omitempty"`
 	LastFailback    time.Time            `json:"last_failback,omitempty"`
+	RateActions     []time.Time          `json:"rate_actions,omitempty"`
+	RateRadioCycles []time.Time          `json:"rate_radio_cycles,omitempty"`
 	Extra           map[string]any       `json:"-"`
 }
 
