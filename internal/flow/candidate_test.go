@@ -77,3 +77,26 @@ func TestSelectCandidateRespectsAutoconnectOff(t *testing.T) {
 		t.Fatal("a network listed in priority must be allowed")
 	}
 }
+
+// Seen live: a phone hotspot listed in priority worked once, was then
+// remembered as metered, and was never used again.
+func TestSelectCandidatePriorityAllowsLearnedMetered(t *testing.T) {
+	cfg := config.Default()
+	at := time.Unix(0, 0)
+	saved := []wifi.SavedProfile{{SSID: "Phone", Autoconnect: true}}
+	profiles := markMetered(saved, []string{"phone"})
+	if saved[0].Metered {
+		t.Fatal("markMetered changed its input")
+	}
+	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got != nil {
+		t.Fatalf("metered network used without consent: %+v", got)
+	}
+	cfg.Priority = []string{"Phone"}
+	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got == nil {
+		t.Fatal("a metered network listed in priority must be allowed")
+	}
+	cfg.MeteredSSIDs = []string{"Phone"}
+	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got != nil {
+		t.Fatalf("metered_ssids must always win: %+v", got)
+	}
+}

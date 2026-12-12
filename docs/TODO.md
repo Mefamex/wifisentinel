@@ -36,7 +36,7 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 ## 3. High Priority
 
 - [ ] **Real-device verification:** Linux verified; Windows/macOS stay "experimental" until run on real machines. Follow issues and PRs (`docs/ASK.md` S4). Open: Windows with v0.2.0+, elevated actions, any macOS run.
-- [ ] **Failover between two real networks:** simulated on Linux only.
+- [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.
 
 ---
 

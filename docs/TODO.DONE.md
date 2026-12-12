@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-12 23:06 +03:00] - Live failover test on Linux + metered fix
+- **Changes:** a network in `priority` may be metered (`SelectCandidate`, `markMetered`). Found live: the phone hotspot was used once and then ignored.
+- **Verification:** real Wi-Fi card, two real networks (captive portal network and phone hotspot), short test timings, rescue script in the background. (1) Link cut -> reconnected at the first attempt. (2) Main network refusing connections (outage injected for that network only) -> 3 attempts -> hotspot online after 99 s -> back on the main network 13 s after it worked again. (3) Link up but no internet (portal logout): before the fix no failover, after the fix hotspot online after 178 s, then return. `go test -race ./internal/flow ./internal/state -> ok`.
+
 ### [2026-12-12 22:41 +03:00] - v0.3.0 released
 - **Changes:** version 0.3.0 (`a3f48b2`), annotated tag `v0.3.0`; `release.yml` published 6 archives + `checksums.txt`. Every md file reviewed. Requested by Mefamex (2026-12-12: "release de çıkarabilirsin").
 - **Verification:** CI run 49016171047 success (ubuntu, windows, macos); release run 49016589699 success; `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.3.0, `update` -> up to date, local paths in binary -> 0; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`.

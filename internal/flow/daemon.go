@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
@@ -239,9 +238,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		if current == "" {
 			current = m.LostTarget() // never offer the lost network as its own backup
 		}
-		candidateCfg := opts.Cfg
-		candidateCfg.MeteredSSIDs = append(slices.Clone(opts.Cfg.MeteredSSIDs), m.MeteredNetworks()...)
-		candidate = SelectCandidate(profiles, candidateCfg, m.Cooldowns(at), current, at, visible)
+		candidate = SelectCandidate(markMetered(profiles, m.MeteredNetworks()), opts.Cfg, m.Cooldowns(at), current, at, visible)
 
 		obs := state.Observation{
 			At:        at,

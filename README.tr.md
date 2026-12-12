@@ -39,7 +39,7 @@
 - Katmanlı L2/L3/L7; URL başına katı kontrol; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
-- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Ölçülü, hariç tutulan ve otomatik bağlanması kapalı ağlara geçmez; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 
+- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 
 - `failback`: `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
 - `priority list`, `priority set`. 
 - Linux / Windows / macOS (Linux doğrulanmış; diğerleri deneysel). 

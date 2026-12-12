@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -9,10 +10,22 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
+// markMetered returns profiles with the networks in names marked as metered.
+func markMetered(profiles []wifi.SavedProfile, names []string) []wifi.SavedProfile {
+	out := slices.Clone(profiles)
+	for i := range out {
+		if slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, out[i].SSID) }) {
+			out[i].Metered = true
+		}
+	}
+	return out
+}
+
 // SelectCandidate picks a failover backup from saved profiles. Pure function.
 //
-// Filters: current network, exclude_ssids, metered networks, networks with
-// auto-connect off (unless listed in priority), per-network cooldown, invisible networks (when scan data is available). Ordering:
+// Filters: current network, exclude_ssids, metered_ssids, per-network cooldown,
+// invisible networks (when scan data is available), and, unless listed in
+// priority, metered networks and networks with auto-connect off. Ordering:
 // configured `priority` list first, then OS autoconnect priority, then stable
 // name order. Among visible networks an unknown scan result does not remove a
 // candidate.
@@ -63,12 +76,12 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 		if excluded[key] {
 			continue
 		}
-		if p.Metered || metered[key] {
+		if metered[key] {
 			continue
 		}
-		// Auto-connect turned off means "do not join by yourself", unless the
-		// user listed the network in priority.
-		if _, listed := priorityRank[key]; !p.Autoconnect && !listed {
+		// A metered network, or one with auto-connect turned off, is used only
+		// if the user listed it in priority.
+		if _, listed := priorityRank[key]; (p.Metered || !p.Autoconnect) && !listed {
 			continue
 		}
 		if cooling[key] {

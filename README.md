@@ -49,7 +49,7 @@
 - **Layered checks** L2/L3/L7, per-URL expectations; `probe` doesn't change anything.
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
 - **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
-- **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to metered, excluded or auto-connect-off networks; login pages only with `portal_failover_enabled`.
+- **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
 - **Failback** returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
 - **Priority** `priority list`, `priority set`; `settings priority`. 
 - **Cross-platform** Linux `nmcli`+`iw`+`rfkill`; Windows `netsh wlan`+`ipconfig`; macOS `networksetup`+`ipconfig`; experimental except Linux.
