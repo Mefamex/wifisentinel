@@ -264,3 +264,52 @@ func TestParseWindowsBuild(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRadioStatus(t *testing.T) {
+	cases := []struct {
+		name        string
+		in          string
+		wantRadioOn bool
+		wantRFKill  bool
+	}{
+		{"empty (Win11 24H2+)", "", true, false},
+		{"english on", "Hardware On Software On", true, false},
+		{"english hw off", "Hardware Off Software On", false, true},
+		{"english sw off", "Hardware On Software Off", false, false},
+		{"turkish hw off", "Donanım Kapalı Yazılım Açık", false, true},
+		{"turkish sw off", "Donanım Açık Yazılım Kapalı", false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			on, rfkill := parseRadioStatus(tc.in)
+			if on != tc.wantRadioOn || rfkill != tc.wantRFKill {
+				t.Errorf("parseRadioStatus(%q) = (%v, %v), want (%v, %v)", tc.in, on, rfkill, tc.wantRadioOn, tc.wantRFKill)
+			}
+		})
+	}
+}
+
+func TestParseProfileSSID(t *testing.T) {
+	en := `
+Profile CorpProfile on interface Wi-Fi:
+Connectivity settings
+    Number of SSIDs        : 1
+    SSID name              : "Corp-WiFi"
+    Network type           : Infrastructure
+`
+	tr := `
+Wi-Fi arabirimindeki EvProfil profili:
+Bağlantı ayarları
+    SSID sayısı            : 1
+    SSID adı               : "Ev-5G"
+`
+	if got := parseProfileSSID(en); got != "Corp-WiFi" {
+		t.Errorf("english parseProfileSSID = %q, want Corp-WiFi", got)
+	}
+	if got := parseProfileSSID(tr); got != "Ev-5G" {
+		t.Errorf("turkish parseProfileSSID = %q, want Ev-5G", got)
+	}
+	if got := parseProfileSSID(""); got != "" {
+		t.Errorf("empty parseProfileSSID = %q, want empty", got)
+	}
+}
