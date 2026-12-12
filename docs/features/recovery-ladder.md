@@ -2,19 +2,22 @@
 
 > **What It Does:** Runs bounded, escalating recovery for disconnected or L7-dead networks, protecting portal networks + rate limits.  
 > **Status:** Active  
-> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect' -count=1`
+> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP' -count=1`
 
 ## Invariants (DO NOT)
 - Never exceed `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
 - Never run disruptive recovery on portal-marked networks.
 - `l7_recover` resets only after L7 OK, not on DHCP/IP alone.
-- Cooldown checked in all action-producing branches.
+- Cooldown checked in all action-producing branches except the no-address ladder below (the hourly limit still applies).
 
 ## Connection ladder
 1. `connect`
 2. `disconnect_connect`
 3. `reconnect_device`
 4. `cycle_radio` when `fails >= radio_after`
+
+## No IPv4 address
+`renew_dhcp` up to `offline_limit` times, then the connection ladder. On a backup network the ladder targets the network failover came from. Portal-marked networks only get `renew_dhcp`, see [portal-grace](./portal-grace.md).
 
 ## L7 ladder
 1. `renew_dhcp`

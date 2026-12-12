@@ -14,7 +14,11 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (#12) :** a login-page network that gives no IP address is no longer disconnected or radio-cycled. WiFi Sentinel asks for an address once per `cooldown_sec` until it gets one.
+- **Fix :** when a backup network gives no IP address, WiFi Sentinel goes back to the network it came from; with the default config it kept retrying the backup.
+- **Changed (#12) :** internet checks ignore `HTTP_PROXY` / `HTTPS_PROXY` and test the Wi-Fi connection directly. If your network reaches the internet only through a proxy, set `probes` to an address you can open without it.
+- **Fix (#12) :** IPv6 login-page addresses are shown correctly in the log.
+- **Changed (#12) :** Windows: `wifisentinel open` starts Explorer directly instead of through `cmd`. Thanks yusufyasincelik2-sys for all of #12.
 
 ## 2026-12-12 | v0.3.1 | phone hotspot stays available as backup
 

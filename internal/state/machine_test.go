@@ -500,31 +500,74 @@ func TestSteadyHealthyLogsAtDebugAndFirstExhaustionUsesBaseSlowRetry(t *testing.
 	}
 }
 
-func TestNoIPOnPortalMarkedNetworkNeverEscalatesToDisruptive(t *testing.T) {
+func noIPObs(ssid string, at time.Time) Observation {
+	o := healthyObs(ssid, at)
+	o.L3OK = false
+	o.L7 = probe.KindSkipped
+	o.Link.IPv4 = ""
+	return o
+}
+
+func TestNoIPOnPortalNetworkRenewsOncePerCooldownAndNeverDisrupts(t *testing.T) {
 	cfg := testCfg()
-	cfg.OfflineLimit = 1
-	cfg.PortalGraceSec = 0
-	cfg.PortalSSIDs = []string{"GSBWIFI"}
+	cfg.PortalSSIDs = []string{"dorm"}
 	m := New(cfg)
-	at := time.Unix(1000, 0)
+	at := time.Unix(100000, 0)
+	m.Observe(healthyObs("dorm", at))
 
-	m.Observe(healthyObs("GSBWIFI", at))
-
-	noIP := func(when time.Time) Observation {
-		o := healthyObs("GSBWIFI", when)
-		o.L3OK = false
-		o.L7 = probe.KindSkipped
-		o.Link.IPv4 = ""
-		return o
+	var renewals []time.Time
+	for end := at.Add(2 * time.Hour); at.Before(end); {
+		d := m.Observe(noIPObs("dorm", at))
+		for _, a := range d.Actions {
+			if a.Kind != ActionRenewDHCP {
+				t.Fatalf("disruptive action on portal network: %+v", d)
+			}
+			renewals = append(renewals, at)
+		}
+		if d.State != PortalBlocked {
+			t.Fatalf("state = %s, want portal_blocked", d.State)
+		}
+		at = at.Add(d.Wait)
 	}
-
-	// First NoIP triggers renew_dhcp; subsequent ones must NOT escalate to connect/radio.
-	d1 := m.Observe(noIP(at.Add(15 * time.Second)))
-	if !hasKind(d1, ActionRenewDHCP) {
-		t.Fatalf("first NoIP = %+v, want renew_dhcp", d1)
+	if len(renewals) < 20 {
+		t.Fatalf("only %d renewals in 2h; must keep asking for an address", len(renewals))
 	}
-	d2 := m.Observe(noIP(at.Add(30 * time.Second)))
-	if d2.State != PortalBlocked || len(d2.Actions) != 0 {
-		t.Fatalf("second NoIP on portal network = (%s, %v), want (portal_blocked, no actions)", d2.State, d2.Actions)
+	for i := 1; i < len(renewals); i++ {
+		if gap := renewals[i].Sub(renewals[i-1]); gap < cfg.Cooldown() {
+			t.Fatalf("renewals %v apart, want at least %v", gap, cfg.Cooldown())
+		}
+	}
+	if d := m.Observe(healthyObs("dorm", at)); d.State != Healthy {
+		t.Fatalf("after the address is back: %s, want healthy", d.State)
+	}
+}
+
+func TestNoIPOnBackupReturnsToFirstNetwork(t *testing.T) {
+	for _, ssid := range []string{"dorm", ""} {
+		for _, portals := range [][]string{{"dorm"}, {"dorm", "backup"}} {
+			cfg := testCfg()
+			cfg.SSID = ssid
+			cfg.FailoverEnabled = true
+			cfg.PortalSSIDs = portals
+			m := New(cfg)
+			at := time.Unix(100000, 0)
+			m.Observe(healthyObs("dorm", at))
+			m.failover("backup", "dorm", at, 5*time.Minute, "test", "test")
+			at = at.Add(15 * time.Second)
+			m.Observe(healthyObs("backup", at))
+
+			var got Action
+			for i := 0; i < 10 && got.Kind == ""; i++ {
+				at = at.Add(15 * time.Second)
+				for _, a := range m.Observe(noIPObs("backup", at)).Actions {
+					if a.Kind != ActionRenewDHCP {
+						got = a
+					}
+				}
+			}
+			if got.Kind != ActionConnect || got.SSID != "dorm" {
+				t.Fatalf("ssid=%q portals=%v: %+v, want connect to dorm", ssid, portals, got)
+			}
+		}
 	}
 }

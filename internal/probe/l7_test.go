@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -162,6 +164,9 @@ func TestSanitizeLocationIPv6AndRelative(t *testing.T) {
 		"http://[2001:db8::1]:8080/login": "2001:db8::1",
 		"https://portal.example:8443/a?b": "portal.example",
 		"http://user:pass@captive.local/": "captive.local",
+		" http://portal.example/":         "portal.example",
+		"http://x%C2%85y.example/":        "xy.example",
+		"http://x%E2%80%AEy.example/":     "xy.example",
 		"/relative/login":                 "(none)",
 		"":                                "(none)",
 	}
@@ -172,17 +177,26 @@ func TestSanitizeLocationIPv6AndRelative(t *testing.T) {
 	}
 }
 
-func TestProbeURLsIgnoresEnvProxy(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// Go never uses a proxy for local addresses and reads the environment only
+// once, so the proxy is set on the default transport and the URL is not local.
+func TestProbeURLsIgnoresProxy(t *testing.T) {
+	var hits atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	defer srv.Close()
+	defer proxy.Close()
+	proxyURL, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := http.DefaultTransport.(*http.Transport)
+	old := def.Proxy
+	def.Proxy = http.ProxyURL(proxyURL)
+	defer func() { def.Proxy = old }()
 
-	// Point HTTP_PROXY at a closed/unreachable address; ProbeURLs must bypass it.
-	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
-	t.Setenv("http_proxy", "http://127.0.0.1:1")
-	res := ProbeURLs(context.Background(), []string{srv.URL + "/generate_204"}, 2*time.Second)
-	if res.Kind != KindOK {
-		t.Fatalf("ProbeURLs with broken HTTP_PROXY = %+v, want KindOK", res)
+	res := ProbeURLs(context.Background(), []string{"http://probe.invalid/generate_204"}, 2*time.Second)
+	if hits.Load() != 0 || res.Kind == KindOK {
+		t.Fatalf("probe went through the proxy: hits=%d result=%+v", hits.Load(), res)
 	}
 }

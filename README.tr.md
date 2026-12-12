@@ -8,7 +8,7 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-12                                                                      |
+| **Güncel**   | 2026-12-13                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
@@ -36,7 +36,7 @@
 
 ## 2. Öne Çıkanlar
 
-- Katmanlı L2/L3/L7; URL başına katı kontrol; `probe` hiçbir şey değiştirmez. 
+- Katmanlı L2/L3/L7; URL başına katı kontrol; `HTTP_PROXY` kullanılmaz, hep doğrudan; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
 - `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 

@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-13 00:21 +03:00] - Contributor PR #12 merged + follow-up fixes
+- **Changes:** PR #12 from `yusufyasincelik2-sys`: probes ignore the proxy variables, IPv6 redirect hosts, `explorer.exe` without `cmd`, no disconnect or radio cycle on portal networks without an IPv4 address. Merge allowed by Mefamex (2026-12-13: "incele pr'ı eğer uygunsa merge edebilirsin"). Fixed right after the merge: the PR stopped asking for an address after `offline_limit` tries and then waited forever; it also kept the user on a backup without an address when the main network was a portal; its proxy test passed without the fix; decoded invisible characters could reach the log. Every md file reviewed.
+- **Verification:** two-hour simulation of a network without an address, before and after; each new test fails when its fix is removed; `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`; `make verify -> 34 PASS, 0 FAIL`. `explorer.exe` not tried on a real Windows device.
+
 ### [2026-12-12 23:19 +03:00] - v0.3.1 released
 - **Changes:** version 0.3.1 (`ac7e28c`), annotated tag `v0.3.1`; `release.yml` published 6 archives + `checksums.txt`. Approved by Mefamex (2026-12-12: "Evet, yayınla").
 - **Verification:** CI run 49020655280 success; release run 49020912689 success; `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.3.1, `update` -> up to date, local paths in binary -> 0; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`.

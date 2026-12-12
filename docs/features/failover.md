@@ -2,8 +2,8 @@
 
 > **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to primary with hysteresis.  
 > **Status:** Experimental (Linux: verified live between two real networks; Windows and macOS not yet)  
-> **Last verified:** 2026-12-12  
-> **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered' -count=1`
+> **Last verified:** 2026-12-13  
+> **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP' -count=1`
 
 ## Invariants
 - Never pick `exclude_ssids`, `metered_ssids`, currently connected, cooldown, or invisible (if scan known).
@@ -19,6 +19,8 @@
 
 ## When it returns
 Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and doubles the hold time too.
+
+If the backup gives no IPv4 address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.
 
 ## Selection order
 `priority` (user order) → OS `autoconnect-priority` → stable name.

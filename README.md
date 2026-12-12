@@ -8,7 +8,7 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-12                                                                      |
+| **Updated**  | 2026-12-13                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development (v0.x); see [CHANGELOG](./CHANGELOG.md)                        |
@@ -46,7 +46,7 @@
 
 ## 2. Key Capabilities
 
-- **Layered checks** L2/L3/L7, per-URL expectations; `probe` doesn't change anything.
+- **Layered checks** L2/L3/L7, per-URL expectations; always direct, never through `HTTP_PROXY`; `probe` doesn't change anything.
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
 - **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
 - **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.

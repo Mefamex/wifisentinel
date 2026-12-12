@@ -35,7 +35,7 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 
 ## 3. High Priority
 
-- [ ] **Real-device verification:** Linux verified; Windows/macOS stay "experimental" until run on real machines. Follow issues and PRs (`docs/ASK.md` S4). Open: Windows with v0.2.0+, elevated actions, any macOS run.
+- [ ] **Real-device verification:** Linux verified; Windows/macOS stay "experimental" until run on real machines. Follow issues and PRs (`docs/ASK.md` S4). Open: Windows with v0.2.0+, `wifisentinel open` through `explorer.exe`, elevated actions, any macOS run.
 - [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.
 
 ---
@@ -43,6 +43,7 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 ## 4. Backlog
 
 - [ ] **Clearer name for `max_retries`:** the old name must keep working in YAML, env and `settings set`. Scan the whole program first (code, `plugin.yaml`, template, presets, docs). Asked for by Mefamex, not urgent (`docs/ASK.md` V8).
+- [ ] **Failover when the network gives no IPv4 address:** today only a lost link or missing internet starts it. Most useful on portal networks, where only DHCP renewals are allowed.
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
 - [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run works since v0.1.2; a local check is still missing.)
 - [ ] `staticcheck` + `gocyclo` scans.

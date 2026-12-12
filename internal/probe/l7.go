@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
 )
@@ -203,11 +204,18 @@ func sanitizeLocation(loc string) string {
 		}
 		b.WriteRune(r)
 	}
-	cleaned := b.String()
+	cleaned := strings.TrimSpace(b.String())
 	// Extract host if parseable; relative redirects get no host.
 	if strings.Contains(cleaned, "://") {
 		if u, err := url.Parse(cleaned); err == nil && u.Host != "" {
-			cleaned = u.Hostname()
+			// url.Parse decodes %-escapes, so filter again: no invisible or
+			// direction-changing characters in logs.
+			cleaned = strings.Map(func(r rune) rune {
+				if !unicode.IsPrint(r) || r == unicode.ReplacementChar {
+					return -1
+				}
+				return r
+			}, u.Hostname())
 		} else {
 			cleaned = ""
 		}

@@ -273,18 +273,20 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 	if obs.L3OK {
 		return Decision{}, false
 	}
-	target := m.cfg.Target(current)
+	// Portal-marked networks are never cut. A backup chosen by failover may be
+	// left: nobody is logging in on a network without an address.
+	if m.isPortalNetwork(current, at) && !m.onBackup(current) {
+		return m.waitPortalNoIP(at, current), true
+	}
 	m.l3Fails++
 	if m.l3Fails <= m.cfg.OfflineLimit {
 		m.state = NoIP
 		return m.decide(NoIP, "warn", "associated but no IPv4 address", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "no IPv4 address"}), true
 	}
-	// H1 safety: never escalate to disruptive disconnect/radio recovery on
-	// portal-marked networks when DHCP is delayed.
-	if m.isPortalNetwork(current, at) || (target != "" && m.isPortalNetwork(target, at)) {
-		m.state = PortalBlocked
-		return m.decide(PortalBlocked, "warn", "portal-marked network without IPv4; waiting", m.cooldownWait(), ""), true
+	target := m.cfg.Target(current)
+	if m.cfg.SSID == "" && m.onBackup(current) {
+		target = m.failoverFrom // a backup without an address is useless; go back
 	}
 	m.connectFails++
 	m.state = Recovering

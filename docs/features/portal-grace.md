@@ -3,8 +3,8 @@
 > **What It Does:** Waits a bounded grace period on newly connected or captive-portal networks before any recovery; never disconnects/radio-cycles a portal network.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-09  
-> **Verification command:** `go test ./internal/state/ -run Portal -count=1`
+> **Last verified:** 2026-12-13  
+> **Verification command:** `go test ./internal/state/ -run 'Portal|NoIP' -count=1`
 
 ## 1. Invariants (DO NOT)
 - Never `disconnect`, `connect`, `reconnect_device`, `cycle_radio` on a portal-marked network.
@@ -18,19 +18,22 @@
 3. On expiry: per-SSID cooldown + `portal_blocked`, or `failover` if `failover_enabled` + `portal_failover_enabled` + candidate.
 4. `portal_blocked` periodic reminders; L7 `ok` returns `healthy`.
 5. Portal networks remembered (`portalNetworks`, 24h) + `portal_ssids`; dead L7 on portal-marked never escalates disruptively.
+6. Portal-marked without an IPv4 address: `portal_blocked` and one `renew_dhcp` per `cooldown_sec` until an address arrives (the user cannot log in without one). A backup chosen by failover is not held: it is left for the first network.
 
 ## 3. Settings
 - `portal_grace_sec`, `portal_helper_status_cmd`, `portal_ssids`, `cooldown_sec`
 
 ## 4. Limits and Gotchas
 - Portal pages returning `dead` are safe: portal-marked can't escalate.
+- `cooldown_sec: 0` means a renewal at every check while there is no address.
+- A portal network without an address does not start failover yet (`docs/TODO.md` Backlog).
 - Helper output must be JSON `{"state":...}`; other fields ignored.
 - Randomized MAC on portal networks can drop session; disable it (see README).
 
 ## 5. How to Test
 ```bash
-go test ./internal/state/ -run Portal -count=1 -v
+go test ./internal/state/ -run 'Portal|NoIP' -count=1 -v
 ```
 
 ## 6. Related Files
-- `internal/state/portal.go`, `internal/flow/portal.go`, `internal/state/ladder.go`
+- `internal/state/portal.go`, `internal/state/machine.go` (`onNoIP`), `internal/flow/portal.go`, `internal/state/ladder.go`
