@@ -14,11 +14,22 @@
 
 ## Unreleased
 
-- **Feature (#8) :** Cooperative `wifisentinel run --replace` (last-run-wins single instance) with verified instance metadata, serialized replacement lock, bounded graceful stop (no hard kill), persisted rolling-hour rate-limiter budgets in `machine.json`, and updated platform launchers (`wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel-launcher.sh`). Plain `wifisentinel run` still rejects duplicate instances with exit code `4`.
-- **Fix (#7, #6) :** Populate `details.probe_url`, fallback `details.layers` when L7 probing is skipped, and `link.l2_link`/`link.l3_ip` in JSON diagnostics; prevent false `recovered: internet reachable` log on the first healthy poll after restoring a non-healthy state; handle Windows 11 24H2+ omitted/Turkish `Radio status`, profile-name-to-SSID resolution, and `RegistryKeyword`-based power-save disabling.
-- **Fix (#11, #10) :** `wifisentinel logs export` now dispatches to the redacted bundle exporter instead of silently tailing logs.
-- **Fix (daemon & state) :** Cap daemon sleep at `interval_sec` during `l7_exhausted` / cooldown waits so passive recovery and `runtime.json` updates stay live (no 15–30 minute blind sleep); fix first-exhaustion `slow_retry` multiplier off-by-one (starts at `1x` instead of `2x`); move steady-state `internet reachable` and repeated wait ticks to `DEBUG` and drop duplicate `detail=` log attributes; write `running: false` and empty `last_error` on clean shutdown.
-- **Tests (#9, #11) :** Expanded hermetic unit tests across `internal/state` (`>= 85%`), `internal/logx`, `internal/recover`, `internal/contract`, `internal/cli`, `internal/config`, and `internal/lockfile`.
+(nothing yet)
+
+## 2026-12-12 | v0.2.0 | replace a running instance, safer log sharing, better logs
+
+- **Upgrade note :** stop a running v0.1.2 once by hand (Ctrl+C or close its window) before you start v0.2.0. Older versions cannot be replaced automatically; from v0.2.0 on they can.
+- **Security (privacy) :** `logs export` bundles could still contain your Wi-Fi name, even with `--level strict`, and always contained your home folder path. Both are masked now, in text and JSON logs. If you shared a bundle made with v0.1.2 or older, treat the network name in it as visible.
+- **New (#8) :** `wifisentinel run --replace` stops the running instance gracefully and takes its place; nothing is ever killed. The double-click launchers use it. Plain `run` still refuses a second instance (exit code `4`). Hourly recovery limits now survive a restart. Thanks yusufyasincelik2-sys.
+- **New (logs) :** warnings and recovery steps say why they happened (`reason`, `l2`, `l3`, `l7`, `l7_detail`, `rssi_dbm`); finished recovery steps are logged with their duration; unchanged messages are repeated at most every 10 minutes; a "still running" line appears once an hour.
+- **Changed :** the repeated `internet reachable` line is `debug` now; set `log_level: debug` to see every check.
+- **Fix :** stopping the program during a check no longer logs a false disconnect or starts a recovery step.
+- **Fix :** one failed Wi-Fi status reading no longer counts as a lost connection (mostly Windows).
+- **Fix :** after recovery gives up, the connection is still checked every `interval_sec`; before, it could wait 15-30 minutes without looking. The first slow retry comes after 15 minutes, not 30.
+- **Fix (#11) :** `wifisentinel logs export` writes the bundle; before, it only printed the log. Thanks yusufyasincelik2-sys.
+- **Fix (#7) :** Windows 11 24H2+: missing or Turkish `Radio status`, profile names that differ from the network name, and power saving on non-English systems. `status --json` fills `probe_url` and `layers`. No false "recovered" message right after start. Thanks yusufyasincelik2-sys and MERCANX25 (report #3).
+- **Fix :** a clean stop writes `running: false` and an empty `last_error`.
+- **Tests (#9, #11) :** many new offline tests. Thanks yusufyasincelik2-sys.
 
 ## 2026-12-11 | v0.1.2 | reconnect with default config + Windows fixes
 

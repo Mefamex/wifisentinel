@@ -66,6 +66,20 @@
 - **Option B:** Merge only #4 and #1 now; review #2 and #5 later.
 - **Developer Answer:** A, after careful review (Mefamex, 2026-12-10: "eğer uygunsa pr'ları main'e alabilirsin. ama dikkatli ol. tek tek incele detaylıca"). Merged `4582e1d`, `e13c4c0`, `4a74ce4`, `d54e64f`.
 
+### S9 - Log dosyaları günlere ve konulara bölünsün mü?
+- **Context:** Mefamex (2026-12-12) asked for more detailed logs, possibly several files and one file per day, and wanted a plan first. v0.2.0 already adds the "why" to each line (`docs/features/logging.md`); the file layout is unchanged.
+- **Option A (recommended):** one readable file per day (`wifisentinel-YYYY-MM-DD.log`, `info`) plus one detailed file per day (`debug-YYYY-MM-DD.log`, every check); delete files older than 14 days; keep a total size limit.
+- **Option B:** one file per day only.
+- **Option C:** one file per topic (connection, recovery, portal, update) per day. Hard to follow one incident across files.
+- **Option D:** keep the current single rotating file.
+- **Developer Answer:** (waiting)
+
+### S10 - İlk bağlanma denemesi başarısızsa 5 dakika beklensin mi?
+- **Context:** when the link drops and the first `connect` fails, the network gets a full `cooldown_sec` (300 s) before the next step (`NoteRecoverFailure`). It protects against loops, but a short router restart can cost 5 minutes.
+- **Option A (recommended):** after the first failures use the short backoff (2, 4, 8 ... 60 s) and start the 5-minute cooldown only after `max_retries` failures. The hourly limit (6) still applies.
+- **Option B:** keep it as it is.
+- **Developer Answer:** (waiting)
+
 ---
 
 ## 2. My Own Decision (Autonomous Choices — Pending Approval)

@@ -46,9 +46,14 @@ Apply order from the review. Each item has verification.
 - [x] **13. Replace Run - last-run-wins single instance:** Implemented and merged via PR #8 (`internal/lockfile/replace.go`, `internal/flow/daemon.go`, `internal/recover/recover.go`, `internal/state/persist.go`, `internal/cli/run.go`, `launchers/*`, `docs/ASKED/replace-run.md`). Design spec removed from `docs/superpowers/` after verification (`make verify` green).
 - [x] **14. PR #9, #11 + real-usage log improvements:** Merged PR #11 (`logs export` dispatch, closes #10) and PR #9 (`internal/state >= 85%` + `logx`/`recover`/`contract` tests). Added daemon/state fixes from real Linux logs (`53649be`): capped `l7_exhausted`/cooldown sleep to `interval_sec`, fixed first-exhaustion `slow_retry` multiplier (`1x` then `2x`), demoted steady-state `internet reachable` and repeated wait logs to `debug`, removed duplicate `detail=` attribute, and wrote `running: false` + `last_error: ""` on clean shutdown.
 
+- [x] **15. Review of items 12-14 + v0.2.0:** fixed SSID / home path leak in `logs export`, recovery on shutdown, recovery after one failed status reading, lost action backoff, unclear error when v0.1.2 cannot be replaced; added reasons to the log. See `TODO.DONE.md`.
+
 ---
 
 ## 3. High Priority
+
+- [ ] **Log files per day / per detail level:** wait for `docs/ASK.md` S9.
+- [ ] **First failed reconnect waits 5 minutes:** wait for `docs/ASK.md` S10.
 
 - [ ] **Real-device verification:** Linux verified; Windows/macOS "experimental" until run on real machines. macOS reduced mode; Windows elevated actions.
 
