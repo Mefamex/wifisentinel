@@ -8,7 +8,7 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-09                                                                      |
+| **Updated**  | 2026-12-12                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development — not ready for daily use; see `docs/ASK.md`.                 |
@@ -57,7 +57,7 @@
 - **Logs** `slog`, RFC3339, `version`,`os`,`arch`, 2MB×5, levels, JSON; `SafeSSID`; `logs`, `logs export [--level standard|strict] [--yes] [--out]`; per-export salt.
 - **Contracts** `status --json`, `paths --json`, `schema_version`, `untrusted_fields`, `plugin.yaml`.
 - **Update check** check-only; 24h; only when `healthy`; `update`, `version --check`, `update_check_enabled`. No self-update.
-- **Single instance** + graceful shutdown; restored `cooldowns`, portal state, slow-retry.
+- **Single instance** + cooperative `run --replace` (last-run-wins, graceful stop, no hard kill); restored `cooldowns`, portal state, slow-retry, and rolling-hour rate limits.
 
 ---
 
@@ -79,7 +79,7 @@
 1. **Windows:** `wifisentinel_*_windows_*.zip`, extract, double-click `wifisentinel.cmd`. SmartScreen: `More info` → `Run anyway`.
 2. **macOS:** `wifisentinel_*_darwin_*.tar.gz`, extract; right-click `wifisentinel.command` → `Open`, or `xattr -d com.apple.quarantine`. `chmod +x`. 
 3. **Linux:** `wifisentinel_*_linux_*.tar.gz`, extract; `chmod +x wifisentinel-launcher.sh wifisentinel`; double-click `wifisentinel.desktop`, or `./wifisentinel-launcher.sh`. `Allow launching`. 
-4. No args → read-only summary. `wifisentinel doctor`, `wifisentinel run`. `settings init`, `settings set`, `settings preset`. 
+4. No args → read-only summary. `wifisentinel doctor`, `wifisentinel run [--replace]`. Double-click launchers use `run --replace` to gracefully replace any active instance. `settings init`, `settings set`, `settings preset`.
 
 ### 4.2 Developers
 
@@ -124,7 +124,7 @@ Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel he
 wifisentinel help [command]
 wifisentinel version [--json] [--check]
 wifisentinel doctor
-wifisentinel run
+wifisentinel run [--replace]
 wifisentinel once
 wifisentinel probe [--json]
 wifisentinel status [--json]

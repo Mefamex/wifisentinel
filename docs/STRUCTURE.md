@@ -17,14 +17,13 @@
     - archive/           # (optional) monthly/yearly
     - features/          # per-feature current-state docs + index
     - standards/         # rulebooks from mfmx-project-conventions
-    - superpowers/specs/ # proposed + implemented design specs; check current-state docs for verified status
 - internal/
     - buildinfo/         # version/commit/date: link-time -X, else go install module version
     - cli/               # command table, help, settings, run, logs, doctor, update
     - config/            # schema, env > file > defaults, Secret, presets, template
     - contract/          # `paths --json`, `status --json`, shared types
     - flow/              # daemon, once, candidate, portal helper, snapshot
-    - lockfile/          # cross-platform single-instance lock
+    - lockfile/          # cross-platform single-instance lock + cooperative replace
     - logx/              # slog setup, rotation, SafeSSID, redaction, export
     - open/              # open file/folder per OS
     - probe/             # L2/L3/L7 measurement
@@ -52,6 +51,7 @@
 - internal/cli/run.go                # run/once/probe/status/priority/logs
 - internal/cli/doctor.go             # diagnostics + fix
 - internal/flow/daemon.go            # protection loop
+- internal/lockfile/replace.go       # cooperative run --replace primitives
 - internal/recover/recover.go        # action executor + rate limiter
 - internal/state/machine.go          # observe dispatcher
 - internal/state/portal.go           # portal grace/blocked + safety

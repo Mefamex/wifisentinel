@@ -46,7 +46,7 @@
 - **A:** Read-only summary + hint + Enter-pause on double-click (V6). **Recommendation.**
 - **B:** Start `run`.
 - **Developer Answer:** A - agent decision under delegation (Mefamex 2026-12-09 04:08: "sen benim yerime kararı ver"); not explicitly confirmed by Mefamex.
-- **Revision 2026-12-09:** No-args remains unchanged. Separate shipped launcher + last-run-wins replacement for `wifisentinel run` is tracked in S7; currently shipped launchers call `run`, target change would rewire them to `run --replace`, not start no-args.
+- **Revision 2026-12-12:** No-args remains unchanged (read-only). Shipped launchers now invoke `run --replace` per S7 (PR #8).
 
 ### S7 - Tekrar run + ayrı starter + last-run-wins?
 - **Context:** `run` currently returns `ErrAlreadyRunning` when `lockfile.Acquire` finds an active instance; exit code `4`. Single instance exists; no restart/replace. Separate shipped launchers `wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel.desktop`, `wifisentinel-launcher.sh` exist and call `run`.
@@ -57,8 +57,8 @@
 - **Option D:** `restart`, `restart-in-place`, original cwd/exe/args/env restart, force kill, separate extra `wifisentinel-start` in addition to shipped launcher, `once` replace, no-args raw app replace. Out of scope.
 - **Concurrency + Safety:** Atomic `Acquire`; matching `instanceID`; stop request token; verified identity; serialized concurrent replacement; stop timeout no second; no overlap; no wrong-instance stop; graceful `ctx` cancellation; `EnsureRadioOn`; final `saveRuntime`; `machine.json`; `runtime.json`; `lock.Close`; no writes after lock release; persisted state accuracy; in-memory `lastUpdateCheck`, keepalive, reminder, profile, `RateLimiter` reset; hourly rate-limit safety must be preserved/tested or explicitly changed. Current repo has no such replace implementation.
 - **Location:** Same resolved `paths.LockFile`, same OS user. `contract.Resolve` per-user paths; `WIFISENTINEL_CONFIG`; working directory not restart location. Original location restart requires separate design.
-- **Developer Answer:** User requested last-run-wins + separate double-click starter; agent recommendation is Option B; scoped `--replace`, shipped-launcher reuse, no hard kill, no restart-in-place, plain `run` unchanged. **Docs-only; implementation not started.** Full explicit steps + test matrix + multi-perspective recheck + release + clean `dist`: [`docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`](./superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md); decision log [`docs/ASKED/replace-run.md`](./ASKED/replace-run.md).
-- **Status:** Direction B accepted by Mefamex (2026-12-09 20:53, "tamam kodlamadan md dosyalarını tamamen güncelle"); docs written; implementation not started (`docs/TODO.md` item 13).
+- **Developer Answer:** User requested last-run-wins + separate double-click starter; Option B (`run --replace`, cooperative stop, shipped-launcher reuse, persisted rate limits, plain `run` unchanged) was approved and implemented in PR #8 (2026-12-12). Decision log: [`docs/ASKED/replace-run.md`](./ASKED/replace-run.md).
+- **Status:** Implemented and merged via PR #8 (`2026-12-12`); verified with `make verify` (`go test -race -count=1 ./...`).
 
 ### S8 - Contributor PR'ları (#1, #2, #4, #5) main'e alınsın mı?
 - **Context:** MERCANX25 tested v0.1.1 on real Windows 11 (issue #3) and opened 4 small PRs with tests. All mergeable; #2 rebased onto `00c4b2e`. Fork CI runs wait for approval (`action_required`). Agent tooling refused to merge fork PRs without the owner's explicit yes.
@@ -82,7 +82,7 @@ Decisions applied per instructions; not yet approved/rejected.
 | 2026-12-09 | V4 task runner | Makefile only | Simplicity | Agent decision (delegated), not confirmed |
 | 2026-12-09 | V5 CLI | `run/once/probe/status/paths/priority/settings/logs/doctor/reconnect/version/help/open/update`; `settings show|set|preset|init|keys`; `logs export`; hidden aliases `--daemon --once --probe --current --version -v --help -h logs--export settings--edit key=value settings--preset settings--show`; `--level` + `--redact-level` | One mental model | Agent decision (delegated), not confirmed |
 | 2026-12-09 | V6 no-args | Read-only summary + hint + pause; launchers call `run` | No network touch | Agent decision (delegated), not confirmed |
-| 2026-12-09 | replace-run | Target `run --replace`, last-run-wins, graceful stop, reuse shipped launchers, plain `run` unchanged; preserve/test rate limits; no hard kill / restart-in-place | Single instance + safety; not implemented | Pending |
+| 2026-12-09 | replace-run | `run --replace`, last-run-wins, cooperative graceful stop, rewired shipped launchers, plain `run` unchanged; persisted rolling-hour rate limits; no hard kill / restart-in-place | Single instance + safety; implemented (PR #8) | Approved & merged (2026-12-12) |
 | 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher per review | Public + user | Agent decision (delegated), not confirmed |
 | 2026-12-09 | V8 max_retries | Keep name; semantic same-network L7 recovery; `+2` removed; failover threshold `max_retries`; Bash→Go map; probe count corrected to 4 (3 in example) | Consistency | Agent decision (delegated), not confirmed |
 | 2026-12-09 | V9 .env | `.env.example` removed; no `.env`; no secrets | No secrets | Agent decision (delegated), not confirmed |
@@ -112,7 +112,7 @@ Decisions applied per instructions; not yet approved/rejected.
 ## 4. Decided Gate
 
 - **platform-order:** Linux verified; Windows/macOS experimental; no remote without approval → `docs/ASKED/platform-order.md`
-- **replace-run:** explicit `run --replace`; last-run-wins; gracefully replace current `run`; shipped launcher; plain `run` rejects; no hard kill; no restart-in-place; not implemented → `docs/ASKED/replace-run.md`
+- **replace-run:** explicit `run --replace`; last-run-wins; gracefully replace current `run`; shipped launchers rewired; plain `run` rejects; no hard kill; no restart-in-place; implemented (PR #8) → `docs/ASKED/replace-run.md`
 - **cli-naming:** `run` + hidden aliases → `docs/ASKED/cli-naming.md` (if created)
 - **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown → `docs/ASKED/portal-safety.md` (if created)
 - **log-safety:** SafeSSID + redaction + untrusted + no secrets → `docs/ASKED/log-safety.md` (if created)

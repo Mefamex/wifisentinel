@@ -2,12 +2,17 @@
 
 > **Active Decision (2026-12-09):** Add explicit last-run-wins replacement for wifisentinel `run`; reuse shipped double-click launchers; preserve ordinary `run` reject-not-kill unless separately changed.  
 > **Scope / Impact:** `wifisentinel run`, `wifisentinel run --replace`, shipped Windows/macOS/Linux launchers, single-instance lock, cancellation + persistence, packaging + docs + tests.  
-> **Status:** Proposed target; **not implemented**.  
-> **Implementation spec:** [`docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`](../superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md)
+> **Status:** Implemented & verified (PR #8, 2026-12-12).  
 
 ---
 
 ## History (newest first)
+
+### [2026-12-12] - Implemented and verified (PR #8)
+
+- **Implementation:** Cooperative `wifisentinel run --replace` implemented in `internal/lockfile/replace.go`, `internal/flow/daemon.go`, `internal/cli/run.go`, `internal/cli/help.go`, `internal/recover/recover.go`, `internal/state/persist.go`, and shipped launchers (`launchers/windows/wifisentinel.cmd`, `launchers/darwin/wifisentinel.command`, `launchers/linux/wifisentinel-launcher.sh`).
+- **Safety & Persistence:** Verified matching `instance_id` (`.meta`), targeted `.stop` request, serialized `.replace` lock, bounded timeout (fail-closed, zero hard-kills), and persisted rolling-hour `RateLimiter` timestamps (`rate_actions`, `rate_radio_cycles`) in `machine.json`. Plain `wifisentinel run` retains `ErrAlreadyRunning` (exit 4).
+- **Verification:** `make verify` (`gofmt`, `go vet ./...`, 6-target cross-vet, `go test -race -count=1 ./...`, `scripts/check-leaks.sh`, `gitleaks`, `scripts/check.sh`) passed green; design spec under `docs/superpowers/` removed after implementation.
 
 ### [2026-12-09] - Last-run-wins replace + separate double-click starter
 
@@ -29,7 +34,7 @@
   
   > “tamam kodlamadan md dosyalarını tamamen güncelle. hedefini amacını net ve açıkça adım adım belirle. testleri yapmayı unutma. çok dikkatli ve farklı farklı bakış açılarıyla yaptığın şeyleri yeniden kontrol et. istersen gecici md dosyaları falan da oluşturabilirsin masaüstüne. işin bitince silersin. kodladıktan sonra tekrar güncelle. daha sonra da yeni release'i çıkarabilirsin. dist'i de temiz tut eskilerini kaldır.”
 - **Decided By:** Developer requested outcome; agent chose recommended mechanism; explicit `run --replace` scope is proposed until confirmed. **Update 2026-12-09 20:53:** after the agent recommended B (20:49), Mefamex answered "tamam kodlamadan md dosyalarını tamamen güncelle" - the direction (B) is accepted for documentation; coding comes after the contributor PRs (`docs/TODO.md` item 12). **Docs-only**; implementation not approved/started by this record.
-- **Status:** Active proposed decision; **not implemented**.
+- **Status:** Superseded by implementation entry above (implemented & merged 2026-12-12 via PR #8).
 - **Conflicts / Supersession:** Does not erase S6. S6 remains historically **no-args read-only + launchers call `run`** currently; target after implementation would update shipped launchers to `run --replace`, not change no-args. S6's `replace-run` revision points here. Does not conflict with repo plain `run` single instance because replacement requires explicit `--replace`. Does not relax recovery safety, rate limits, `machine.json`, `runtime.json`, cancellation restoration, single-instance locking, `SafeSSID`, or cross-platform constraints.
 - **Verification Required:** See spec Phase 1 tests + Phase 5 verification + Phase 6 multi-perspective recheck + Phase 7 release. Before marking implemented, run `gofmt`, `go vet` Linux/Windows/Darwin, `go test -race`, full tests, `make check`, `make verify`, concurrent real-process replacement, graceful shutdown + restoration, shipped launchers, clean `dist`, release checksums + archive inspection. No verification output in this docs-only record.
 - **Scratch:** Temporary review file outside repo on Desktop; remove when docs review completes. Not part of repo/release.

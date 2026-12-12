@@ -8,7 +8,7 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-09                                                                      |
+| **Güncel**   | 2026-12-12                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme — günlük kullanım için henüz hazır değil; `docs/ASK.md`.      |
@@ -48,7 +48,7 @@
 - Log `slog`, rotasyon 2MB×5, `SafeSSID`; `logs export --level standard|strict --yes`. 
 - `status --json`, `paths --json`, `schema_version`, `untrusted_fields`. 
 - `update`, `version --check`, `update_check_enabled`; kendini güncellemez. 
-- Tek örnek kilidi; zarif kapanış; `cooldowns` + portal kalıcı. 
+- Tek örnek kilidi + işbirlikçi `run --replace` (son çalışan kazanır, zarif kapanış, zorla sonlandırma yok); `cooldowns`, portal ve saatlik hız sınırları kalıcı. 
 
 ---
 
@@ -70,7 +70,7 @@
 1. **Windows:** `wifisentinel_*_windows_*.zip`, aç, `wifisentinel.cmd`. SmartScreen: `Daha fazla bilgi` → `Yine de çalıştır`. 
 2. **macOS:** `wifisentinel_*_darwin_*.tar.gz`, aç; `wifisentinel.command` sağ tık → `Aç`, veya `xattr -d com.apple.quarantine`. `chmod +x`. 
 3. **Linux:** `wifisentinel_*_linux_*.tar.gz`, aç; `chmod +x wifisentinel-launcher.sh wifisentinel`; `wifisentinel.desktop`, veya `./wifisentinel-launcher.sh`. `Başlatmaya izin ver`. 
-4. Argümansız → salt okunur özet. `wifisentinel doctor`, `wifisentinel run`. `settings init`, `settings set`, `settings preset`. 
+4. Argümansız → salt okunur özet. `wifisentinel doctor`, `wifisentinel run [--replace]`. Çift tıklama başlatıcıları çalışan eski örneği zarifçe değiştirmek için `run --replace` kullanır. `settings init`, `settings set`, `settings preset`.
 
 ### 4.2 Geliştiriciler
 
@@ -110,7 +110,7 @@ make dist
 wifisentinel help [command]
 wifisentinel version [--json] [--check]
 wifisentinel doctor
-wifisentinel run
+wifisentinel run [--replace]
 wifisentinel once
 wifisentinel probe [--json]
 wifisentinel status [--json]
