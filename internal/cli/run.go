@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -65,8 +66,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	logPath := cfg.LogFilePath(paths.LogDir)
 	logger, closer, err := logx.New(logx.Options{
 		LogPath:       logPath,
-		MaxBytes:      cfg.LogMaxBytes,
-		MaxFiles:      5,
+		Limits:        logx.Limits{FileBytes: cfg.LogMaxBytes, TotalBytes: cfg.LogMaxTotalBytes, Files: cfg.LogMaxFiles},
 		Level:         cfg.LogLevel,
 		JSON:          cfg.LogJSON,
 		Version:       version(),
@@ -439,10 +439,14 @@ func (a *App) cmdLogs(args []string) int {
 	cfg, _, _ := config.Load()
 	logPath := cfg.LogFilePath(paths.LogDir)
 
-	lines, err := logx.Tail(logPath, n)
+	stream := logx.StreamMain
+	if hasFlag(args, "--detail") {
+		stream = logx.StreamDetail
+	}
+	lines, err := logx.Tail(logPath, stream, n)
 	if err != nil {
-		if os.IsNotExist(err) {
-			a.printf("no log file yet at %s", logPath)
+		if errors.Is(err, os.ErrNotExist) {
+			a.printf("no log yet in %s", filepath.Dir(logPath))
 			return ExitOK
 		}
 		return a.failf(ExitError, "read logs: %v", err)

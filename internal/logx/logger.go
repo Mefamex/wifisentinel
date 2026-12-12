@@ -1,6 +1,7 @@
 package logx
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -8,11 +9,11 @@ import (
 	"strings"
 )
 
-// Options configures the application logger.
+// Options configures the application logger. LogPath is the base name; the
+// files on disk carry the date (see DailyWriter).
 type Options struct {
 	LogPath       string
-	MaxBytes      int64
-	MaxFiles      int
+	Limits        Limits
 	Level         string
 	JSON          bool
 	Version       string
@@ -80,51 +81,36 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 	if opts.LogPath == "" {
 		return nil, nil, fmt.Errorf("empty log path")
 	}
-	if opts.MaxFiles <= 0 {
-		opts.MaxFiles = 5
-	}
-	if opts.MaxBytes <= 0 {
-		opts.MaxBytes = 2 * 1024 * 1024
-	}
-
-	rotator, err := NewRotatingWriter(opts.LogPath, opts.MaxBytes, opts.MaxFiles)
-	if err != nil {
-		return nil, nil, err
-	}
-
 	level, err := ParseLevel(opts.Level)
 	if err != nil {
-		rotator.Close()
 		return nil, nil, err
 	}
+	main, err := NewDailyWriter(opts.LogPath, StreamMain, opts.Limits)
+	if err != nil {
+		return nil, nil, err
+	}
+	files := closers{main}
 
-	var out io.Writer = rotator
+	var out io.Writer = main
 	if opts.Console {
 		console := opts.ConsoleWriter
 		if console == nil {
 			console = os.Stderr
 		}
-		out = io.MultiWriter(rotator, console)
+		out = io.MultiWriter(main, console)
 	}
+	handler := newHandler(out, slogLevel(level), opts.JSON)
 
-	var levelVar slog.LevelVar
-	levelVar.Set(slogLevel(level))
-
-	handlerOpts := &slog.HandlerOptions{
-		Level: &levelVar,
-		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
-			if len(groups) == 0 && a.Key == slog.TimeKey {
-				a.Value = slog.StringValue(a.Value.Time().Format("2006-01-02T15:04:05Z07:00"))
-			}
-			return a
-		},
-	}
-
-	var handler slog.Handler
-	if opts.JSON {
-		handler = slog.NewJSONHandler(out, handlerOpts)
-	} else {
-		handler = slog.NewTextHandler(out, handlerOpts)
+	// The detailed file records every check. At log_level debug the main file
+	// already does, so a second copy would only waste space.
+	if level != LevelDebug {
+		detail, err := NewDailyWriter(opts.LogPath, StreamDetail, opts.Limits)
+		if err != nil {
+			main.Close()
+			return nil, nil, err
+		}
+		files = append(files, detail)
+		handler = slog.NewMultiHandler(handler, newHandler(detail, slog.LevelDebug, opts.JSON))
 	}
 
 	logger := slog.New(handler).With(
@@ -132,7 +118,34 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 		slog.String("os", opts.OS),
 		slog.String("arch", opts.Arch),
 	)
-	return logger, rotator, nil
+	return logger, files, nil
+}
+
+func newHandler(out io.Writer, level slog.Level, json bool) slog.Handler {
+	opts := &slog.HandlerOptions{
+		Level: level,
+		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+			if len(groups) == 0 && a.Key == slog.TimeKey {
+				a.Value = slog.StringValue(a.Value.Time().Format("2006-01-02T15:04:05Z07:00"))
+			}
+			return a
+		},
+	}
+	if json {
+		return slog.NewJSONHandler(out, opts)
+	}
+	return slog.NewTextHandler(out, opts)
+}
+
+// closers closes several log files as one.
+type closers []io.Closer
+
+func (c closers) Close() error {
+	var errs []error
+	for _, f := range c {
+		errs = append(errs, f.Close())
+	}
+	return errors.Join(errs...)
 }
 
 // Discard returns a logger that writes nowhere (useful for tests).

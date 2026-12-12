@@ -48,10 +48,12 @@ type Config struct {
 	Probes      []string `yaml:"probes" json:"probes"`
 
 	// Logging.
-	LogMaxBytes int64  `yaml:"log_max_bytes" json:"log_max_bytes"`
-	LogPath     string `yaml:"log_path" json:"log_path"`
-	LogLevel    string `yaml:"log_level" json:"log_level"`
-	LogJSON     bool   `yaml:"log_json" json:"log_json"`
+	LogMaxBytes      int64  `yaml:"log_max_bytes" json:"log_max_bytes"`
+	LogMaxTotalBytes int64  `yaml:"log_max_total_bytes" json:"log_max_total_bytes"`
+	LogMaxFiles      int    `yaml:"log_max_files" json:"log_max_files"`
+	LogPath          string `yaml:"log_path" json:"log_path"`
+	LogLevel         string `yaml:"log_level" json:"log_level"`
+	LogJSON          bool   `yaml:"log_json" json:"log_json"`
 
 	// Captive portal behavior.
 	PortalGraceSec        int      `yaml:"portal_grace_sec" json:"portal_grace_sec"`
@@ -59,14 +61,16 @@ type Config struct {
 	PortalSSIDs           []string `yaml:"portal_ssids" json:"portal_ssids"`
 
 	// Failover and priorities.
-	FailoverEnabled     bool     `yaml:"failover_enabled" json:"failover_enabled"`
-	FailbackEnabled     bool     `yaml:"failback_enabled" json:"failback_enabled"`
-	FailbackStablePolls int      `yaml:"failback_stable_polls" json:"failback_stable_polls"`
-	FailbackMinSec      int      `yaml:"failback_min_sec" json:"failback_min_sec"`
-	CooldownSec         int      `yaml:"cooldown_sec" json:"cooldown_sec"`
-	ExcludeSSIDs        []string `yaml:"exclude_ssids" json:"exclude_ssids"`
-	MeteredSSIDs        []string `yaml:"metered_ssids" json:"metered_ssids"`
-	Priority            []string `yaml:"priority" json:"priority"`
+	FailoverEnabled bool `yaml:"failover_enabled" json:"failover_enabled"`
+	// PortalFailoverEnabled allows leaving a network that waits for a login.
+	PortalFailoverEnabled bool     `yaml:"portal_failover_enabled" json:"portal_failover_enabled"`
+	FailbackEnabled       bool     `yaml:"failback_enabled" json:"failback_enabled"`
+	FailbackStablePolls   int      `yaml:"failback_stable_polls" json:"failback_stable_polls"`
+	FailbackMinSec        int      `yaml:"failback_min_sec" json:"failback_min_sec"`
+	CooldownSec           int      `yaml:"cooldown_sec" json:"cooldown_sec"`
+	ExcludeSSIDs          []string `yaml:"exclude_ssids" json:"exclude_ssids"`
+	MeteredSSIDs          []string `yaml:"metered_ssids" json:"metered_ssids"`
+	Priority              []string `yaml:"priority" json:"priority"`
 
 	UpdateCheckEnabled bool `yaml:"update_check_enabled" json:"update_check_enabled"`
 
@@ -98,13 +102,16 @@ func Default() Config {
 			"https://www.gstatic.com/generate_204",
 		},
 		LogMaxBytes:           2 * 1024 * 1024,
+		LogMaxTotalBytes:      50 * 1024 * 1024,
+		LogMaxFiles:           60,
 		LogPath:               "",
 		LogLevel:              "info",
 		LogJSON:               false,
 		PortalGraceSec:        75,
 		PortalHelperStatusCmd: Cmd{},
 		PortalSSIDs:           []string{},
-		FailoverEnabled:       false,
+		FailoverEnabled:       true,
+		PortalFailoverEnabled: false,
 		FailbackEnabled:       true,
 		FailbackStablePolls:   3,
 		FailbackMinSec:        120,
@@ -207,6 +214,10 @@ func (c Config) Validate() error {
 	if c.LogMaxBytes < 4096 {
 		add("log_max_bytes must be at least 4096 (got %d)", c.LogMaxBytes)
 	}
+	if c.LogMaxTotalBytes < 4096 {
+		add("log_max_total_bytes must be at least 4096 (got %d)", c.LogMaxTotalBytes)
+	}
+	rangeInt("log_max_files", c.LogMaxFiles, 2, 10000)
 	switch strings.ToLower(c.LogLevel) {
 	case "debug", "info", "warn", "error":
 	default:
@@ -346,7 +357,8 @@ func (c Config) Target(currentSSID string) string {
 	return currentSSID
 }
 
-// LogFilePath resolves the configured log location.
+// LogFilePath resolves the base name of the log files; the real files carry
+// the date (logx.DailyWriter).
 func (c Config) LogFilePath(defaultDir string) string {
 	p := strings.TrimSpace(c.LogPath)
 	if p == "" {

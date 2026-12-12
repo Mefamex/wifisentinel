@@ -90,9 +90,15 @@ probes:
   - "http://www.msftconnecttest.com/connecttest.txt"
 
 # --- 5. LOGGING ---
-# Rotation threshold per file. Five rotated files are kept.
-# Env: WIFISENTINEL_LOG_MAX_BYTES
+# Every day gets two files: wifisentinel-YYYY-MM-DD.log (short) and
+# wifisentinel-debug-YYYY-MM-DD.log (every check). A file above this size
+# continues in a new part. Env: WIFISENTINEL_LOG_MAX_BYTES
 log_max_bytes: 2097152
+
+# When all log files together exceed this size or count, the oldest are deleted.
+# Env: WIFISENTINEL_LOG_MAX_TOTAL_BYTES / WIFISENTINEL_LOG_MAX_FILES
+log_max_total_bytes: 52428800
+log_max_files: 60
 
 # Override log location. A path ending in .log is a file; anything else is
 # treated as a directory. Empty = platform standard directory.
@@ -122,10 +128,16 @@ portal_grace_sec: 75
 portal_helper_status_cmd: ""
 
 # --- 7. FAILOVER AND PRIORITY ---
-# Switch to another saved network when the target is blocked or exhausted.
-# Disabled by default; enable it for travel / multi-network setups.
+# Switch to another saved network when the current one is lost or its internet
+# does not recover. Metered networks and networks with auto-connect turned off
+# are skipped (list one in priority to allow it anyway).
 # Env: WIFISENTINEL_FAILOVER_ENABLED
-failover_enabled: false
+failover_enabled: true
+
+# Also leave a network that is waiting for a portal login. Off by default, so
+# you are not moved away while you log in.
+# Env: WIFISENTINEL_PORTAL_FAILOVER_ENABLED
+portal_failover_enabled: false
 
 # Return to the primary network after it becomes stable again.
 # Env: WIFISENTINEL_FAILBACK_ENABLED

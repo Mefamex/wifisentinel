@@ -1,6 +1,6 @@
 # log-export
 
-> **What It Does:** Builds a redacted support bundle from current + rotated logs; shows preview; requires `--yes`.  
+> **What It Does:** Builds a redacted support bundle from the newest 7 short and 2 detailed log files; shows preview; requires `--yes`.  
 > **Status:** Active  
 > **Verification command:** `go test ./internal/logx/ -count=1`
 
@@ -12,7 +12,7 @@
 - Never put raw SSIDs, passwords, tokens, API keys, `.env`, `config.yaml`, `docs/NOTES.local.md` in output.
 
 ## Settings
-`log_max_bytes`, `log_path`, `log_level`, `log_json`. `WIFISENTINEL_LOG_*`.
+`log_max_bytes`, `log_max_total_bytes`, `log_max_files`, `log_path`, `log_level`, `log_json`. `WIFISENTINEL_LOG_*`.
 
 ## Command
 `wifisentinel logs export [--level standard|strict] [--yes] [--out path]`. Preview + confirmation without `--yes`. Hidden `logs --export`, `--redact-level`.

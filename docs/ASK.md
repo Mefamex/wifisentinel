@@ -1,8 +1,10 @@
-# ASK — Open Questions and Decision Queue
+# ASK - Open Questions and Decision Queue
 
 <!-- Template: https://github.com/Mefamex/mfmx-project-conventions -->
 
-## 1. Blocking Questions (Awaiting Developer Input)
+## 1. Questions
+
+> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers.
 
 ### S1 - Public geçmiş ve release nasıl temizlensin?
 - **Context:** Public `v0.1.0` tag + release; `plan.md` in original tag; original tracked binary with personal paths. Current `main` rewritten locally; no remote changes.
@@ -24,28 +26,28 @@
 - **Option A:** Delete (see S1). **Recommendation:** A + `v0.1.1`, or B interim.
 - **Option B:** Mark pre-release + "not ready; see Unreleased".
 - **Option C:** Leave it, publish `v0.1.1`.
-- **Developer Answer:** A - deleted; follows from S1 option A (which includes deleting v0.1.0).
+- **Developer Answer:** A - deleted; follows from S1 option A. Confirmed by Mefamex (2026-12-12: "tamam").
 
 ### S3 - failover varsayılanı?
 - **A:** `failover_enabled: false` (V2). **Recommendation.** safeguards implemented; opt-in.
 - **B:** `true`.
-- **Developer Answer:** A - agent decision under delegation (Mefamex 2026-12-09 04:08: "sen benim yerime kararı ver"); not explicitly confirmed by Mefamex.
+- **Developer Answer:** **B** (Mefamex, 2026-12-12: "3) B"). Replaces the earlier agent decision A. Applied 2026-12-12 with extra protection, see `docs/features/failover.md`.
 
 ### S4 - Windows/macOS v0.1'de yayınlansın mı?
 - **A:** Linux only. 
 - **B:** All three; Windows/macOS **experimental** (V3). **Recommendation.** cross-build; real-device verification pending. `plugin.yaml platforms: [linux]`.
 - **C:** All three, full.
-- **Developer Answer:** B - agent decision under delegation (Mefamex 2026-12-09 04:08: "sen benim yerime kararı ver"); not explicitly confirmed by Mefamex.
+- **Developer Answer:** B, stays experimental (Mefamex, 2026-12-12: "A (issue'lar veya pr'lar geldikçe kontrol ederiz ...)"; in that question A meant "stay experimental"). Decision log: `docs/ASKED/platform-order.md`.
 
 ### S5 - Görev koşturucu? 
 - **A:** Makefile (V4). **Recommendation.**
 - **B:** justfile.
-- **Developer Answer:** A - Makefile - agent decision under delegation (Mefamex 2026-12-09 04:08: "sen benim yerime kararı ver"); not explicitly confirmed by Mefamex.
+- **Developer Answer:** A - Makefile. Confirmed by Mefamex (2026-12-12: "tamam").
 
 ### S6 - Argümansız çalıştırma?
 - **A:** Read-only summary + hint + Enter-pause on double-click (V6). **Recommendation.**
 - **B:** Start `run`.
-- **Developer Answer:** A - agent decision under delegation (Mefamex 2026-12-09 04:08: "sen benim yerime kararı ver"); not explicitly confirmed by Mefamex.
+- **Developer Answer:** A (Mefamex, 2026-12-12: "ana program sade kalsın. launcher diye oluşturduk ya zaten ... bu wifiSentiel'i bir eklenti olarak da kullanırız").
 - **Revision 2026-12-12:** No-args remains unchanged (read-only). Shipped launchers now invoke `run --replace` per S7 (PR #8).
 
 ### S7 - Tekrar run + ayrı starter + last-run-wins?
@@ -72,37 +74,37 @@
 - **Option B:** one file per day only.
 - **Option C:** one file per topic (connection, recovery, portal, update) per day. Hard to follow one incident across files.
 - **Option D:** keep the current single rotating file.
-- **Developer Answer:** (waiting)
+- **Developer Answer:** A, with limits by size and count instead of age (Mefamex, 2026-12-12: "A (14 gün değil belli bir boyut ve belli bir dosya adedince silinsin"). Applied 2026-12-12: 50 MiB / 60 files, see `docs/features/logging.md`.
 
 ### S10 - İlk bağlanma denemesi başarısızsa 5 dakika beklensin mi?
 - **Context:** when the link drops and the first `connect` fails, the network gets a full `cooldown_sec` (300 s) before the next step (`NoteRecoverFailure`). It protects against loops, but a short router restart can cost 5 minutes.
 - **Option A (recommended):** after the first failures use the short backoff (2, 4, 8 ... 60 s) and start the 5-minute cooldown only after `max_retries` failures. The hourly limit (6) still applies.
 - **Option B:** keep it as it is.
-- **Developer Answer:** (waiting)
+- **Developer Answer:** A, with longer first pauses (Mefamex, 2026-12-12: "evet A şıkkı daha uygun ama 2 4 saniye çok kısa sanki"). Applied 2026-12-12: 10, 20, 40 ... 60 s; the exact numbers are an agent choice.
 
 ---
 
-## 2. My Own Decision (Autonomous Choices — Pending Approval)
+## 2. Agent Decisions and Their Review
 
+> **Review 2026-12-12:** Mefamex answered the open decisions one by one; rows marked "Confirmed" or "Changed" below come from that message. Rows still marked "Pending" or "not confirmed" were not asked.
+>
 > **Correction 2026-12-11:** V1-V12 and S2-S6 were **not** approved by Mefamex. On 2026-12-09 04:08 Mefamex delegated: "sen benim yerime kararı ver ... (bu arada A seçeneği tabiki dee)"; the only explicit answer was S1 = A. The Claude orchestrator then wrote "Tüm varsayımlar (V1-V12) onaylandı" into the review file on its own (04:09), and commit `157e412` wrongly copied that here as Mefamex approval. They remain agent decisions in force until Mefamex reviews them.
-
-Decisions applied per instructions; not yet approved/rejected.
 
 | Date | Topic | Chosen | Rationale | Developer Approval |
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-09 | V1 remote ops | No push/tag/release delete/force; prepare commands | Needs approval | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V2 failover default | `failover_enabled: false`; `travel` preset opt-in + metered/excluded/cooldown | Safety | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V3 platform order | Linux verified; Windows/macOS experimental; `plugin.yaml platforms: [linux]`; `docs/ASKED/platform-order.md` Pending; earlier "developer approved" unverified | Honest status | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V4 task runner | Makefile only | Simplicity | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V5 CLI | `run/once/probe/status/paths/priority/settings/logs/doctor/reconnect/version/help/open/update`; `settings show|set|preset|init|keys`; `logs export`; hidden aliases `--daemon --once --probe --current --version -v --help -h logs--export settings--edit key=value settings--preset settings--show`; `--level` + `--redact-level` | One mental model | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V6 no-args | Read-only summary + hint + pause; launchers call `run` | No network touch | Agent decision (delegated), not confirmed |
+| 2026-12-09 | V2 failover default | `failover_enabled: false`; `travel` preset opt-in + metered/excluded/cooldown | Safety | Changed to `true` by Mefamex (2026-12-12: "3) B") |
+| 2026-12-09 | V3 platform order | Linux verified; Windows/macOS experimental; `plugin.yaml platforms: [linux]`; `docs/ASKED/platform-order.md` Pending; earlier "developer approved" unverified | Honest status | Confirmed by Mefamex (2026-12-12, S4) |
+| 2026-12-09 | V4 task runner | Makefile only | Simplicity | Confirmed by Mefamex (2026-12-12: "tamam") |
+| 2026-12-09 | V5 CLI | `run/once/probe/status/paths/priority/settings/logs/doctor/reconnect/version/help/open/update`; `settings show|set|preset|init|keys`; `logs export`; hidden aliases `--daemon --once --probe --current --version -v --help -h logs--export settings--edit key=value settings--preset settings--show`; `--level` + `--redact-level` | One mental model | Confirmed by Mefamex (2026-12-12: "tamam") |
+| 2026-12-09 | V6 no-args | Read-only summary + hint + pause; launchers call `run` | No network touch | Confirmed by Mefamex (2026-12-12, S6) |
 | 2026-12-09 | replace-run | `run --replace`, last-run-wins, cooperative graceful stop, rewired shipped launchers, plain `run` unchanged; persisted rolling-hour rate limits; no hard kill / restart-in-place | Single instance + safety; implemented (PR #8) | Approved & merged (2026-12-12) |
-| 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher per review | Public + user | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V8 max_retries | Keep name; semantic same-network L7 recovery; `+2` removed; failover threshold `max_retries`; Bash→Go map; probe count corrected to 4 (3 in example) | Consistency | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V9 .env | `.env.example` removed; no `.env`; no secrets | No secrets | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V10 NerveDispatch | `plugin.yaml` + `status` + `paths` + actions; HTTP endpoints NerveDispatch's | Scope | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V11 portal | Portal-marked: no `connect`/`disconnect_connect`/`reconnect_device`/`cycle_radio`/`disconnect`; at most one `renew_dhcp` per cooldown; failover to *other* network only if enabled + candidate + source-portal rules; waiting otherwise | H1 safety | Agent decision (delegated), not confirmed |
-| 2026-12-09 | V12 refactor | Drop `cmd/wifisentinel/commands/`; `internal/cli`; keep + simplify `internal/logx` + `logger_test.go` | Modularity | Agent decision (delegated), not confirmed |
+| 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher per review | Public + user | Changed by Mefamex (2026-12-12: "şimdilik hepsi ingilizce olsun"); a language option comes later, see `TODO.md` |
+| 2026-12-09 | V8 max_retries | Keep name; semantic same-network L7 recovery; `+2` removed; failover threshold `max_retries`; Bash→Go map; probe count corrected to 4 (3 in example) | Consistency | Changed by Mefamex (2026-12-12: "B (ama ileride yaparız. bugün yapmayalım ...)"): clearer name, old name keeps working; see `TODO.md` |
+| 2026-12-09 | V9 .env | `.env.example` removed; no `.env`; no secrets | No secrets | Confirmed by Mefamex (2026-12-12: "tamam") |
+| 2026-12-09 | V10 NerveDispatch | `plugin.yaml` + `status` + `paths` + actions; HTTP endpoints NerveDispatch's | Scope | Confirmed, later (Mefamex, 2026-12-12: "nerveDİspatch'e şimdilik dokunmayalım. biz wifiSentiel tamamen bittiğinde bakarız"); it must be able to read the state and control wifiSentinel |
+| 2026-12-09 | V11 portal | Portal-marked: no `connect`/`disconnect_connect`/`reconnect_device`/`cycle_radio`/`disconnect`; at most one `renew_dhcp` per cooldown; failover to *other* network only if enabled + candidate + source-portal rules; waiting otherwise | H1 safety | Confirmed by Mefamex (2026-12-12: "6) A"); leaving a login page is now a separate setting, off by default |
+| 2026-12-09 | V12 refactor | Drop `cmd/wifisentinel/commands/`; `internal/cli`; keep + simplify `internal/logx` + `logger_test.go` | Modularity | Confirmed by Mefamex (2026-12-12: "tamam") |
 | 2026-12-09 | Naming E3 | "WiFi Sentinel"; `wifisentinel`; `github.com/Mefamex/wifisentinel`; clone URL lowercase; `adaptor`→`adapter`; UA `wifisentinel/<version>`; `WIFISENTINEL_*`; local dir `wifiSentinel` | Consistency | Pending |
 | 2026-12-09 | Logx D3 | `logx.New`→`*slog.Logger`+`io.Closer`; no `Logger.Log`/`LogWithFields`; `LevelVar`; single `Tail`; `Redactor` | Simplify | Pending |
 | 2026-12-09 | SafeSSID H8 | escape+truncate+quote; `slog.LogValuer`; safe `status`; `untrusted_fields`; invalid UTF-8 + controls escaped; export per-export salt; no raw SSID without SafeSSID | Injection + privacy | Pending |
@@ -117,9 +119,8 @@ Decisions applied per instructions; not yet approved/rejected.
 
 ## 3. Deferred
 
-- **Windows netsh localization** — English+Turkish; consider WLAN API.
-- **macOS SSID reading** — reduced L3/L7 mode; full needs signed app + location.
-- **Goreleaser** — written; `goreleaser check` + snapshot when installed.
+- **Windows netsh localization** - English+Turkish; consider WLAN API.
+- **macOS SSID reading** - reduced L3/L7 mode; full needs signed app + location.
 
 ---
 
@@ -127,7 +128,8 @@ Decisions applied per instructions; not yet approved/rejected.
 
 - **platform-order:** Linux verified; Windows/macOS experimental; no remote without approval → `docs/ASKED/platform-order.md`
 - **replace-run:** explicit `run --replace`; last-run-wins; gracefully replace current `run`; shipped launchers rewired; plain `run` rejects; no hard kill; no restart-in-place; implemented (PR #8) → `docs/ASKED/replace-run.md`
-- **cli-naming:** `run` + hidden aliases → `docs/ASKED/cli-naming.md` (if created)
-- **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown → `docs/ASKED/portal-safety.md` (if created)
-- **log-safety:** SafeSSID + redaction + untrusted + no secrets → `docs/ASKED/log-safety.md` (if created)
-- **update-check:** check-only; 24h; checksum future rule → `docs/ASKED/update-check.md` (if created)
+- **failover, logs, reconnect timing (2026-12-12):** S3, S9, S10 above; current behaviour in `docs/features/failover.md`, `logging.md`, `recovery-ladder.md`
+- **cli-naming:** `run` + hidden aliases (V5 above)
+- **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown (V11 above, `docs/features/portal-grace.md`)
+- **log-safety:** SafeSSID + redaction + untrusted + no secrets (`docs/features/log-export.md`)
+- **update-check:** check-only; 24h; checksum rule before any self-update (J1 above, `docs/NOTES.md`)

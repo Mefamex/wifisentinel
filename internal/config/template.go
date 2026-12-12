@@ -106,10 +106,16 @@ func Render(cfg Config) string {
 	fmt.Fprintf(&b, "probes:\n%s\n", yamlListBlock(cfg.Probes, "  "))
 
 	b.WriteString(`# --- 5. LOGGING ----------------------------------------------------------
-# Rotation threshold per file. Five rotated files are kept.
-# Env: WIFISENTINEL_LOG_MAX_BYTES
+# Every day gets two files: wifisentinel-YYYY-MM-DD.log (short) and
+# wifisentinel-debug-YYYY-MM-DD.log (every check). A file above this size
+# continues in a new part. Env: WIFISENTINEL_LOG_MAX_BYTES
 `)
 	fmt.Fprintf(&b, "log_max_bytes: %d\n\n", cfg.LogMaxBytes)
+
+	b.WriteString(`# When all log files together exceed this size or count, the oldest are deleted.
+# Env: WIFISENTINEL_LOG_MAX_TOTAL_BYTES / WIFISENTINEL_LOG_MAX_FILES
+`)
+	fmt.Fprintf(&b, "log_max_total_bytes: %d\nlog_max_files: %d\n\n", cfg.LogMaxTotalBytes, cfg.LogMaxFiles)
 
 	b.WriteString(`# Override log location. A path ending in .log is a file; anything else is
 # treated as a directory. Empty = platform standard directory.
@@ -151,11 +157,18 @@ func Render(cfg Config) string {
 	fmt.Fprintf(&b, "portal_ssids:%s\n\n", yamlListInline(cfg.PortalSSIDs))
 
 	b.WriteString(`# --- 7. FAILOVER AND PRIORITY -------------------------------------------
-# Switch to another saved network when the target is blocked or exhausted.
-# Disabled by default; enable it for travel / multi-network setups.
+# Switch to another saved network when the current one is lost or its internet
+# does not recover. Metered networks and networks with auto-connect turned off
+# are skipped (list one in priority to allow it anyway).
 # Env: WIFISENTINEL_FAILOVER_ENABLED
 `)
 	fmt.Fprintf(&b, "failover_enabled: %t\n\n", cfg.FailoverEnabled)
+
+	b.WriteString(`# Also leave a network that is waiting for a portal login. Off by default, so
+# you are not moved away while you log in.
+# Env: WIFISENTINEL_PORTAL_FAILOVER_ENABLED
+`)
+	fmt.Fprintf(&b, "portal_failover_enabled: %t\n\n", cfg.PortalFailoverEnabled)
 
 	b.WriteString(`# Return to the primary network after it becomes stable again.
 # Env: WIFISENTINEL_FAILBACK_ENABLED

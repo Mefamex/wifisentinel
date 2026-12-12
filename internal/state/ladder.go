@@ -10,7 +10,7 @@ import (
 // IP-bearing, non-portal network.
 func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Decision {
 	target := m.cfg.Target(current)
-	if target == "" {
+	if target == "" || m.onBackup(current) {
 		target = current
 	}
 
@@ -72,9 +72,10 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 	wait := m.slowRetryWait(target)
 
 	if m.cfg.FailoverEnabled && obs.Candidate != nil {
-		m.state = Failover
-		return m.decide(Failover, "warn", "recovery exhausted; trying backup network", m.cfg.Interval(), "failover",
-			Action{Kind: ActionFailover, SSID: obs.Candidate.SSID, Reason: "recovery attempts exhausted"})
+		// The network is visible but has no internet. Stay on the backup
+		// longer each time, so the two networks do not alternate forever.
+		m.slowRetryMul[target]++
+		return m.failover(obs.Candidate.SSID, target, at, wait, "recovery exhausted; trying backup network", "recovery attempts exhausted")
 	}
 	m.state = L7Exhausted
 	return m.decide(L7Exhausted, "error", "recovery exhausted; slow retry scheduled", wait, "l7_exhausted")
@@ -114,6 +115,12 @@ func (m *Machine) l7Ladder(target string, attempt int, at time.Time) Action {
 	}
 }
 
+// firstBackoff is the pause after the first failed attempt. A router needs
+// longer than a few seconds to come back, so shorter pauses only waste the
+// hourly action budget.
+const firstBackoff = 10 * time.Second
+
+// backoff returns 10, 20, 40 ... seconds, up to max_backoff_sec.
 func (m *Machine) backoff(fails int) time.Duration {
 	if fails < 1 {
 		fails = 1
@@ -121,14 +128,7 @@ func (m *Machine) backoff(fails int) time.Duration {
 	if fails > 12 {
 		fails = 12
 	}
-	d := time.Duration(1<<uint(fails)) * time.Second
-	if d > m.cfg.MaxBackoff() {
-		d = m.cfg.MaxBackoff()
-	}
-	if d < 2*time.Second {
-		d = 2 * time.Second
-	}
-	return d
+	return min(firstBackoff<<uint(fails-1), m.cfg.MaxBackoff())
 }
 
 func (m *Machine) slowRetryWait(target string) time.Duration {

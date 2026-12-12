@@ -1,7 +1,6 @@
 package logx
 
 import (
-	"os"
 	"testing"
 )
 
@@ -10,14 +9,13 @@ func TestLoggerBasic(t *testing.T) {
 	logPath := tmp + "/test.log"
 
 	logger, closer, err := New(Options{
-		LogPath:  logPath,
-		Level:    "debug",
-		MaxBytes: 1024,
-		MaxFiles: 3,
-		Console:  false,
-		Version:  "test",
-		OS:       "linux",
-		Arch:     "amd64",
+		LogPath: logPath,
+		Level:   "debug",
+		Limits:  Limits{FileBytes: 1024, Files: 3},
+		Console: false,
+		Version: "test",
+		OS:      "linux",
+		Arch:    "amd64",
 	})
 	if err != nil {
 		t.Fatalf("New logger error: %v", err)
@@ -29,20 +27,12 @@ func TestLoggerBasic(t *testing.T) {
 	logger.Warn("Configuration value is low", "offline_limit", 1)
 	logger.Error("Failed to connect", "reason", "auth_failed", "ssid", SafeSSID("MyNetwork"))
 
-	if _, err := os.Stat(logPath); os.IsNotExist(err) {
-		t.Fatalf("Log file not created at %s", logPath)
-	}
-
-	lines, err := Tail(logPath, 100)
+	lines, err := Tail(logPath, StreamMain, 100)
 	if err != nil {
 		t.Fatalf("Tail error: %v", err)
 	}
 	if len(lines) == 0 {
 		t.Fatal("No log lines written")
-	}
-	content, _ := os.ReadFile(logPath)
-	if len(content) == 0 {
-		t.Fatal("Log file is empty")
 	}
 	found := false
 	for _, l := range lines {
@@ -79,7 +69,7 @@ func TestSafeSSID(t *testing.T) {
 
 func TestRedactor(t *testing.T) {
 	salt, _ := NewSalt()
-	redactor := NewRedactor("standard", salt, nil)
+	redactor := NewRedactor("standard", salt)
 
 	result := redactor.Line("password=my_secret token=abc123 secret=xyz api_key=key123")
 	if contains(result, "my_secret") || contains(result, "abc123") || contains(result, "xyz") || contains(result, "key123") {
@@ -99,25 +89,6 @@ func TestRedactor(t *testing.T) {
 	result = redactor.Line("ssid=MyHomeWiFi current_ssid=\"My WiFi Network\"")
 	if contains(result, "MyHomeWiFi") || contains(result, "My WiFi Network") {
 		t.Fatalf("SSID not pseudonymized: %s", result)
-	}
-}
-
-func TestRotatingWriter(t *testing.T) {
-	tmp := t.TempDir()
-	logPath := tmp + "/test.log"
-
-	writer, err := NewRotatingWriter(logPath, 100, 3)
-	if err != nil {
-		t.Fatalf("NewRotatingWriter error: %v", err)
-	}
-
-	for i := 0; i < 50; i++ {
-		writer.Write([]byte("test log line\n"))
-	}
-	writer.Close()
-
-	if _, err := os.Stat(logPath); os.IsNotExist(err) {
-		t.Fatal("Main log file not created")
 	}
 }
 

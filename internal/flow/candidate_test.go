@@ -15,11 +15,11 @@ func TestSelectCandidateFiltersAndOrders(t *testing.T) {
 	cfg.Priority = []string{"Free"}
 	at := time.Unix(0, 0)
 	profiles := []wifi.SavedProfile{
-		{SSID: "Excluded", Priority: 100},
-		{SSID: "Metered", Priority: 90, Metered: true},
-		{SSID: "Cooldown", Priority: 80},
-		{SSID: "Free", Priority: 10},
-		{SSID: "Free"},
+		{Autoconnect: true, SSID: "Excluded", Priority: 100},
+		{Autoconnect: true, SSID: "Metered", Priority: 90, Metered: true},
+		{Autoconnect: true, SSID: "Cooldown", Priority: 80},
+		{Autoconnect: true, SSID: "Free", Priority: 10},
+		{Autoconnect: true, SSID: "Free"},
 	}
 	cooldowns := map[string]time.Time{"Cooldown": at.Add(time.Hour)}
 	got := SelectCandidate(profiles, cfg, cooldowns, "Current", at, nil)
@@ -32,7 +32,7 @@ func TestSelectCandidateFiltersAndOrders(t *testing.T) {
 func TestSelectCandidateVisibilityFilter(t *testing.T) {
 	cfg := config.Default()
 	at := time.Unix(0, 0)
-	profiles := []wifi.SavedProfile{{SSID: "A"}, {SSID: "B"}}
+	profiles := []wifi.SavedProfile{{Autoconnect: true, SSID: "A"}, {Autoconnect: true, SSID: "B"}}
 	if got := SelectCandidate(profiles, cfg, nil, "", at, []string{"B"}); got == nil || got.SSID != "B" {
 		t.Fatalf("want B got %+v", got)
 	}
@@ -48,7 +48,7 @@ func TestSelectCandidateMeteredFromConfigList(t *testing.T) {
 	cfg := config.Default()
 	cfg.MeteredSSIDs = []string{"hotspot"}
 	at := time.Unix(0, 0)
-	profiles := []wifi.SavedProfile{{SSID: "hotspot"}}
+	profiles := []wifi.SavedProfile{{Autoconnect: true, SSID: "hotspot"}}
 	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got != nil {
 		t.Fatalf("metered not skipped: %+v", got)
 	}
@@ -58,9 +58,22 @@ func TestSelectCandidatePriorityListRanking(t *testing.T) {
 	cfg := config.Default()
 	cfg.Priority = []string{"Second", "First"}
 	at := time.Unix(0, 0)
-	profiles := []wifi.SavedProfile{{SSID: "First"}, {SSID: "Second"}}
+	profiles := []wifi.SavedProfile{{Autoconnect: true, SSID: "First"}, {Autoconnect: true, SSID: "Second"}}
 	got := SelectCandidate(profiles, cfg, nil, "", at, nil)
 	if got == nil || got.SSID != "Second" {
 		t.Fatalf("priority list should win; got %+v", got)
+	}
+}
+
+func TestSelectCandidateRespectsAutoconnectOff(t *testing.T) {
+	cfg := config.Default()
+	at := time.Unix(0, 0)
+	profiles := []wifi.SavedProfile{{SSID: "Manual"}}
+	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got != nil {
+		t.Fatalf("auto-connect is off, got %+v", got)
+	}
+	cfg.Priority = []string{"Manual"}
+	if got := SelectCandidate(profiles, cfg, nil, "", at, nil); got == nil {
+		t.Fatal("a network listed in priority must be allowed")
 	}
 }

@@ -20,10 +20,9 @@ const (
 // Redactor anonymizes a log line. Standard mode keeps correlatable
 // pseudonyms within one export; strict mode removes the data entirely.
 type Redactor struct {
-	Level   string
-	Salt    []byte
-	Home    string
-	Rotator *RotatingWriter // Reference to the rotating writer
+	Level string
+	Salt  []byte
+	Home  string
 }
 
 // NewSalt returns a fresh 32-byte random salt for one export run.
@@ -36,13 +35,13 @@ func NewSalt() ([]byte, error) {
 }
 
 // NewRedactor builds a redactor for the given level.
-func NewRedactor(level string, salt []byte, rotator *RotatingWriter) *Redactor {
+func NewRedactor(level string, salt []byte) *Redactor {
 	level = strings.ToLower(strings.TrimSpace(level))
 	if level != LevelStrict {
 		level = LevelStandard
 	}
 	home, _ := os.UserHomeDir()
-	return &Redactor{Level: level, Salt: salt, Home: filepath.Clean(home), Rotator: rotator}
+	return &Redactor{Level: level, Salt: salt, Home: filepath.Clean(home)}
 }
 
 // Line redacts a single log line.

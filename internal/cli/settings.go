@@ -218,6 +218,10 @@ func currentValue(cfg config.Config, key string) string {
 		return fmt.Sprint(cfg.RSSIWarnDBM)
 	case "log_max_bytes":
 		return fmt.Sprint(cfg.LogMaxBytes)
+	case "log_max_total_bytes":
+		return fmt.Sprint(cfg.LogMaxTotalBytes)
+	case "log_max_files":
+		return fmt.Sprint(cfg.LogMaxFiles)
 	case "log_path":
 		return cfg.LogPath
 	case "log_level":
@@ -232,6 +236,8 @@ func currentValue(cfg config.Config, key string) string {
 		return strings.Join(cfg.PortalSSIDs, ", ")
 	case "failover_enabled":
 		return fmt.Sprint(cfg.FailoverEnabled)
+	case "portal_failover_enabled":
+		return fmt.Sprint(cfg.PortalFailoverEnabled)
 	case "failback_enabled":
 		return fmt.Sprint(cfg.FailbackEnabled)
 	case "failback_stable_polls":

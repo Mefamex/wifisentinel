@@ -117,15 +117,4 @@ func TestHelpersParseLevelDiscardStripANSIHumanBytes(t *testing.T) {
 	if lv.LogValue().String() == "" {
 		t.Fatal("SafeSSIDValue.LogValue empty")
 	}
-
-	// RotatingWriter.Path returns configured path.
-	p := filepath.Join(t.TempDir(), "app.log")
-	rw, err := NewRotatingWriter(p, 1024, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rw.Close()
-	if rw.Path() != p {
-		t.Fatalf("Path() = %q, want %q", rw.Path(), p)
-	}
 }

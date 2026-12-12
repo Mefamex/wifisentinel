@@ -10,7 +10,7 @@ import (
 var presetDescriptions = map[string]string{
 	"home":       "Single trusted network; balanced polling, failover off.",
 	"office":     "Captive portal friendly; patient grace, longer cooldown.",
-	"travel":     "Multiple networks; failover and failback enabled. Metered networks are never used automatically; add phone hotspots to metered_ssids.",
+	"travel":     "Multiple networks; failover (also away from login pages) and failback enabled. Metered networks are never used automatically; add phone hotspots to metered_ssids.",
 	"aggressive": "Fast detection and deep recovery; more traffic and radio cycles.",
 	"minimal":    "Low overhead; slow polling, few recovery attempts.",
 }
@@ -45,6 +45,7 @@ func ApplyPreset(cfg *Config, name string) error {
 		cfg.SlowRetrySec = 900
 		cfg.KeepAliveSec = 0
 		cfg.FailoverEnabled = false
+		cfg.PortalFailoverEnabled = false
 		cfg.FailbackEnabled = true
 
 	case "office":
@@ -57,7 +58,8 @@ func ApplyPreset(cfg *Config, name string) error {
 		cfg.MaxBackoffSec = 60
 		cfg.SlowRetrySec = 1200
 		cfg.KeepAliveSec = 0
-		cfg.FailoverEnabled = false
+		cfg.FailoverEnabled = true
+		cfg.PortalFailoverEnabled = false
 		cfg.FailbackEnabled = true
 
 	case "travel":
@@ -71,6 +73,7 @@ func ApplyPreset(cfg *Config, name string) error {
 		cfg.SlowRetrySec = 900
 		cfg.KeepAliveSec = 0
 		cfg.FailoverEnabled = true
+		cfg.PortalFailoverEnabled = true
 		cfg.FailbackEnabled = true
 		cfg.FailbackStablePolls = 4
 		cfg.FailbackMinSec = 180
@@ -85,7 +88,8 @@ func ApplyPreset(cfg *Config, name string) error {
 		cfg.MaxBackoffSec = 30
 		cfg.SlowRetrySec = 600
 		cfg.KeepAliveSec = 0
-		cfg.FailoverEnabled = false
+		cfg.FailoverEnabled = true
+		cfg.PortalFailoverEnabled = false
 		cfg.FailbackEnabled = true
 
 	case "minimal":
@@ -98,7 +102,8 @@ func ApplyPreset(cfg *Config, name string) error {
 		cfg.MaxBackoffSec = 120
 		cfg.SlowRetrySec = 1800
 		cfg.KeepAliveSec = 0
-		cfg.FailoverEnabled = false
+		cfg.FailoverEnabled = true
+		cfg.PortalFailoverEnabled = false
 		cfg.FailbackEnabled = true
 
 	default:

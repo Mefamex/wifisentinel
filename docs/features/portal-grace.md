@@ -15,7 +15,7 @@
 ## 2. How It Works
 1. Newly associated network or L7 `portal` → `portal_grace` + `portalUntil`.
 2. During grace, no recovery; helper status can extend / accelerate / stop.
-3. On expiry: per-SSID cooldown + `portal_blocked`, or `failover` if `failover_enabled` + candidate.
+3. On expiry: per-SSID cooldown + `portal_blocked`, or `failover` if `failover_enabled` + `portal_failover_enabled` + candidate.
 4. `portal_blocked` periodic reminders; L7 `ok` returns `healthy`.
 5. Portal networks remembered (`portalNetworks`, 24h) + `portal_ssids`; dead L7 on portal-marked never escalates disruptively.
 

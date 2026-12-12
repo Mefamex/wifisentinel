@@ -2,7 +2,7 @@
 
 > **What It Does:** Runs bounded, escalating recovery for disconnected or L7-dead networks, protecting portal networks + rate limits.  
 > **Status:** Active  
-> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery' -count=1`
+> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect' -count=1`
 
 ## Invariants (DO NOT)
 - Never exceed `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
@@ -22,7 +22,7 @@
 3. `disconnect_connect` (or `cycle_radio` when `attempt >= radio_after`)
 
 ## Backoff
-`2s → 4s → 8s → ... → max_backoff_sec`. `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
+`10s → 20s → 40s → ... → max_backoff_sec`. A lost network gets `cooldown_sec` only after `max_retries` failed reconnects, or at once when the hourly limit refuses the action (`docs/ASK.md` S10). `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
 
 ## Settings
 `offline_limit`, `max_retries`, `radio_after`, `max_backoff_sec`, `slow_retry_sec`, `cooldown_sec`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.

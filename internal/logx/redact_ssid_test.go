@@ -35,7 +35,7 @@ func TestRedactorHidesSSIDInEveryLogForm(t *testing.T) {
 						h = slog.NewJSONHandler(&buf, nil)
 					}
 					emit(slog.New(h))
-					got := NewRedactor(level, []byte("salt"), nil).Line(buf.String())
+					got := NewRedactor(level, []byte("salt")).Line(buf.String())
 					for _, part := range []string{"Home", "Hi", "Say", "Back", "slash"} {
 						if strings.Contains(got, part) {
 							t.Errorf("%s json=%v %s %q leaked %q: %s", form, json, level, name, part, got)
@@ -56,7 +56,7 @@ func TestRedactorKeepsOnePseudonymPerNetwork(t *testing.T) {
 	l.Info("m", "network", SafeSSID("MyHomeNet"))
 	l.Warn("m", "err", fmt.Errorf("connect to %q: boom", "MyHomeNet"))
 	l.Info("m", "ssid", "MyHomeNet")
-	got := regexp.MustCompile(`ssid_[0-9a-f]{4}`).FindAllString(NewRedactor(LevelStandard, []byte("s"), nil).Line(buf.String()), -1)
+	got := regexp.MustCompile(`ssid_[0-9a-f]{4}`).FindAllString(NewRedactor(LevelStandard, []byte("s")).Line(buf.String()), -1)
 	if len(got) != 3 || got[0] != got[1] || got[1] != got[2] {
 		t.Fatalf("pseudonyms = %v, want three equal ones", got)
 	}

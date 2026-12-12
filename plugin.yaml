@@ -1,13 +1,13 @@
-# Bu eklenti tek başına çalışabildiği gibi NerveDispatch eklenti sistemiyle de uyumludur.
+# WiFi Sentinel runs on its own and is also compatible with the NerveDispatch plugin system.
 # WiFi Sentinel is a universal Wi-Fi connection guard, smart recovery, captive
 # portal aware recovery, failover and priority manager. It only manages the
 # Wi-Fi layer; it does not log into captive portals.
 schema_version: 1
 id: wifisentinel
 name: WiFi Sentinel
-version: 0.2.0
-description: "Evrensel Wi-Fi bağlantı koruyucu, captive portal uyumlu kurtarma, failover ve öncelik yöneticisi."
-platforms: [linux] # windows ve darwin deneysel; yalnız test edilen GOOS eklenir
+version: 0.3.0
+description: "Universal Wi-Fi connection guard: captive portal aware recovery, failover and priorities."
+platforms: [linux] # windows and darwin are experimental; only a verified GOOS is listed
 
 run:
   linux: ["./wifisentinel", "run"]
@@ -21,53 +21,53 @@ config_schema:
   ssid:
     type: string
     default: ""
-    label: "Hedef SSID (boş = aktif ağ)"
+    label: "Target SSID (empty = current network)"
   interval_sec:
     type: integer
     default: 15
-    label: "Yoklama aralığı (sn)"
+    label: "Check interval (s)"
   portal_grace_sec:
     type: integer
     default: 75
-    label: "Captive portal lütuf süresi (sn)"
+    label: "Captive portal grace period (s)"
   portal_helper_status_cmd:
     type: string
     default: ""
-    label: "Opsiyonel portal yardımcı durum komutu (argv)"
+    label: "Optional portal helper status command (argv)"
   cooldown_sec:
     type: integer
     default: 300
-    label: "Hatalı ağ soğuma süresi (sn)"
+    label: "Cooldown of a failing network (s)"
   max_retries:
     type: integer
     default: 3
-    label: "Aynı ağda en fazla L7 kurtarma denemesi"
+    label: "Max attempts on the same network"
   failover_enabled:
     type: boolean
-    default: false
-    label: "Otomatik yedek ağa geçiş"
+    default: true
+    label: "Switch to a backup network automatically"
   offline_limit:
     type: integer
     default: 3
-    label: "Kurtarma öncesi ardışık L7 hatası eşiği"
+    label: "Failed internet checks before recovery"
   max_actions_per_hour:
     type: integer
     default: 6
-    label: "Saatte en fazla yıkıcı eylem"
+    label: "Max disruptive actions per hour"
   max_radio_cycles_per_hour:
     type: integer
     default: 2
-    label: "Saatte en fazla radyo kapat-aç"
+    label: "Max radio off/on cycles per hour"
 
 actions:
   - id: reconnect
-    label: "Bağlantıyı Yenile"
+    label: "Reconnect"
     cmd: ["./wifisentinel", "reconnect"]
   - id: probe
-    label: "Durumu Ölç"
+    label: "Check status"
     cmd: ["./wifisentinel", "probe", "--json"]
   - id: priority-list
-    label: "Ağ Önceliklerini Listele"
+    label: "List network priorities"
     cmd: ["./wifisentinel", "priority", "list", "--json"]
 
 integrations:

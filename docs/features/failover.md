@@ -1,18 +1,31 @@
 # failover
 
 > **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to primary with hysteresis.  
-> **Status:** Experimental  
-> **Verification command:** `go test ./internal/flow/ -run Candidate -count=1`
+> **Status:** Experimental (Linux: simulated with a fake `nmcli`, not yet with two real networks)  
+> **Last verified:** 2026-12-12  
+> **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered' -count=1`
 
 ## Invariants
 - Never pick `exclude_ssids`, `metered`, `metered_ssids`, currently connected, cooldown, or invisible (if scan known).
-- `metered` hotspot never used automatically.
-- `failover_enabled` required.
-- Failback requires `failback_enabled`, `failover_enabled`, primary `visible`, acceptable RSSI, not cooldown, `failback_stable_polls`, `failback_min_sec`. Failed attempts cooldown primary.
-- `max_retries` threshold; no `+2`.
+- A `metered` hotspot is never used automatically. Linux reads `connection.metered`; all systems also remember a network that was metered while it was in use.
+- A profile with auto-connect off is never used, unless it is listed in `priority`.
+- `failover_enabled` required (default `true` since 2026-12-12, `docs/ASK.md` S3).
+- Never leave a captive portal page unless `portal_failover_enabled` is on: the user may be logging in. Exception: a backup that failover chose itself.
+- Never pull the user away from a network they chose: joining another network ends the backup mode.
+
+## When it switches
+- **Link lost:** after `max_retries` failed reconnects, even if the lost network is in cooldown.
+- **No internet:** after the L7 ladder is exhausted.
+
+## When it returns
+Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and doubles the hold time too.
 
 ## Selection order
 `priority` (user order) → OS `autoconnect-priority` → stable name.
 
+## Limits
+- Windows and macOS do not report metered or auto-connect per saved profile here: list hotspots in `metered_ssids`.
+- The signal of the target is not checked before returning; visibility and the growing hold time limit flapping.
+
 ## Settings
-`failover_enabled`, `failback_enabled`, `failback_stable_polls`, `failback_min_sec`, `cooldown_sec`, `exclude_ssids`, `metered_ssids`, `priority`.
+`failover_enabled`, `portal_failover_enabled`, `failback_enabled`, `failback_stable_polls`, `failback_min_sec`, `cooldown_sec`, `exclude_ssids`, `metered_ssids`, `priority`.

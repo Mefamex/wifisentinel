@@ -3,4 +3,4 @@
 D=$(dirname "$0")
 cd "$D" || exit 1
 ./wifisentinel run --replace
-read -r -p "Kapatmak için Enter" _
+read -r -p "Press Enter to close" _

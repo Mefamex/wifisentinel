@@ -124,7 +124,7 @@ func TestCountersLastRecoveryNoteRecoverFailureAndNoIPEscalation(t *testing.T) {
 
 	// NoteRecoverFailure adds cooldown on repeated failures.
 	for i := 0; i < cfg.MaxRetries+1; i++ {
-		m.NoteRecoverFailure("Office", at.Add(2*time.Minute))
+		m.NoteRecoverFailure(Action{Kind: ActionFailover, SSID: "Office"}, "failover", false, at.Add(2*time.Minute))
 	}
 	if len(m.Cooldowns(at.Add(2*time.Minute))) == 0 {
 		t.Fatal("expected cooldown after repeated NoteRecoverFailure")
@@ -282,16 +282,25 @@ func TestPortalExpiryAndHelperExtensionsAndFailbackGuards(t *testing.T) {
 	m.applyHelperExtension(at.Add(10*time.Second), HelperPortalLoginNeeded)
 	m.applyHelperExtension(at.Add(15*time.Second), HelperCaptchaRequired)
 
-	// Failback guards: weak RSSI blocks failback even when visible.
-	m2 := New(cfg)
-	for i := 0; i < 4; i++ {
-		ob := healthyObs("Backup", at.Add(time.Duration(i)*30*time.Second))
-		ob.Visible = []string{"Primary"}
-		ob.RSSIDBM = -95 // too weak
-		d := m2.Observe(ob)
-		if hasKind(d, ActionConnect) {
-			t.Fatalf("weak RSSI should block failback at i=%d", i)
+	// RSSIDBM is the signal of the network in use. A weak backup is a reason to
+	// return home, not to stay; an invisible primary is the real blocker.
+	returns := func(visible []string) bool {
+		m2 := New(cfg)
+		for i := 0; i < 6; i++ {
+			ob := healthyObs("Backup", at.Add(time.Duration(i)*30*time.Second))
+			ob.Visible = visible
+			ob.RSSIDBM = -95
+			if hasKind(m2.Observe(ob), ActionConnect) {
+				return true
+			}
 		}
+		return false
+	}
+	if !returns([]string{"Primary"}) {
+		t.Fatal("weak backup signal must not block the return to Primary")
+	}
+	if returns([]string{"Other"}) {
+		t.Fatal("returned to a network that is not visible")
 	}
 
 	// Restore with unknown state and nil maps resets safely to Init with initialized maps.
@@ -310,7 +319,7 @@ func TestPortalExpiryAndHelperExtensionsAndFailbackGuards(t *testing.T) {
 	if _, ok := m3.cooldownUntil("", at); ok {
 		t.Fatal("empty SSID should not have cooldown")
 	}
-	m3.NoteRecoverFailure("", at)
+	m3.NoteRecoverFailure(Action{Kind: ActionFailover}, "failover", false, at)
 	m3.markPortal("", at)
 	if m3.isPortalNetwork("", at) {
 		t.Fatal("empty SSID should not be portal network")

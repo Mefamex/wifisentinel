@@ -211,6 +211,9 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect", "connection", "show", name); err == nil {
 			profile.Autoconnect = strings.EqualFold(strings.TrimSpace(v), "yes")
 		}
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.metered", "connection", "show", name); err == nil {
+			profile.Metered = strings.EqualFold(strings.TrimSpace(v), "yes")
+		}
 		profiles = append(profiles, profile)
 	}
 	return profiles, nil

@@ -11,8 +11,8 @@ import (
 
 // SelectCandidate picks a failover backup from saved profiles. Pure function.
 //
-// Filters: current network, exclude_ssids, metered networks, per-network
-// cooldown, invisible networks (when scan data is available). Ordering:
+// Filters: current network, exclude_ssids, metered networks, networks with
+// auto-connect off (unless listed in priority), per-network cooldown, invisible networks (when scan data is available). Ordering:
 // configured `priority` list first, then OS autoconnect priority, then stable
 // name order. Among visible networks an unknown scan result does not remove a
 // candidate.
@@ -64,6 +64,11 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 			continue
 		}
 		if p.Metered || metered[key] {
+			continue
+		}
+		// Auto-connect turned off means "do not join by yourself", unless the
+		// user listed the network in priority.
+		if _, listed := priorityRank[key]; !p.Autoconnect && !listed {
 			continue
 		}
 		if cooling[key] {

@@ -58,7 +58,7 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 	m.markPortal(ssid, at)
 
 	target := m.cfg.Target(current)
-	if target == "" {
+	if target == "" || m.onBackup(current) {
 		target = ssid
 	}
 
@@ -68,10 +68,8 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 	}
 
 	if m.state == PortalBlocked {
-		if m.cfg.FailoverEnabled && obs.Candidate != nil {
-			m.state = Failover
-			return m.decide(Failover, "warn", "portal still blocked; trying backup network", m.cfg.Interval(), "failover",
-				Action{Kind: ActionFailover, SSID: obs.Candidate.SSID, Reason: "captive portal blocked"}), true
+		if m.mayLeavePortal(obs, current) {
+			return m.failover(obs.Candidate.SSID, ssid, at, 0, "portal still blocked; trying backup network", "captive portal blocked"), true
 		}
 		return m.decide(PortalBlocked, "warn", "captive portal requires manual login; automatic recovery is paused", m.cooldownWait(), ""), true
 	}
@@ -111,13 +109,19 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 
 	m.addCooldown(target, at)
 	m.lastRecovery = "portal_blocked"
-	if m.cfg.FailoverEnabled && obs.Candidate != nil {
-		m.state = Failover
-		return m.decide(Failover, "warn", "portal grace expired; trying backup network", m.cfg.Interval(), "failover",
-			Action{Kind: ActionFailover, SSID: obs.Candidate.SSID, Reason: "portal grace expired"}), true
+	if m.mayLeavePortal(obs, current) {
+		return m.failover(obs.Candidate.SSID, ssid, at, 0, "portal grace expired; trying backup network", "portal grace expired"), true
 	}
 	m.state = PortalBlocked
 	return m.decide(PortalBlocked, "warn", "portal grace expired; network blocked for one cooldown period", m.cooldownWait(), "portal_blocked"), true
+}
+
+// mayLeavePortal reports whether failover may leave a login page. The user may
+// be logging in, so this needs its own setting - unless failover itself chose
+// this network.
+func (m *Machine) mayLeavePortal(obs Observation, current string) bool {
+	return m.cfg.FailoverEnabled && obs.Candidate != nil &&
+		(m.cfg.PortalFailoverEnabled || m.onBackup(current))
 }
 
 func (m *Machine) applyHelperExtension(at time.Time, helper HelperStatus) {

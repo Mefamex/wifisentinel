@@ -63,7 +63,7 @@ func TestSettingsWorkflowInitSetPresetKeysShow(t *testing.T) {
 		t.Fatalf("settings show --json code=%d out=%s err=%s", code, out, errOut)
 	}
 	code, out, errOut = run("settings", "show", "--defaults", "--json")
-	if code != ExitOK || !strings.Contains(out, `"failover_enabled": false`) {
+	if code != ExitOK || !strings.Contains(out, `"failover_enabled": true`) {
 		t.Fatalf("settings show --defaults --json code=%d out=%s err=%s", code, out, errOut)
 	}
 }
@@ -78,7 +78,7 @@ func TestLogsTailExportAndStatusAndPathsHuman(t *testing.T) {
 	}
 
 	// Logs when no log file exists yet
-	if code, _, errOut := run("logs"); code != ExitOK || !strings.Contains(errOut, "no log file") {
+	if code, _, errOut := run("logs"); code != ExitOK || !strings.Contains(errOut, "no log yet") {
 		t.Fatalf("logs empty code=%d err=%s", code, errOut)
 	}
 

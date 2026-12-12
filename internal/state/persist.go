@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -29,6 +30,11 @@ type PersistedState struct {
 	LastRecovery    string               `json:"last_recovery,omitempty"`
 	LastSlowRetry   time.Time            `json:"last_slow_retry,omitempty"`
 	LastFailback    time.Time            `json:"last_failback,omitempty"`
+	Metered         map[string]time.Time `json:"metered_networks,omitempty"`
+	FailoverFrom    string               `json:"failover_from,omitempty"`
+	FailoverTo      string               `json:"failover_to,omitempty"`
+	FailoverAt      time.Time            `json:"failover_at,omitempty"`
+	FailoverHoldSec int                  `json:"failover_hold_sec,omitempty"`
 	RateActions     []time.Time          `json:"rate_actions,omitempty"`
 	RateRadioCycles []time.Time          `json:"rate_radio_cycles,omitempty"`
 	Extra           map[string]any       `json:"-"`
@@ -72,6 +78,11 @@ func (m *Machine) Snapshot(at time.Time) PersistedState {
 		LastRecovery:    m.lastRecovery,
 		LastSlowRetry:   m.lastSlowRetry,
 		LastFailback:    m.lastFailback,
+		Metered:         maps.Clone(m.metered),
+		FailoverFrom:    m.failoverFrom,
+		FailoverTo:      m.failoverTo,
+		FailoverAt:      m.failoverAt,
+		FailoverHoldSec: int(m.failoverHold / time.Second),
 	}
 }
 
@@ -114,6 +125,12 @@ func (m *Machine) Restore(s PersistedState) {
 	m.lastRecovery = s.LastRecovery
 	m.lastSlowRetry = s.LastSlowRetry
 	m.lastFailback = s.LastFailback
+	m.metered = map[string]time.Time{}
+	maps.Copy(m.metered, s.Metered)
+	m.failoverFrom = s.FailoverFrom
+	m.failoverTo = s.FailoverTo
+	m.failoverAt = s.FailoverAt
+	m.failoverHold = time.Duration(s.FailoverHoldSec) * time.Second
 }
 
 // LoadPersisted reads a runtime file. A missing file is not an error.

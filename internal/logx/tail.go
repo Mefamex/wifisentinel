@@ -1,39 +1,41 @@
 package logx
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 )
 
-// Tail returns the last n lines of the current log file.
-func Tail(path string, n int) ([]string, error) {
+// Tail returns the last n lines of one stream, reading back across days.
+// The error is os.ErrNotExist when nothing has been logged yet.
+func Tail(base string, stream Stream, n int) ([]string, error) {
 	if n <= 0 {
 		n = 50
 	}
-	f, err := os.Open(path)
+	files, err := ListFiles(base)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-
-	ring := make([]string, 0, n)
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		if len(ring) == n {
-			copy(ring, ring[1:])
-			ring[n-1] = scanner.Text()
-		} else {
-			ring = append(ring, scanner.Text())
+	files = streamFiles(files, stream)
+	if len(files) == 0 {
+		return nil, fmt.Errorf("%s: %w", base, os.ErrNotExist)
+	}
+	var lines []string
+	for i := len(files) - 1; i >= 0 && len(lines) < n; i-- {
+		part, err := readLines(files[i].Path)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, fmt.Errorf("read log: %w", err)
 		}
+		lines = append(part, lines...)
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read log: %w", err)
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
 	}
-	return ring, nil
+	return lines, nil
 }
 
 // TailHumanBytes formats a byte count.
@@ -48,15 +50,6 @@ func TailHumanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
-}
-
-// FileLogFiles returns the current log file followed by its rotated siblings.
-func FileLogFiles(path string, maxFiles int) []string {
-	files := []string{path}
-	for i := 1; i <= maxFiles; i++ {
-		files = append(files, fmt.Sprintf("%s.%d", path, i))
-	}
-	return files
 }
 
 // TailStripANSI removes ANSI escape sequences from a line.
@@ -80,34 +73,6 @@ func TailStripANSI(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
-}
-
-// RedactorReadLastLines returns the last n lines of the current log file.
-func (r *Redactor) RedactorReadLastLines(n int) ([]string, error) {
-	if n <= 0 {
-		n = 50
-	}
-	f, err := os.Open(r.Rotator.Path())
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	ring := make([]string, 0, n)
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		if len(ring) == n {
-			copy(ring, ring[1:])
-			ring[n-1] = scanner.Text()
-		} else {
-			ring = append(ring, scanner.Text())
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read log: %w", err)
-	}
-	return ring, nil
 }
 
 // TailFormatLogLine formats a log line with timestamp and level.

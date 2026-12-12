@@ -132,7 +132,7 @@ func TestDaemonToleratesShortStatusFailures(t *testing.T) {
 		t.Error("recovery started after fewer than offline_limit status failures")
 	}
 	// Persistent failure: recovery must still start.
-	if !run(context.Background(), 4) {
+	if !run(context.Background(), 3) {
 		t.Error("recovery never started although every status reading failed")
 	}
 }

@@ -66,6 +66,10 @@ func Set(cfg *Config, key, value string) error {
 		return parseInt(&cfg.RSSIWarnDBM)
 	case "log_max_bytes":
 		return parseInt64(&cfg.LogMaxBytes)
+	case "log_max_total_bytes":
+		return parseInt64(&cfg.LogMaxTotalBytes)
+	case "log_max_files":
+		return parseInt(&cfg.LogMaxFiles)
 	case "log_path":
 		cfg.LogPath = value
 	case "log_level":
@@ -80,6 +84,8 @@ func Set(cfg *Config, key, value string) error {
 		return parseBool(&cfg.UpdateCheckEnabled)
 	case "failover_enabled":
 		return parseBool(&cfg.FailoverEnabled)
+	case "portal_failover_enabled":
+		return parseBool(&cfg.PortalFailoverEnabled)
 	case "failback_enabled":
 		return parseBool(&cfg.FailbackEnabled)
 	case "failback_stable_polls":
@@ -114,9 +120,9 @@ func Keys() []string {
 		"ssid", "device", "interval_sec", "connect_timeout_sec",
 		"dns_timeout_sec", "http_timeout_sec", "keepalive_sec",
 		"offline_limit", "max_retries", "radio_after", "max_backoff_sec",
-		"slow_retry_sec", "rssi_warn_dbm", "log_max_bytes", "log_path",
+		"slow_retry_sec", "rssi_warn_dbm", "log_max_bytes", "log_max_total_bytes", "log_max_files", "log_path",
 		"log_level", "log_json", "portal_grace_sec",
-		"portal_helper_status_cmd", "portal_ssids", "failover_enabled",
+		"portal_helper_status_cmd", "portal_ssids", "failover_enabled", "portal_failover_enabled",
 		"failback_enabled", "failback_stable_polls", "failback_min_sec",
 		"cooldown_sec", "exclude_ssids", "metered_ssids", "priority",
 		"probes", "max_actions_per_hour", "max_radio_cycles_per_hour", "update_check_enabled",

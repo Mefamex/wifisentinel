@@ -30,6 +30,13 @@ type Machine struct {
 	lastSlowRetry   time.Time
 	lastFailback    time.Time
 	observed        bool
+	metered         map[string]time.Time // SSID -> last seen metered while connected
+
+	// Set while a backup network chosen by failover is in use.
+	failoverFrom string
+	failoverTo   string
+	failoverAt   time.Time
+	failoverHold time.Duration // stay on the backup at least this long
 }
 
 // New creates a machine in the INIT state.
@@ -41,6 +48,7 @@ func New(cfg config.Config) *Machine {
 		portalNetworks:  map[string]time.Time{},
 		lastRenewPortal: map[string]time.Time{},
 		slowRetryMul:    map[string]int{},
+		metered:         map[string]time.Time{},
 	}
 }
 
@@ -103,6 +111,10 @@ func (m *Machine) Observe(obs Observation) Decision {
 
 	wasObserved := m.observed
 	m.observed = true
+
+	if connected {
+		m.noteNetwork(current, obs.Link.Metered, at)
+	}
 
 	newlyConnected := connected && !strings.EqualFold(current, m.lastSSID)
 	if newlyConnected {
@@ -199,6 +211,11 @@ func (m *Machine) onGrace(obs Observation, at time.Time) (Decision, bool) {
 
 func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, connected bool) (Decision, bool) {
 	target := m.cfg.Target(current)
+	// On a backup network the preferred one is not "lost"; shouldFailback
+	// decides when to return.
+	if connected && m.onBackup(current) {
+		return Decision{}, false
+	}
 	if connected && (target == "" || strings.EqualFold(current, target)) {
 		return Decision{}, false
 	}
@@ -212,6 +229,13 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 	if target == "" {
 		m.state = Disconnected
 		return m.decide(Disconnected, "warn", "no wireless connection", m.cfg.Interval(), ""), true
+	}
+
+	// The link is gone, so switching cannot interrupt anything. This comes
+	// before the cooldown check: a backup must not wait for the lost network.
+	if m.cfg.FailoverEnabled && obs.Candidate != nil && !connected && m.connectFails > 0 && m.connectFails >= m.cfg.MaxRetries {
+		m.addCooldown(target, at)
+		return m.failover(obs.Candidate.SSID, target, at, m.backupHold(target), "failing over to backup network", "target network unavailable"), true
 	}
 
 	if until, cooling := m.cooldownUntil(target, at); cooling {
@@ -237,13 +261,6 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 	}
 
 	m.connectFails++
-	if m.cfg.FailoverEnabled && obs.Candidate != nil && m.connectFails > m.cfg.MaxRetries {
-		m.addCooldown(target, at)
-		m.state = Failover
-		return m.decide(Failover, "warn", "failing over to backup network", m.cfg.Interval(), "failover",
-			Action{Kind: ActionFailover, SSID: obs.Candidate.SSID, Reason: "target network unavailable"}), true
-	}
-
 	m.state = Recovering
 	if m.connectFails == 1 {
 		m.state = Disconnected

@@ -45,6 +45,7 @@ func ApplyEnv(cfg *Config) error {
 		"WIFISENTINEL_COOLDOWN_SEC":              &cfg.CooldownSec,
 		"WIFISENTINEL_FAILBACK_STABLE_POLLS":     &cfg.FailbackStablePolls,
 		"WIFISENTINEL_FAILBACK_MIN_SEC":          &cfg.FailbackMinSec,
+		"WIFISENTINEL_LOG_MAX_FILES":             &cfg.LogMaxFiles,
 		"WIFISENTINEL_MAX_ACTIONS_PER_HOUR":      &cfg.MaxActionsPerHour,
 		"WIFISENTINEL_MAX_RADIO_CYCLES_PER_HOUR": &cfg.MaxRadioCyclesPerHour,
 	}
@@ -60,19 +61,27 @@ func ApplyEnv(cfg *Config) error {
 		*dst = n
 	}
 
-	if v, ok := os.LookupEnv("WIFISENTINEL_LOG_MAX_BYTES"); ok {
+	for key, dst := range map[string]*int64{
+		"WIFISENTINEL_LOG_MAX_BYTES":       &cfg.LogMaxBytes,
+		"WIFISENTINEL_LOG_MAX_TOTAL_BYTES": &cfg.LogMaxTotalBytes,
+	} {
+		v, ok := os.LookupEnv(key)
+		if !ok {
+			continue
+		}
 		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
 		if err != nil {
-			return fmt.Errorf("environment WIFISENTINEL_LOG_MAX_BYTES: expected integer, got %q", v)
+			return fmt.Errorf("environment %s: expected integer, got %q", key, v)
 		}
-		cfg.LogMaxBytes = n
+		*dst = n
 	}
 
 	for key, dst := range map[string]*bool{
-		"WIFISENTINEL_LOG_JSON":             &cfg.LogJSON,
-		"WIFISENTINEL_FAILOVER_ENABLED":     &cfg.FailoverEnabled,
-		"WIFISENTINEL_FAILBACK_ENABLED":     &cfg.FailbackEnabled,
-		"WIFISENTINEL_UPDATE_CHECK_ENABLED": &cfg.UpdateCheckEnabled,
+		"WIFISENTINEL_LOG_JSON":                &cfg.LogJSON,
+		"WIFISENTINEL_FAILOVER_ENABLED":        &cfg.FailoverEnabled,
+		"WIFISENTINEL_PORTAL_FAILOVER_ENABLED": &cfg.PortalFailoverEnabled,
+		"WIFISENTINEL_FAILBACK_ENABLED":        &cfg.FailbackEnabled,
+		"WIFISENTINEL_UPDATE_CHECK_ENABLED":    &cfg.UpdateCheckEnabled,
 	} {
 		v, ok := os.LookupEnv(key)
 		if !ok {

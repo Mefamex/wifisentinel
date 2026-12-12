@@ -25,12 +25,8 @@ type ExportOptions struct {
 	Version     string
 	OS          string
 	Arch        string
-	MaxBytes    int64
-	MaxFiles    int
 	MaxPreview  int
-	MaxRotated  int
 	CreatedAt   time.Time
-	Rotator     *RotatingWriter
 	ShowDetails bool // Show detailed line counts and stats
 }
 
@@ -43,9 +39,6 @@ func Export(opts ExportOptions) (string, error) {
 	if opts.MaxPreview <= 0 {
 		opts.MaxPreview = 50
 	}
-	if opts.MaxRotated <= 0 {
-		opts.MaxRotated = 5
-	}
 	if opts.CreatedAt.IsZero() {
 		opts.CreatedAt = time.Now()
 	}
@@ -54,10 +47,10 @@ func Export(opts ExportOptions) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("generate export salt: %w", err)
 	}
-	redactor := NewRedactor(opts.Level, salt, opts.Rotator)
+	redactor := NewRedactor(opts.Level, salt)
 	level := redactor.Level
 
-	files := SupportLogFiles(opts.LogPath, opts.MaxRotated)
+	files := SupportLogFiles(opts.LogPath)
 	if len(files) == 0 {
 		return "", fmt.Errorf("no log files found at %s", opts.LogPath)
 	}
@@ -223,41 +216,33 @@ func redactedLinesForFile(path string, redactor *Redactor, maxLines int) []strin
 	return lines
 }
 
-// ReadLastLines returns the last n lines of the current log file.
-func (r *Redactor) ReadLastLines(n int) ([]string, error) {
-	if n <= 0 {
-		n = 50
-	}
-	f, err := os.Open(r.Rotator.Path())
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
+// Newest files per stream that go into a support bundle: enough to see a
+// problem, small enough to share.
+const (
+	bundleMainFiles   = 7
+	bundleDetailFiles = 2
+)
 
-	ring := make([]string, 0, n)
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		if len(ring) == n {
-			copy(ring, ring[1:])
-			ring[n-1] = scanner.Text()
-		} else {
-			ring = append(ring, scanner.Text())
+// SupportLogFiles returns the files for a support bundle, oldest first.
+func SupportLogFiles(base string) []string {
+	files, err := ListFiles(base)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, group := range []struct {
+		stream Stream
+		max    int
+	}{{StreamMain, bundleMainFiles}, {StreamDetail, bundleDetailFiles}} {
+		part := streamFiles(files, group.stream)
+		if len(part) > group.max {
+			part = part[len(part)-group.max:]
+		}
+		for _, f := range part {
+			out = append(out, f.Path)
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read log: %w", err)
-	}
-	return ring, nil
-}
-
-// SupportLogFiles returns the current log file followed by its rotated siblings.
-func SupportLogFiles(path string, maxFiles int) []string {
-	files := []string{path}
-	for i := 1; i <= maxFiles; i++ {
-		files = append(files, fmt.Sprintf("%s.%d", path, i))
-	}
-	return files
+	return out
 }
 
 // Summary renders a short description of the redaction level.

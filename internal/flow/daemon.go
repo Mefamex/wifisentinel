@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
@@ -231,10 +232,16 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 		// Candidate selection for failover/failback.
 		var candidate *wifi.SavedProfile
-		if cycles%10 == 1 || cycles == 1 {
+		if cycles%10 == 1 || !l2ok { // a lost link needs a fresh scan
 			refreshProfiles(at)
 		}
-		candidate = SelectCandidate(profiles, opts.Cfg, m.Cooldowns(at), status.SSID, at, visible)
+		current := status.SSID
+		if current == "" {
+			current = m.LostTarget() // never offer the lost network as its own backup
+		}
+		candidateCfg := opts.Cfg
+		candidateCfg.MeteredSSIDs = append(slices.Clone(opts.Cfg.MeteredSSIDs), m.MeteredNetworks()...)
+		candidate = SelectCandidate(profiles, candidateCfg, m.Cooldowns(at), current, at, visible)
 
 		obs := state.Observation{
 			At:        at,
@@ -283,10 +290,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 				} else {
 					logger.Warn("recovery action failed", "kind", action.Kind, "reason", action.Reason, "took", took, "err", err)
 				}
-				if action.Kind == state.ActionConnect || action.Kind == state.ActionFailover {
-					target := action.SSID
-					m.NoteRecoverFailure(target, at)
-				}
+				m.NoteRecoverFailure(action, decision.Recovery, errors.Is(err, rec.ErrRateLimit), at)
 			}
 		}
 
