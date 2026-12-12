@@ -50,6 +50,9 @@ func tailLine(s string) string {
 	return lines[len(lines)-1]
 }
 
+// terseValue unescapes one value printed by nmcli -t or -g ("a\\:b" is "a:b").
+func terseValue(s string) string { return strings.Join(splitTerse(strings.TrimSpace(s)), ":") }
+
 // splitTerse splits nmcli terse output on unescaped colons.
 func splitTerse(line string) []string {
 	var fields []string

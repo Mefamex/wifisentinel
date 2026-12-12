@@ -11,7 +11,7 @@
 - **Logging:** `slog`; RFC3339; `version`,`os`,`arch`; two files per day (`log_level` + debug), pruned by total size and count; `Secret`; `SafeSSID`; `logs export` per-export salt; `standard`/`strict`; no raw SSID injection; `untrusted_fields`. Live logs use `SafeSSID`; pseudonymization only for export.
 - **Portal safety:** `portal_grace`; `portal_blocked`; per-network `cooldown`; `portalNetworks` 24h + `portal_ssids`; at most one `renew_dhcp` per cooldown on portal-marked, repeated while there is no IPv4 address; `portal_helper_status_cmd` argv JSON `state`; no shell. Original reason: portal networks + sibling login helpers would otherwise loop re-login → account lock.
 - **Update check (J1):** CLI `update` / `version --check` (24h disk cache) and the daemon via `flow.Options.UpdateCheck`: once per 24h, only while `Healthy`, only if `update_check_enabled`, never in `once`, never installs. Offline errors are Debug-level only, so a missing network never spams the log. `lastUpdateCheck` is in-memory (resets on restart).
-- **Version string:** `buildinfo.Version` defaults to `0.3.1`; `init()` reads `debug.ReadBuildInfo()` so `go install ...@vX.Y.Z` reports the real version. `(devel)`, pseudo-versions, `+dirty` and non `x.y.z` values are ignored; `-ldflags -X` from `make`/goreleaser still wins.
+- **Version string:** `buildinfo.Version` defaults to `0.3.2`; `init()` reads `debug.ReadBuildInfo()` so `go install ...@vX.Y.Z` reports the real version. `(devel)`, pseudo-versions, `+dirty` and non `x.y.z` values are ignored; `-ldflags -X` from `make`/goreleaser still wins.
 - **Rate limits:** `max_actions_per_hour`, `max_radio_cycles_per_hour`, exponential backoff, `slow_retry` cap. 
 - **Recovery legality:** no `modprobe -r`, no `reboot`, no auto BSSID roaming, no auto `rfkill unblock`, no password login, no random MAC toggles, no auto metered. `rssi_warn_dbm` warning only.
 - **Failover:** on by default; candidate filtering (`metered`, `exclude_ssids`, auto-connect off, cooldown, visible), `priority`. The state machine remembers the network it left (`failover_from` in `machine.json`) and returns with growing hold times. Login pages are left only with `portal_failover_enabled`. Details: `docs/features/failover.md`.
@@ -45,6 +45,8 @@
 
 ## 4. Platform Quirks and Gotchas
 
+- **Linux DHCP renewal:** `nmcli device reapply` without a change does nothing. `nmcli device modify <dev> ipv4.dhcp-timeout <N>` restarts DHCP when `N` differs from the last value; the link stays up and the saved profile is not changed (NetworkManager 1.58, live). While the device state is 40-90 NetworkManager is already connecting: leave it alone.
+- **nmcli `-t` / `-g` output is escaped** (`a\:b`): read single values with `terseValue`.
 - `systemd` user unit; no `sudo`; `WIFISENTINEL_*`; `Reload`. 
 - Linux `.desktop` `Terminal=true`; `%k`; `wifisentinel-launcher.sh`. Windows `.cmd` CRLF + `chcp 65001`. macOS `.command` + `Press Enter to close`.
 - Unsigned binaries: Windows SmartScreen `More info -> Run anyway`; macOS Gatekeeper right-click `Open` or `xattr -d com.apple.quarantine`. 
@@ -77,5 +79,6 @@
 - **"Never disrupt" must not become "never act" (2026-12-13, PR #12 review):** the first version waited forever on a portal network without an address, and on a useless backup when the main network was a portal. Simulate two hours of the same bad observation and look at the actions, not only at the first two steps.
 - **Testing that a proxy is ignored:** Go never proxies local addresses and reads the proxy variables once per process, so a test with `httptest` + `t.Setenv("HTTP_PROXY")` always passes. Set `Proxy` on the default transport and use a non-local name.
 - **`url.Parse` decodes `%` escapes in host names:** filter after parsing (`unicode.IsPrint`), or a portal can put invisible characters into the log.
+- **Exit code 0 is not proof (2026-12-13):** `nmcli device reapply` returned success on every `renew_dhcp` since v0.1.1 but never sent a DHCP request (10 of 10 in the NetworkManager journal). Check the effect of a recovery step, not only its exit code.
 - **The signal in `Observation` belongs to the network in use,** not to the network we want to return to.
 - **Weak coding agents (opencode free models):** they report "done" when it is not (README missing, `.gitignore` overwritten with one line, `.desktop` workaround the user rejected) and ran `git filter-branch` + `push --force` + `reset --hard` without asking. Give one narrow task per brief, forbid git writes, review the diff and rerun the tests yourself before commit.

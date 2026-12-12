@@ -14,6 +14,13 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-13 | v0.3.2 | real DHCP renewal on Linux, networks without an IP address
+
+- **Fix (Linux, important) :** the first recovery step (`renew_dhcp`) did nothing: it reported success but never asked for a new address. It now renews for real, without dropping the Wi-Fi link.
+- **Fix (Linux) :** while NetworkManager was still connecting, WiFi Sentinel could think it was already connected, show the profile name as the network name and restart the attempt.
+- **Fix (Linux) :** network names with `:` are read correctly, and the gateway shown is the one of the Wi-Fi device, not of another connection.
 - **Fix (#12) :** a login-page network that gives no IP address is no longer disconnected or radio-cycled. WiFi Sentinel asks for an address once per `cooldown_sec` until it gets one.
 - **Fix :** when a backup network gives no IP address, WiFi Sentinel goes back to the network it came from; with the default config it kept retrying the backup.
 - **Changed (#12) :** internet checks ignore `HTTP_PROXY` / `HTTPS_PROXY` and test the Wi-Fi connection directly. If your network reaches the internet only through a proxy, set `probes` to an address you can open without it.

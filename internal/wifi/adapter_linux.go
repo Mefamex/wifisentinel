@@ -9,10 +9,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
-type linuxAdapter struct{}
+type linuxAdapter struct {
+	renewals atomic.Uint32
+}
 
 func newPlatformAdapter() Adapter { return &linuxAdapter{} }
 
@@ -62,7 +65,7 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 		status.IPv4 = ip
 		status.InterfaceUp = up
 	}
-	status.Gateway = defaultGateway()
+	status.Gateway = defaultGateway(device)
 	status.RFKillBlocked = rfkillBlocked()
 	if radio, err := runCmd(ctx, "nmcli", "-t", "radio", "wifi"); err == nil {
 		status.RadioOn = strings.TrimSpace(radio) == "enabled"
@@ -75,16 +78,21 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 		parseIWLink(out, &status)
 	}
 
-	// Fall back to nmcli when iw is unavailable or the link is hidden.
+	// Fall back to nmcli when iw is unavailable or the link is hidden. While
+	// NetworkManager is still connecting there is no link yet, and the profile
+	// name is not always the SSID.
+	linked := false
 	if status.SSID == "" {
-		if conn, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.CONNECTION", "device", "show", device); err == nil {
-			name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(conn), "GENERAL.CONNECTION:"))
-			if name != "" && name != "--" {
-				status.SSID = name
+		if nm, err := nmDeviceState(ctx, device); err == nil && nm.code >= nmStateIPConfig {
+			linked = true
+			if nm.connection != "" {
+				if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", nm.connection); err == nil {
+					status.SSID = terseValue(ssid)
+				}
 			}
 		}
 	}
-	if status.SSID == "" {
+	if status.SSID == "" && linked {
 		if out, err := runCmd(ctx, "nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi", "list", "ifname", device); err == nil {
 			for _, line := range strings.Split(out, "\n") {
 				fields := splitTerse(line)
@@ -114,6 +122,52 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 	return status, nil
 }
 
+// NetworkManager device states used here. From IP configuration on, the Wi-Fi
+// link itself exists.
+const (
+	nmStatePrepare      = 40
+	nmStateIPConfig     = 70
+	nmStateActivated    = 100
+	nmStateDeactivating = 110 // also failed (120)
+)
+
+type nmState struct {
+	code       int
+	connection string // profile name, "" when none
+}
+
+func nmDeviceState(ctx context.Context, device string) (nmState, error) {
+	out, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.CONNECTION", "device", "show", device)
+	if err != nil {
+		return nmState{}, err
+	}
+	return parseNMState(out), nil
+}
+
+func parseNMState(out string) nmState {
+	var st nmState
+	for _, line := range strings.Split(out, "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok {
+			continue
+		}
+		value = terseValue(value)
+		switch key {
+		case "GENERAL.STATE": // "100 (connected)"
+			number, _, _ := strings.Cut(value, " ")
+			st.code, _ = strconv.Atoi(number)
+		case "GENERAL.CONNECTION":
+			if value != "--" {
+				st.connection = value
+			}
+		}
+	}
+	if st.code >= nmStateDeactivating {
+		st.code = 0
+	}
+	return st
+}
+
 func parseIWLink(out string, status *LinkStatus) {
 	if strings.Contains(strings.ToLower(out), "not connected") {
 		return
@@ -122,7 +176,7 @@ func parseIWLink(out string, status *LinkStatus) {
 		line = strings.TrimSpace(line)
 		switch {
 		case strings.HasPrefix(line, "Connected to "):
-			status.BSSID = strings.TrimSpace(strings.TrimPrefix(line, "Connected to "))
+			status.BSSID, _, _ = strings.Cut(strings.TrimPrefix(line, "Connected to "), " ")
 			status.Connected = true
 		case strings.HasPrefix(line, "SSID: "):
 			status.SSID = strings.TrimSpace(strings.TrimPrefix(line, "SSID: "))
@@ -162,7 +216,7 @@ func (a *linuxAdapter) VisibleSSIDs(ctx context.Context, device string) ([]strin
 	var ssids []string
 	seen := map[string]bool{}
 	for _, line := range strings.Split(out, "\n") {
-		ssid := strings.TrimSpace(line)
+		ssid := terseValue(line)
 		if ssid == "" || seen[strings.ToLower(ssid)] {
 			continue
 		}
@@ -199,7 +253,7 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 		}
 		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[name], Autoconnect: true}
 		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", name); err == nil {
-			if v := strings.TrimSpace(ssid); v != "" {
+			if v := terseValue(ssid); v != "" {
 				profile.SSID = v
 			}
 		}
@@ -265,19 +319,28 @@ func (a *linuxAdapter) ReconnectDevice(ctx context.Context, device string) error
 	return nil
 }
 
+// RenewDHCP asks for a new lease without dropping the link. A plain "device
+// reapply" changes nothing and sends no DHCP request; changing the runtime
+// DHCP timeout makes NetworkManager restart DHCP. The saved profile is not
+// touched.
 func (a *linuxAdapter) RenewDHCP(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "nmcli", "device", "reapply", device); err == nil {
-		return nil
-	}
-	conn, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.CONNECTION", "device", "show", device)
+	nm, err := nmDeviceState(ctx, device)
 	if err != nil {
 		return fmt.Errorf("renew DHCP on %s: %w", device, err)
 	}
-	name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(conn), "GENERAL.CONNECTION:"))
-	if name == "" || name == "--" {
+	if nm.code >= nmStatePrepare && nm.code < nmStateActivated {
+		return nil // NetworkManager is already asking; restarting would only delay it
+	}
+	if nm.connection == "" {
 		return fmt.Errorf("renew DHCP on %s: no active connection", device)
 	}
-	if _, err := runCmd(ctx, "nmcli", "connection", "up", "id", name); err != nil {
+	// The value must differ from the last one, also after a program restart.
+	a.renewals.CompareAndSwap(0, uint32(time.Now().Unix()%10)+1)
+	timeout := 45 + a.renewals.Add(1)%10
+	if _, err := runCmd(ctx, "nmcli", "device", "modify", device, "ipv4.dhcp-timeout", strconv.Itoa(int(timeout))); err == nil {
+		return nil
+	}
+	if _, err := runCmd(ctx, "nmcli", "connection", "up", "id", nm.connection); err != nil {
 		return fmt.Errorf("renew DHCP on %s: %w", device, err)
 	}
 	return nil
@@ -311,12 +374,12 @@ func (a *linuxAdapter) DisablePowerSave(ctx context.Context, device, ssid string
 	if _, err := runCmd(ctx, "iw", "dev", device, "set", "power_save", "off"); err == nil {
 		return nil
 	}
-	conn, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.CONNECTION", "device", "show", device)
+	nm, err := nmDeviceState(ctx, device)
 	if err != nil {
 		return fmt.Errorf("disable power save on %s: %w", device, err)
 	}
-	name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(conn), "GENERAL.CONNECTION:"))
-	if name == "" || name == "--" {
+	name := nm.connection
+	if name == "" {
 		return fmt.Errorf("disable power save on %s: no active connection", device)
 	}
 	if _, err := runCmd(ctx, "nmcli", "connection", "modify", name, "802-11-wireless.powersave", "2"); err != nil {

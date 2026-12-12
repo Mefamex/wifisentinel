@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-13 00:33 +03:00] - Linux check of the contributor code + Linux adapter fixes
+- **Changes:** re-read the shared (non-Windows) code of PRs #7, #8, #9, #11 and #12 for Linux: nothing Linux-specific to fix. Two older bugs of our own found in `internal/wifi/adapter_linux.go`: `renew_dhcp` never renewed, and a device that was still connecting counted as connected (with the profile name as SSID). Also fixed: names with `:`, gateway of the wrong interface, BSSID with ` (on wlan0)`. New Linux tests with scripted `nmcli` and `iw`. No open issues or PRs.
+- **Verification:** live on Linux: link cut -> online again after 8 s; `run --replace` -> first instance stopped; unreachable probes on a portal-marked network -> exactly one renewal, new lease in the NetworkManager journal after 40 ms, link and portal session kept. `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`.
+
 ### [2026-12-13 00:21 +03:00] - Contributor PR #12 merged + follow-up fixes
 - **Changes:** PR #12 from `yusufyasincelik2-sys`: probes ignore the proxy variables, IPv6 redirect hosts, `explorer.exe` without `cmd`, no disconnect or radio cycle on portal networks without an IPv4 address. Merge allowed by Mefamex (2026-12-13: "incele pr'ı eğer uygunsa merge edebilirsin"). Fixed right after the merge: the PR stopped asking for an address after `offline_limit` tries and then waited forever; it also kept the user on a backup without an address when the main network was a portal; its proxy test passed without the fix; decoded invisible characters could reach the log. Every md file reviewed.
 - **Verification:** two-hour simulation of a network without an address, before and after; each new test fails when its fix is removed; `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`; `make verify -> 34 PASS, 0 FAIL`. `explorer.exe` not tried on a real Windows device.
@@ -54,20 +58,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 - **Changes:** Squash-merged MERCANX25's fixes from the Windows 11 report (issue #3): `4582e1d` default config (`ssid` empty) now reconnects to the last connected network after the link drops (cooldown and portal guards still apply); `e13c4c0` `probe --json` `duration_ms` is milliseconds (`DurationMS int64`); `4a74ce4` CLI tests use an isolated `TestMain` home and unset `WIFISENTINEL_*`; `d54e64f` Windows `windowsBuild()` reads the build (3rd field), `AP BSSID` parsed, real `Rssi` used before the `Signal %` estimate.
 - **Review:** each diff read line by line; no workflow or packaging files touched; all four merged together on a temp branch first; reverting only the #4 fix makes its new test fail (test is real).
 - **Verification:** fork CI runs approved: 48353739942, 48378588709, 48358154058, 48358409238 all success. On merged `main` (`d54e64f`, code identical to the tested branch): `gofmt -l` empty; `go vet ./...` linux/windows/darwin clean; `go test -race -count=1 ./... -> ok`; `make check -> 34 PASS, 0 FAIL`.
-
-### [2026-12-09 21:39 +03:00] - Replace-run design (docs only, not implemented)
-- **Changes:** opencode (session `ses_da445abfcffeiGDn78GNpJ8C2g`, driven by Mefamex) wrote the last-run-wins design: `docs/superpowers/specs/2026-12-09-last-run-wins-replace-run-design.md`, `docs/ASKED/replace-run.md`, `docs/ASK.md` S7, `docs/NOTES.md`, `docs/TODO.md` item 13, `CHANGELOG.md` Unreleased. An independent opencode subagent recheck found 8 wording errors (lock path, launcher line, `PRE_PUSH_CHECKLIST.md` path, `stopped` vs `Stopped`, goreleaser remote publish, ...); all fixed in the docs. No Go or launcher file changed.
-- **Finding kept for later:** `wifisentinel run --replace` today is **not rejected**; `cmdRun` ignores extra args and starts a normal `run`. The implementation must parse the flag and test it.
-- **Verification:** `make check -> 34 PASS, 0 FAIL`; `git diff --check -> 0`; `dist/` empty. The opencode session then stopped at 22:30 (free-model limit, then "Compaction summary reached the output token limit").
-
-### [2026-12-09 21:24 +03:00] - Empty SSID + startup log key (issue #3)
-- **Changes:** `logx.SafeSSID("")` returns `""` (was `"\"\""`, so `status --json` showed a quoted empty string after a disconnect); human `status`/`once` print `(none)`; daemon start log key `version_state` -> `state`. Commit `20a3713`.
-- **Verification:** `go test -race -count=1 ./... -> ok`; CI run 48373441385 success. Re-tested on Windows by MERCANX25 (issue #3).
-
-### [2026-12-09 20:07 +03:00] - `settings show` lists every key (issue #3)
-- **Changes:** hand-written field list replaced by a loop over `config.Keys()` + `currentValue`; new `settings_show_test.go` (reads `ErrOut`, because human output goes to stderr via `App.printf`). Commit `44f0a87`. README / README.tr: Go 1.27+ and lowercase clone folder (`6720bba`).
-- **Verification:** `go test ./internal/cli -count=1 -> ok`; CI runs 48357708647 and 48357394955 success.
-
-### [2026-12-09 20:05 +03:00] - Daemon update check (J1 finished)
-- **Changes:** opencode (detailed brief, model `opencode/seaglass-alpha-free`) added `flow.Options.UpdateCheck`; the daemon checks GitHub Releases once per 24h, only while `Healthy`, only if `update_check_enabled`, never in `once`; logs Info "update available", errors at Debug. `internal/cli/run.go` wires `update.Check`. Tests: `TestDaemonUpdateCheckOncePerDayWhenHealthy`, `...Disabled`, `...SkippedInOnce`. Diff reviewed by the Claude orchestrator before commit `bbcad15`.
-- **Verification:** `go test -race -count=1 ./internal/flow ./internal/cli -> ok`; `GOOS=windows go vet ./...`, `GOOS=darwin go vet ./...` clean; CI run 48357275471 success.

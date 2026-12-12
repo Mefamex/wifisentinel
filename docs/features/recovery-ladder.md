@@ -16,6 +16,10 @@
 3. `reconnect_device`
 4. `cycle_radio` when `fails >= radio_after`
 
+## What `renew_dhcp` does
+- Linux: restarts DHCP through a runtime-only `nmcli device modify` (a plain `reapply` renews nothing); does nothing while NetworkManager is still connecting; falls back to `nmcli connection up`.
+- Windows: `ipconfig /renew`. macOS: `ipconfig set <device> DHCP`.
+
 ## No IPv4 address
 `renew_dhcp` up to `offline_limit` times, then the connection ladder. On a backup network the ladder targets the network failover came from. Portal-marked networks only get `renew_dhcp`, see [portal-grace](./portal-grace.md).
 
