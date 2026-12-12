@@ -4,7 +4,7 @@
 
 ## 1. Questions
 
-> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers.
+> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers. The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
 
 ### S1 - Public geçmiş ve release nasıl temizlensin?
 - **Context:** Public `v0.1.0` tag + release; `plan.md` in original tag; original tracked binary with personal paths. Current `main` rewritten locally; no remote changes.
@@ -92,7 +92,7 @@
 
 | Date | Topic | Chosen | Rationale | Developer Approval |
 | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-09 | V1 remote ops | No push/tag/release delete/force; prepare commands | Needs approval | Agent decision (delegated), not confirmed |
+| 2026-12-09 | V1 remote ops | No push/tag/release delete/force; prepare commands | Needs approval | Confirmed for opencode by Mefamex (2026-12-12, question 10: "A") |
 | 2026-12-09 | V2 failover default | `failover_enabled: false`; `travel` preset opt-in + metered/excluded/cooldown | Safety | Changed to `true` by Mefamex (2026-12-12: "3) B") |
 | 2026-12-09 | V3 platform order | Linux verified; Windows/macOS experimental; `plugin.yaml platforms: [linux]`; `docs/ASKED/platform-order.md` Pending; earlier "developer approved" unverified | Honest status | Confirmed by Mefamex (2026-12-12, S4) |
 | 2026-12-09 | V4 task runner | Makefile only | Simplicity | Confirmed by Mefamex (2026-12-12: "tamam") |
@@ -128,6 +128,7 @@
 
 - **platform-order:** Linux verified; Windows/macOS experimental; no remote without approval → `docs/ASKED/platform-order.md`
 - **replace-run:** explicit `run --replace`; last-run-wins; gracefully replace current `run`; shipped launchers rewired; plain `run` rejects; no hard kill; no restart-in-place; implemented (PR #8) → `docs/ASKED/replace-run.md`
+- **owner-review (2026-12-12):** 11 answers from Mefamex → `docs/ASKED/owner-review.md`
 - **failover, logs, reconnect timing (2026-12-12):** S3, S9, S10 above; current behaviour in `docs/features/failover.md`, `logging.md`, `recovery-ladder.md`
 - **cli-naming:** `run` + hidden aliases (V5 above)
 - **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown (V11 above, `docs/features/portal-grace.md`)
