@@ -428,3 +428,24 @@ func TestLinkLostWithoutAnyKnownNetworkWaits(t *testing.T) {
 		t.Fatalf("want disconnected, got %s", d.State)
 	}
 }
+
+func TestRestoredNonHealthyDoesNotLogRecoveredOnFirstHealthyPoll(t *testing.T) {
+	m := New(testCfg())
+	m.Restore(PersistedState{State: Disconnected, LastSSID: "Home"})
+	at := time.Unix(0, 0)
+
+	d := m.Observe(healthyObs("Home", at))
+	if d.State != Healthy {
+		t.Fatalf("want healthy, got %s", d.State)
+	}
+	if d.Message != "internet reachable" {
+		t.Fatalf("first healthy poll after restore = %q, want %q", d.Message, "internet reachable")
+	}
+
+	// After a real outage in this run, becoming healthy should log recovered.
+	m.Observe(Observation{At: at.Add(15 * time.Second), Link: wifi.LinkStatus{}, L2OK: false})
+	d2 := m.Observe(healthyObs("Home", at.Add(30*time.Second)))
+	if d2.Message != "recovered: internet reachable" {
+		t.Fatalf("recovery after in-run outage = %q, want %q", d2.Message, "recovered: internet reachable")
+	}
+}

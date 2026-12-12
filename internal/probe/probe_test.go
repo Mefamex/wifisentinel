@@ -49,3 +49,19 @@ func TestRunDurationIsMilliseconds(t *testing.T) {
 		t.Fatalf("duration_ms = %d, want %d", decoded.DurationMS, res.DurationMS)
 	}
 }
+
+func TestRunPopulatesLinkLayerFields(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", Connected: true, IPv4: ""})
+
+	res, err := Run(context.Background(), mock, "wlan0", config.Default())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.Link.L2Link != "ok" || res.Layers.L2Link != "ok" {
+		t.Fatalf("L2Link link=%q layers=%q, want ok", res.Link.L2Link, res.Layers.L2Link)
+	}
+	if res.Link.L3IP != "no_ip" || res.Layers.L3IP != "no_ip" {
+		t.Fatalf("L3IP link=%q layers=%q, want no_ip", res.Link.L3IP, res.Layers.L3IP)
+	}
+}

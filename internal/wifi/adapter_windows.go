@@ -7,7 +7,13 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+)
+
+var (
+	windowsBuildOnce   sync.Once
+	windowsBuildCached int
 )
 
 type windowsAdapter struct{}
@@ -49,13 +55,7 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	} else if pct := parsePercent(block["signal"]); pct >= 0 {
 		status.RSSIDBM = ApproxDBMFromPercent(pct)
 	}
-	radio := strings.ToLower(block["radio"])
-	if strings.Contains(radio, "hardware off") || strings.Contains(radio, "software off") {
-		status.RadioOn = false
-	}
-	if strings.Contains(radio, "hardware off") {
-		status.RFKillBlocked = true
-	}
+	status.RadioOn, status.RFKillBlocked = parseRadioStatus(block["radio"])
 
 	if ip, up, err := InterfaceIPv4(status.Device); err == nil {
 		status.IPv4 = ip
@@ -64,7 +64,9 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	status.Gateway = defaultGateway()
 
 	// Windows 11 24H2+ hides SSID/BSSID when location permission is denied.
-	if status.SSID == "" && windowsBuild() >= 26100 {
+	// Only flag PermissionDenied when netsh reports the interface is connected
+	// yet omits the SSID; a normal disconnected interface has an empty SSID.
+	if isLocationPermissionMissing(block["state"], status.SSID, windowsBuild()) {
 		status.PermissionDenied = true
 	}
 	return status, nil
@@ -165,11 +167,17 @@ func parsePercent(s string) int {
 }
 
 func windowsBuild() int {
-	out, err := runCmd(context.Background(), "cmd", "/c", "ver")
-	if err != nil {
-		return 0
-	}
-	return parseWindowsBuild(out)
+	windowsBuildOnce.Do(func() {
+		out, err := runCmd(context.Background(), "cmd", "/c", "ver")
+		if err == nil {
+			windowsBuildCached = parseWindowsBuild(out)
+		}
+	})
+	return windowsBuildCached
+}
+
+func isLocationPermissionMissing(state, ssid string, build int) bool {
+	return isConnectedState(state) && strings.TrimSpace(ssid) == "" && build >= 26100
 }
 
 // parseWindowsBuild extracts the build number (third component) from `ver`
@@ -197,6 +205,69 @@ func parseWindowsBuild(out string) int {
 		return 0
 	}
 	return n
+}
+
+// parseRadioStatus interprets the localized netsh "Radio status"/"Radyo durumu"
+// field. Newer Windows 11 builds (24H2+) omit this field altogether; an empty
+// value defaults to radio on and not hardware-blocked.
+func parseRadioStatus(radio string) (radioOn, rfkillBlocked bool) {
+	r := strings.ToLower(strings.TrimSpace(radio))
+	if r == "" {
+		return true, false
+	}
+	hwOff := strings.Contains(r, "hardware off") || strings.Contains(r, "donanım kapalı")
+	swOff := strings.Contains(r, "software off") || strings.Contains(r, "yazılım kapalı")
+	if hwOff {
+		return false, true
+	}
+	if swOff {
+		return false, false
+	}
+	return true, false
+}
+
+// parseProfileSSID extracts the SSID from `netsh wlan show profile name=...`
+// output (English "SSID name" or Turkish "SSID adı").
+func parseProfileSSID(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, ":") {
+			continue
+		}
+		parts := strings.SplitN(line, ":", 2)
+		key := strings.ToLower(strings.TrimSpace(parts[0]))
+		if key != "ssid name" && key != "ssid adı" {
+			continue
+		}
+		val := strings.TrimSpace(parts[1])
+		val = strings.Trim(val, "\"")
+		if val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
+func (a *windowsAdapter) resolveProfileForSSID(ctx context.Context, ssid string) string {
+	profiles, err := a.ListSavedProfiles(ctx)
+	if err != nil {
+		return ssid
+	}
+	for _, p := range profiles {
+		if strings.EqualFold(p.Name, ssid) {
+			return p.Name
+		}
+	}
+	for _, p := range profiles {
+		out, err := runCmd(ctx, "netsh", "wlan", "show", "profile", "name="+p.Name)
+		if err != nil {
+			continue
+		}
+		if strings.EqualFold(parseProfileSSID(out), ssid) {
+			return p.Name
+		}
+	}
+	return ssid
 }
 
 // parseRSSI parses the "Rssi" field (dBm) that newer netsh versions print.
@@ -280,7 +351,8 @@ func (a *windowsAdapter) Connect(ctx context.Context, device, ssid string, timeo
 			iface = detected
 		}
 	}
-	args := []string{"wlan", "connect", "name=" + ssid, "ssid=" + ssid}
+	profileName := a.resolveProfileForSSID(ctx, ssid)
+	args := []string{"wlan", "connect", "name=" + profileName, "ssid=" + ssid}
 	if iface != "" {
 		args = append(args, "interface="+iface)
 	}
@@ -327,8 +399,12 @@ func (a *windowsAdapter) RenewDHCP(ctx context.Context, device string) error {
 
 func (a *windowsAdapter) EnsureRadioOn(ctx context.Context) error {
 	_, _ = runCmd(ctx, "netsh", "wlan", "set", "autoconfig", "enabled=yes")
-	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name=Wi-Fi", "admin=enable"); err != nil {
-		// The friendly name may differ; a failure here is non-fatal.
+	iface := "Wi-Fi"
+	if detected, err := a.DetectDevice(ctx); err == nil && detected != "" {
+		iface = detected
+	}
+	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name="+iface, "admin=enable"); err != nil {
+		// The friendly name may differ or require elevation; non-fatal here.
 		return nil
 	}
 	return nil
@@ -346,9 +422,18 @@ func (a *windowsAdapter) CycleRadio(ctx context.Context, device string) error {
 }
 
 func (a *windowsAdapter) DisablePowerSave(ctx context.Context, device, ssid string) error {
-	script := fmt.Sprintf("Set-NetAdapterAdvancedProperty -Name %s -DisplayName 'Power Saving Mode' -DisplayValue 'Disabled' -NoRestart -ErrorAction Stop", psQuote(device))
-	if _, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script); err != nil {
+	script := fmt.Sprintf(
+		"$props = Get-NetAdapterAdvancedProperty -Name %s -ErrorAction Stop | Where-Object { $_.RegistryKeyword -in @('*PowerSavingMode','PowerSavingMode','MIMOPowerSaveMode','*MIMOPowerSaveMode') }; "+
+			"if (-not $props) { Write-Output 'WIFISENTINEL_NO_PROP'; exit 0 }; "+
+			"foreach ($p in $props) { Set-NetAdapterAdvancedProperty -Name %s -RegistryKeyword $p.RegistryKeyword -RegistryValue 0 -NoRestart -ErrorAction Stop }",
+		psQuote(device), psQuote(device),
+	)
+	out, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+	if err != nil {
 		return fmt.Errorf("disable power save on %s: %w", device, err)
+	}
+	if strings.Contains(out, "WIFISENTINEL_NO_PROP") {
+		return fmt.Errorf("%w: no power-saving RegistryKeyword on %s", ErrNotSupported, device)
 	}
 	return nil
 }

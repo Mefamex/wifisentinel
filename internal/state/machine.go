@@ -29,6 +29,7 @@ type Machine struct {
 	lastRecovery    string
 	lastSlowRetry   time.Time
 	lastFailback    time.Time
+	observed        bool
 }
 
 // New creates a machine in the INIT state.
@@ -100,6 +101,9 @@ func (m *Machine) Observe(obs Observation) Decision {
 		return m.decide(m.State(), "warn", "cannot read Wi-Fi details: grant location permission", 60*time.Second, "")
 	}
 
+	wasObserved := m.observed
+	m.observed = true
+
 	newlyConnected := connected && !strings.EqualFold(current, m.lastSSID)
 	if newlyConnected {
 		m.lastSSID = current
@@ -114,7 +118,7 @@ func (m *Machine) Observe(obs Observation) Decision {
 		}
 	}
 
-	if d, ok := m.onHealthy(obs, at, current, connected); ok {
+	if d, ok := m.onHealthy(obs, at, current, connected, wasObserved); ok {
 		return d
 	}
 	if newlyConnected {
@@ -136,7 +140,7 @@ func (m *Machine) Observe(obs Observation) Decision {
 	return m.onL7Failure(obs, at, current)
 }
 
-func (m *Machine) onHealthy(obs Observation, at time.Time, current string, connected bool) (Decision, bool) {
+func (m *Machine) onHealthy(obs Observation, at time.Time, current string, connected, wasObserved bool) (Decision, bool) {
 	if !(connected && obs.L3OK && obs.L7 == probe.KindOK) {
 		return Decision{}, false
 	}
@@ -159,7 +163,7 @@ func (m *Machine) onHealthy(obs Observation, at time.Time, current string, conne
 	previous := m.state
 	m.state = Healthy
 	msg := "internet reachable"
-	if previous != Healthy && previous != Init {
+	if previous != Healthy && previous != Init && wasObserved {
 		msg = "recovered: internet reachable"
 	}
 	return m.decide(Healthy, "info", msg, m.cfg.Interval(), ""), true

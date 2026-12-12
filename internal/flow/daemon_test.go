@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 	"time"
@@ -192,5 +193,61 @@ func TestDaemonUpdateCheckSkippedInOnce(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatalf("want update check skipped in --once, got %d calls", calls)
+	}
+}
+
+func TestDaemonPopulatesProbeURLAndSkippedLayers(t *testing.T) {
+	// 1. Healthy run with Probe returning URL populates details.probe_url.
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", IPv4: "192.0.2.10", Connected: true})
+	cfg := config.Default()
+	paths := testPaths(t)
+	_ = paths.EnsureDirs()
+
+	err := RunDaemon(context.Background(), Options{
+		Cfg: cfg, Paths: paths, Adapter: mock, Logger: logx.Discard(), Device: "wlan0", Once: true,
+		Probe: func(context.Context, wifi.Adapter, string, config.Config) (probe.Result, error) {
+			return probe.Result{
+				L7:     probe.L7Result{Kind: probe.KindOK, URL: "http://example.invalid/generate_204"},
+				Layers: contract.Layers{L2Link: "ok", L3IP: "ok", L7DNS: "ok", L7HTTP: "ok"},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunDaemon once: %v", err)
+	}
+	raw, err := os.ReadFile(paths.RuntimeFile())
+	if err != nil {
+		t.Fatalf("read runtime: %v", err)
+	}
+	var snap contract.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatalf("unmarshal runtime: %v", err)
+	}
+	if snap.Details.ProbeURL != "http://example.invalid/generate_204" {
+		t.Fatalf("probe_url = %q, want http://example.invalid/generate_204", snap.Details.ProbeURL)
+	}
+
+	// 2. Disconnected run skips L7 probe but still populates details.layers.
+	mock2 := wifi.NewMockAdapter()
+	mock2.SetStatus(wifi.LinkStatus{Device: "wlan0", Connected: false})
+	paths2 := testPaths(t)
+	_ = paths2.EnsureDirs()
+	err = RunDaemon(context.Background(), Options{
+		Cfg: cfg, Paths: paths2, Adapter: mock2, Logger: logx.Discard(), Device: "wlan0", Once: true,
+	})
+	if err != nil {
+		t.Fatalf("RunDaemon disconnected once: %v", err)
+	}
+	raw2, err := os.ReadFile(paths2.RuntimeFile())
+	if err != nil {
+		t.Fatalf("read runtime2: %v", err)
+	}
+	var snap2 contract.Snapshot
+	if err := json.Unmarshal(raw2, &snap2); err != nil {
+		t.Fatalf("unmarshal runtime2: %v", err)
+	}
+	if snap2.Details.Layers.L2Link != "disconnected" || snap2.Details.Layers.L3IP != "skipped" || snap2.Details.Layers.L7DNS != "skipped" || snap2.Details.Layers.L7HTTP != "skipped" {
+		t.Fatalf("layers when disconnected = %+v, want l2=disconnected l3/l7=skipped", snap2.Details.Layers)
 	}
 }

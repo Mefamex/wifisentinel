@@ -83,6 +83,8 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 	} else {
 		res.Layers.L3IP = "skipped"
 	}
+	res.Link.L2Link = res.Layers.L2Link
+	res.Link.L3IP = res.Layers.L3IP
 
 	if !res.L2OK || !res.L3OK {
 		res.L7 = L7Result{Kind: KindSkipped, Detail: "L2/L3 not ready"}
