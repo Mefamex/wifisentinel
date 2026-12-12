@@ -90,7 +90,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	if !opts.Once {
 		go func() {
 			defer close(watchDone)
-			lockfile.WatchStop(daemonCtx, opts.Paths.LockFile, meta.InstanceID, 50*time.Millisecond, func() {
+			lockfile.WatchStop(daemonCtx, opts.Paths.LockFile, meta.InstanceID, stopPollInterval, func() {
 				logger.Info("replacement stop request received; shutting down gracefully")
 				cancelDaemon()
 			})
@@ -150,9 +150,16 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	var lastKeepalive time.Time
 	var lastUpdateCheck time.Time
 
+	decisions := decisionLogger{logger: logger}
+	statusFailures := 0
+	// saveStopped rewrites the last snapshot with running=false. It stays a
+	// no-op until the first complete cycle.
+	saveStopped := func() {}
+
 	cycles := 0
 	for {
 		if daemonCtx.Err() != nil {
+			saveStopped()
 			logger.Info("stopped by signal")
 			return nil
 		}
@@ -164,13 +171,25 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			// Status problems are observations, not reasons to stop the
 			// protection loop; permission problems are reported.
 			logger.Warn("status read failed", "err", statusErr)
+			// One failed OS call does not mean the link is down. Wait for
+			// offline_limit failures in a row before treating it as a
+			// disconnect, so a healthy connection is never torn down.
+			if !opts.Once && daemonCtx.Err() == nil && !status.PermissionDenied &&
+				!errors.Is(statusErr, wifi.ErrNoDevice) && !errors.Is(statusErr, wifi.ErrLocationPermission) {
+				statusFailures++
+				if statusFailures < opts.Cfg.OfflineLimit && (opts.MaxLoops <= 0 || cycles < opts.MaxLoops) {
+					if !waitOrDone(daemonCtx, opts.Cfg.Interval()) {
+						saveStopped()
+						logger.Info("stopped by signal")
+						return nil
+					}
+					continue
+				}
+			}
+		} else {
+			statusFailures = 0
 		}
 		l2ok := status.Connected
-		// If the adapter cannot read details (e.g. permission denied) we do
-		// not pretend everything is disconnected.
-		if statusErr != nil && status.SSID == "" && !status.PermissionDenied && l2ok {
-			l2ok = true
-		}
 
 		var pres probe.Result
 		if l2ok && status.IPv4 != "" {
@@ -183,6 +202,14 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			if pres.Link.SSID != "" {
 				status = pres.Link
 			}
+		}
+
+		// A stop request kills the OS commands above, which then look like a
+		// lost link. Never decide or recover on such a reading.
+		if daemonCtx.Err() != nil {
+			saveStopped()
+			logger.Info("stopped by signal")
+			return nil
 		}
 
 		l7kind := probe.KindSkipped
@@ -223,7 +250,11 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 
 		decision := m.Observe(obs)
-		logDecision(logger, decision)
+		layers := probeLayers(pres, status, statusErr)
+		decisions.log(at, decision, layers, obs)
+		saveStopped = func() {
+			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, layers, pres.L7.URL, false, "")
+		}
 
 		// Execute actions in order. Recovery errors are logged; the state
 		// machine retries on later cycles; they are not fatal.
@@ -232,20 +263,29 @@ func RunDaemon(ctx context.Context, opts Options) error {
 				continue
 			}
 			if daemonCtx.Err() != nil {
-				saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
-				logger.Info("stopped by signal", "err", daemonCtx.Err())
+				saveStopped()
+				logger.Info("stopped by signal")
 				return nil
 			}
-			if err := executor.Execute(daemonCtx, action); err != nil {
-				logger.Warn("recovery action failed", "kind", action.Kind, "err", err)
+			started := time.Now()
+			err := executor.Execute(daemonCtx, action)
+			took := time.Since(started).Round(time.Millisecond).String()
+			if err == nil {
+				logger.Info("recovery action done", "kind", action.Kind, "reason", action.Reason, "took", took)
+			} else if daemonCtx.Err() != nil {
+				saveStopped()
+				logger.Info("stopped by signal", "interrupted", action.Kind)
+				return nil
+			} else {
+				if errors.Is(err, rec.ErrRateLimit) {
+					// The executor has already warned about the limit.
+					logger.Debug("recovery action skipped", "kind", action.Kind, "reason", action.Reason, "err", err)
+				} else {
+					logger.Warn("recovery action failed", "kind", action.Kind, "reason", action.Reason, "took", took, "err", err)
+				}
 				if action.Kind == state.ActionConnect || action.Kind == state.ActionFailover {
 					target := action.SSID
 					m.NoteRecoverFailure(target, at)
-				}
-				if daemonCtx.Err() != nil {
-					saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
-					logger.Info("stopped by signal", "err", daemonCtx.Err())
-					return nil
 				}
 			}
 		}
@@ -277,7 +317,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			}
 		}
 
-		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, !opts.Once, probeErr(pres))
+		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, !opts.Once, probeErr(pres))
 
 		if opts.Once {
 			return nil
@@ -286,19 +326,42 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			return nil
 		}
 
-		wait := decision.Wait
-		if wait <= 0 || wait > opts.Cfg.Interval() {
-			wait = opts.Cfg.Interval()
-		}
-		// Never sleep longer than one poll interval so passive health checks
-		// and runtime.json updates continue even during long slow-retry waits.
-		select {
-		case <-daemonCtx.Done():
-			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, false, "")
+		if !waitOrDone(daemonCtx, sleepFor(decision, opts.Cfg.Interval())) {
+			saveStopped()
 			logger.Info("stopped by signal")
 			return nil
-		case <-time.After(wait):
 		}
+	}
+}
+
+// stopPollInterval is how often a running daemon looks for a replace request.
+// It is short enough for `run --replace` (15 s budget) and rare enough not to
+// keep a laptop CPU awake.
+const stopPollInterval = 250 * time.Millisecond
+
+// sleepFor returns the pause before the next cycle. Passive waits (cooldown,
+// slow retry) are capped at one poll interval, so a network that comes back by
+// itself is noticed quickly. The backoff after a recovery action is kept in
+// full; otherwise max_backoff_sec would have no effect.
+func sleepFor(d state.Decision, interval time.Duration) time.Duration {
+	if d.Wait <= 0 {
+		return interval
+	}
+	if len(d.Actions) == 0 && d.Wait > interval {
+		return interval
+	}
+	return d.Wait
+}
+
+// waitOrDone sleeps for d and reports false when ctx ended first.
+func waitOrDone(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 
@@ -310,38 +373,6 @@ func resolveDevice(ctx context.Context, adapter wifi.Adapter, configured, overri
 		return configured, nil
 	}
 	return adapter.DetectDevice(ctx)
-}
-
-func logDecision(logger *slog.Logger, d state.Decision) {
-	level := d.Level
-	if level == "" {
-		level = "info"
-	}
-	msg := "state"
-	if d.Message != "" {
-		msg = d.Message
-	}
-	attrs := []any{"state", string(d.State)}
-	if d.Message != "" && d.Message != msg {
-		attrs = append(attrs, "detail", d.Message)
-	}
-	if len(d.Actions) > 0 {
-		kinds := make([]string, 0, len(d.Actions))
-		for _, a := range d.Actions {
-			kinds = append(kinds, string(a.Kind))
-		}
-		attrs = append(attrs, "actions", kinds)
-	}
-	switch level {
-	case "debug":
-		logger.Debug(msg, attrs...)
-	case "warn":
-		logger.Warn(msg, attrs...)
-	case "error":
-		logger.Error(msg, attrs...)
-	default:
-		logger.Info(msg, attrs...)
-	}
 }
 
 func saveRuntime(opts Options, m *state.Machine, limiter *rec.RateLimiter, logger *slog.Logger, at time.Time, status wifi.LinkStatus, obs state.Observation, d state.Decision, layers contract.Layers, probeURL string, running bool, lastError string) {

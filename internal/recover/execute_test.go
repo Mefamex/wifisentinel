@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/state"
@@ -67,5 +68,14 @@ func TestExecutorAllActionBranchesAndRateLimiterDefaults(t *testing.T) {
 	mock.RenewErr = errors.New("boom")
 	if err := exec.Execute(ctx, state.Action{Kind: state.ActionRenewDHCP}); err == nil {
 		t.Fatal("non-ErrNotSupported error should propagate")
+	}
+}
+
+func TestRateLimiterRestoreDropsFutureTimestamps(t *testing.T) {
+	now := time.Now()
+	r := NewRateLimiter(6, 2)
+	r.Restore([]time.Time{now.Add(-time.Minute), now.Add(5 * time.Hour)}, []time.Time{now.Add(5 * time.Hour)})
+	if a, c := r.Counts(); a != 1 || c != 0 {
+		t.Fatalf("Counts = %d, %d; want 1, 0 (future entries dropped)", a, c)
 	}
 }

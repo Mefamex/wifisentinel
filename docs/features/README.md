@@ -22,8 +22,8 @@
 
 | Feature | What It Does (one sentence) | Status | Private |
 | :--- | :--- | :--- | :--- |
-
 | [portal-grace](./portal-grace.md) | Waits for captive portal login; blocks disruptive recovery on portal networks. | Active | No |
 | [recovery-ladder](./recovery-ladder.md) | Runs bounded escalating reconnect/DHCP/radio recovery with rate limits. | Active | No |
 | [failover](./failover.md) | Switches to safe backups + returns to primary with hysteresis. | Experimental | No |
 | [log-export](./log-export.md) | Builds redacted support bundle with preview + per-export salt. | Active | No |
+| [logging](./logging.md) | Records what the daemon saw, decided and did, without flooding the file. | Active | No |

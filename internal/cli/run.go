@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -102,6 +103,12 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 
 	if err == flow.ErrAlreadyRunning {
 		return a.failf(ExitAlreadyRunning, "another wifisentinel is already running; stop it first, run 'wifisentinel run --replace', or run 'wifisentinel status'")
+	}
+	if errors.Is(err, lockfile.ErrUnverifiedInstance) {
+		return a.failf(ExitAlreadyRunning, "another wifisentinel is running but cannot be replaced automatically (v0.1.2 or older). Stop it once with Ctrl+C or close its window, then start again")
+	}
+	if errors.Is(err, lockfile.ErrReplaceTimeout) {
+		return a.failf(ExitAlreadyRunning, "the running wifisentinel did not stop in time and was left running; stop it with Ctrl+C, then start again")
 	}
 	if err == flow.ErrNoConnection {
 		return a.failf(ExitNoConnection, "no wireless connection and no target SSID configured")

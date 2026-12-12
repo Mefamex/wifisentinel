@@ -111,9 +111,22 @@ func (r *RateLimiter) Export() (actions, radioCycles []time.Time) {
 func (r *RateLimiter) Restore(actions, radioCycles []time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.actions = append([]time.Time(nil), actions...)
-	r.radioCycles = append([]time.Time(nil), radioCycles...)
-	r.prune(r.now())
+	now := r.now()
+	r.actions = dropFuture(actions, now)
+	r.radioCycles = dropFuture(radioCycles, now)
+	r.prune(now)
+}
+
+// dropFuture copies in without timestamps later than now. After the system
+// clock moves back, such entries would otherwise block recovery for too long.
+func dropFuture(in []time.Time, now time.Time) []time.Time {
+	var out []time.Time
+	for _, t := range in {
+		if !t.After(now) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // Executor applies actions.
