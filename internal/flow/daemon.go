@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -79,7 +80,11 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 	// Best-effort: keep Wi-Fi power saving off. Never blocks recovery.
 	if err := opts.Adapter.DisablePowerSave(ctx, device, ""); err != nil {
-		logger.Warn("disable power save not available; continuing", "err", err)
+		if errors.Is(err, wifi.ErrNotSupported) {
+			logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
+		} else {
+			logger.Warn("disable power save not available; continuing", "err", err)
+		}
 	}
 
 	logger.Info("wifisentinel started", "state", string(m.State()), "interval_sec", opts.Cfg.IntervalSec)
@@ -110,16 +115,16 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		cycles++
 		at := time.Now()
 
-		status, err := opts.Adapter.Status(ctx, device)
-		if err != nil {
+		status, statusErr := opts.Adapter.Status(ctx, device)
+		if statusErr != nil {
 			// Status problems are observations, not reasons to stop the
 			// protection loop; permission problems are reported.
-			logger.Warn("status read failed", "err", err)
+			logger.Warn("status read failed", "err", statusErr)
 		}
 		l2ok := status.Connected
 		// If the adapter cannot read details (e.g. permission denied) we do
 		// not pretend everything is disconnected.
-		if err != nil && status.SSID == "" && !status.PermissionDenied && l2ok {
+		if statusErr != nil && status.SSID == "" && !status.PermissionDenied && l2ok {
 			l2ok = true
 		}
 
@@ -189,7 +194,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 					m.NoteRecoverFailure(target, at)
 				}
 				if ctx.Err() != nil {
-					saveRuntime(opts, m, logger, at, status, obs, decision, probeLayers(pres), "cancelled")
+					saveRuntime(opts, m, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, "cancelled")
 					logger.Info("stopped by signal", "err", ctx.Err())
 					return nil
 				}
@@ -223,7 +228,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			}
 		}
 
-		saveRuntime(opts, m, logger, at, status, obs, decision, probeLayers(pres), probeErr(pres))
+		saveRuntime(opts, m, logger, at, status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, probeErr(pres))
 
 		if opts.Once {
 			return nil
@@ -240,7 +245,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		// unless an action asked for a quicker re-check (e.g. portal re-probe).
 		select {
 		case <-ctx.Done():
-			saveRuntime(opts, m, logger, time.Now(), status, obs, decision, probeLayers(pres), "stopped")
+			saveRuntime(opts, m, logger, time.Now(), status, obs, decision, probeLayers(pres, status, statusErr), pres.L7.URL, "stopped")
 			logger.Info("stopped by signal")
 			return nil
 		case <-time.After(wait):
@@ -287,9 +292,10 @@ func logDecision(logger *slog.Logger, d state.Decision) {
 	}
 }
 
-func saveRuntime(opts Options, m *state.Machine, logger *slog.Logger, at time.Time, status wifi.LinkStatus, obs state.Observation, d state.Decision, layers contract.Layers, lastError string) {
+func saveRuntime(opts Options, m *state.Machine, logger *slog.Logger, at time.Time, status wifi.LinkStatus, obs state.Observation, d state.Decision, layers contract.Layers, probeURL, lastError string) {
 	// Contract snapshot -> runtime.json (atomic).
 	snapshot := BuildSnapshot(opts.Cfg, m, at, status, obs, d, layers, true, lastError)
+	snapshot.Details.ProbeURL = probeURL
 	if err := writeStatusSnapshot(opts.Paths, snapshot); err != nil {
 		logger.Warn("save status snapshot failed", "err", err)
 	}
@@ -299,7 +305,39 @@ func saveRuntime(opts Options, m *state.Machine, logger *slog.Logger, at time.Ti
 	}
 }
 
-func probeLayers(p probe.Result) contract.Layers { return p.Layers }
+func probeLayers(p probe.Result, status wifi.LinkStatus, statusErr error) contract.Layers {
+	if p.Layers.L2Link != "" {
+		return p.Layers
+	}
+	layers := contract.Layers{
+		L7DNS:  "skipped",
+		L7HTTP: "skipped",
+	}
+	switch {
+	case statusErr != nil && (errors.Is(statusErr, wifi.ErrLocationPermission) || status.PermissionDenied):
+		layers.L2Link = "permission_denied"
+	case statusErr != nil && errors.Is(statusErr, wifi.ErrNoDevice):
+		layers.L2Link = "no_device"
+	case statusErr != nil:
+		layers.L2Link = "error"
+	case status.PermissionDenied:
+		layers.L2Link = "permission_denied"
+	case status.Connected:
+		layers.L2Link = "ok"
+	default:
+		layers.L2Link = "disconnected"
+	}
+	if layers.L2Link == "ok" {
+		if status.IPv4 != "" {
+			layers.L3IP = "ok"
+		} else {
+			layers.L3IP = "no_ip"
+		}
+	} else {
+		layers.L3IP = "skipped"
+	}
+	return layers
+}
 
 func probeErr(p probe.Result) string {
 	if p.Err != "" {
