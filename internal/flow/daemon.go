@@ -86,13 +86,22 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	}()
 
 	daemonCtx, cancelDaemon := context.WithCancel(ctx)
-	defer cancelDaemon()
+	watchDone := make(chan struct{})
 	if !opts.Once {
-		go lockfile.WatchStop(daemonCtx, opts.Paths.LockFile, meta.InstanceID, 50*time.Millisecond, func() {
-			logger.Info("replacement stop request received; shutting down gracefully")
-			cancelDaemon()
-		})
+		go func() {
+			defer close(watchDone)
+			lockfile.WatchStop(daemonCtx, opts.Paths.LockFile, meta.InstanceID, 50*time.Millisecond, func() {
+				logger.Info("replacement stop request received; shutting down gracefully")
+				cancelDaemon()
+			})
+		}()
+	} else {
+		close(watchDone)
 	}
+	defer func() {
+		cancelDaemon()
+		<-watchDone
+	}()
 
 	m := state.New(opts.Cfg)
 	var restoredRateActions, restoredRateRadio []time.Time
