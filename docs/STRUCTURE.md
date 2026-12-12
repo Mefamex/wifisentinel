@@ -1,4 +1,4 @@
-# STRUCTURE — wifiSentinel
+# STRUCTURE - wifiSentinel
 
 ## 1. Folder Layout
 
@@ -24,7 +24,7 @@
     - contract/          # `paths --json`, `status --json`, shared types
     - flow/              # daemon, once, candidate, portal helper, snapshot
     - lockfile/          # cross-platform single-instance lock + cooperative replace
-    - logx/              # slog setup, rotation, SafeSSID, redaction, export
+    - logx/              # slog setup, daily files, SafeSSID, redaction, export
     - open/              # open file/folder per OS
     - probe/             # L2/L3/L7 measurement
     - recover/           # apply `state.Action`; rate limiter
@@ -70,8 +70,8 @@
 - internal/config/presets.go         # home/office/travel/aggressive/minimal
 - internal/contract/paths.go         # platform-standard dirs
 - internal/contract/status.go        # stable JSON
-- internal/logx/logger.go            # slog + rotation wiring
-- internal/logx/rotate.go            # size rotation
+- internal/logx/logger.go            # slog + file wiring
+- internal/logx/daily.go             # daily files, size and count limits
 - internal/logx/redact.go            # masking + pseudonymization
 - internal/logx/safe.go              # SafeSSID + SSID type
 - internal/logx/export.go            # support bundle + preview

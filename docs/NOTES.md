@@ -1,4 +1,4 @@
-# NOTES — Engineering Memory and Technical Constraints
+# NOTES - Engineering Memory and Technical Constraints
 
 <!-- Template: https://github.com/Mefamex/mfmx-project-conventions -->
 
@@ -8,13 +8,13 @@
 - **Single-instance lock** before any network-changing action; atomic `runtime.json` (contract) + `machine.json` (machine persistence); `/tmp` not used for lock; `$XDG_RUNTIME_DIR` first on Linux.
 - **Cancellation** uses `context.Context`; interruptible `sleep`; `signal.NotifyContext`; on shutdown flush state, release lock, close logs. `CycleRadio` cancellation attempts `EnsureRadioOn`.
 - **Config:** `env > YAML > defaults`; YAML parsed, never sourced; strict known keys; validated ranges; atomic `0600`; `WIFISENTINEL_CONFIG`; `Render` template; embedded `config.example.yaml`. 
-- **Logging:** `slog`; RFC3339; `version`,`os`,`arch`; size rotation 2MB×5; `Secret`; `SafeSSID`; `logs export` per-export salt; `standard`/`strict`; no raw SSID injection; `untrusted_fields`. Live logs use `SafeSSID`; pseudonymization only for export.
+- **Logging:** `slog`; RFC3339; `version`,`os`,`arch`; two files per day (`log_level` + debug), pruned by total size and count; `Secret`; `SafeSSID`; `logs export` per-export salt; `standard`/`strict`; no raw SSID injection; `untrusted_fields`. Live logs use `SafeSSID`; pseudonymization only for export.
 - **Portal safety:** `portal_grace`; `portal_blocked`; per-network `cooldown`; `portalNetworks` 24h + `portal_ssids`; at most one `renew_dhcp` per cooldown on portal-marked; `portal_helper_status_cmd` argv JSON `state`; no shell. Original reason: portal networks + sibling login helpers would otherwise loop re-login → account lock.
 - **Update check (J1):** CLI `update` / `version --check` (24h disk cache) and the daemon via `flow.Options.UpdateCheck`: once per 24h, only while `Healthy`, only if `update_check_enabled`, never in `once`, never installs. Offline errors are Debug-level only, so a missing network never spams the log. `lastUpdateCheck` is in-memory (resets on restart).
-- **Version string:** `buildinfo.Version` defaults to `0.2.0`; `init()` reads `debug.ReadBuildInfo()` so `go install ...@vX.Y.Z` reports the real version. `(devel)`, pseudo-versions, `+dirty` and non `x.y.z` values are ignored; `-ldflags -X` from `make`/goreleaser still wins.
+- **Version string:** `buildinfo.Version` defaults to `0.3.0`; `init()` reads `debug.ReadBuildInfo()` so `go install ...@vX.Y.Z` reports the real version. `(devel)`, pseudo-versions, `+dirty` and non `x.y.z` values are ignored; `-ldflags -X` from `make`/goreleaser still wins.
 - **Rate limits:** `max_actions_per_hour`, `max_radio_cycles_per_hour`, exponential backoff, `slow_retry` cap. 
 - **Recovery legality:** no `modprobe -r`, no `reboot`, no auto BSSID roaming, no auto `rfkill unblock`, no password login, no random MAC toggles, no auto metered. `rssi_warn_dbm` warning only.
-- **Failover:** `failover_enabled`; candidate filtering; `metered`, `exclude`, `cooldown`, `visible`, `priority`; `metered_ssids`. Failback hysteresis.
+- **Failover:** on by default; candidate filtering (`metered`, `exclude_ssids`, auto-connect off, cooldown, visible), `priority`. The state machine remembers the network it left (`failover_from` in `machine.json`) and returns with growing hold times. Login pages are left only with `portal_failover_enabled`. Details: `docs/features/failover.md`.
 - **Replace Run (implemented; PR #8):** `wifisentinel run --replace` implements cooperative last-run-wins replacement (`internal/lockfile/replace.go`, `internal/flow/daemon.go`, `internal/cli/run.go`). Serialized via `.replace` lock, targets only a verified matching `instance_id` (`.meta`) via `.stop` request, waits with bounded timeout (fail-closed, zero hard-kills), and runs `saveRuntime` (`running: false`, `last_error: ""`) before `defer lock.Close`. Rolling-hour `RateLimiter` timestamps (`rate_actions`, `rate_radio_cycles`) persist in `machine.json` so `max_actions_per_hour` and `max_radio_cycles_per_hour` survive replacement and restarts. Shipped launchers (`.cmd`, `.command`, Linux `.sh`) invoke `run --replace`; plain `wifisentinel run` retains `ErrAlreadyRunning` (exit 4) and no-args remains read-only. Same resolved per-user `LockFile`; new invocation config/env applies (not restart-in-place). `dist/` is generated + gitignored (`make dist` does not clean stale artifacts; clean before cutting a new release).
 
 ## 2. Discarded Approaches (Dead Ends)
@@ -34,20 +34,19 @@
 
 - `go` directive `1.27.4`; binary `CGO_ENABLED=0`; `-trimpath`. Single binary; no CGO.
 - Linux NetworkManager required; `nmcli` + `iw` (RSSI); `rfkill`; `LC_ALL=C`. Linux verified. `nmcli` profile name != SSID; `GENERAL.CONNECTION` not used as SSID; `GENERAL.STATE` checked `100 (connected)`; `802-11-wireless.ssid`. Gateway filtered per interface. 
-- Windows: Win11 24H2+ location permission hides SSID/BSSID. `errorSharingViolation=32`. `netsh` output localization; English+Turkish keys; `ipconfig /renew` + `route print`; elevated actions return `ErrNeedsAdmin`/logged; `CycleRadio` needs elevated prompt; `EnsureRadioOn` uses real interface. **Not real-device verified.**
+- Windows: Win11 24H2+ location permission hides SSID/BSSID. `errorSharingViolation=32`. `netsh` output localization; English+Turkish keys; `ipconfig /renew` + `route print`; elevated actions return `ErrNeedsAdmin`/logged; `CycleRadio` needs elevated prompt; `EnsureRadioOn` uses real interface. Partly checked on a real device:
   - **Revision 2026-12-09:** first real-device report (issue #3, Windows 11 build 26300, English UI, Turkish locale, Intel AX201, not elevated): read-only commands, `once`, `reconnect`, single instance and stale lock all OK. Found: default config never reconnects (#4), `duration_ms` in ns (#1), build/BSSID/RSSI parsing (#2), `DisablePowerSave` never matches. **Revision 2026-12-10:** #1, #2, #4 merged. **Revision 2026-12-12:** PR #7 addressed the remaining items (`RegistryKeyword` `DisablePowerSave`, profile-name-to-SSID lookup, `link.l2_link`/`l3_ip`, omitted/Turkish `Radio status`, first-poll `recovered` guard) and issue #3 was closed; Windows remains marked experimental until re-verified on a real device in the next release.
-- macOS: macOS 14+ `<redacted>`/empty SSID; `networksetup -getairportnetwork`; location permission requires signed app bundle; reduced L3/L7-only mode; don't `disconnect` by `airportpower off`; don't run `system_profiler` per poll; `ipconfig` may need admin. **Not real-device verified.**
+- macOS: macOS 14+ `<redacted>`/empty SSID; `networksetup -getairportnetwork`; location permission requires signed app bundle; reduced L3/L7-only mode; don't `disconnect` by `airportpower off`; don't run `system_profiler` per poll; `ipconfig` may need admin. **Not verified on a real device.**
 - Captive portal probes: 4 URLs; `generate_204`→204; `success.txt`→200 "success"; `connecttest.txt`→200 "Microsoft Connect Test"; unknown→2xx; other 200=portal; 3xx portal; `Location` host only 64; DNS all hosts; per URL 3s. 
 - `SafeSSID` max 32 bytes; control + invalid UTF-8 escape; quoted; bound. 
 - `status` `state` lowercase; `schema_version` integer 1; SSID safe. 
-- `Failover` default `failover_enabled=false`; `failback` inert when failover off. 
-- Release remote actions NOT performed by agent; require explicit approval. `v0.1.0` remote tag/release pre-exists; local tag history was rewritten; remote cleanup commands prepared in `docs/ASK.md` S1. 
-  - **Revision 2026-12-09 05:23:** S1 option A was applied (history squashed, `v0.1.0` tag + release deleted, `v0.1.1` published). The rule stays: remote actions only with explicit approval.
+- `Failover` default `failover_enabled=true` since 2026-12-12 (was `false`), `portal_failover_enabled=false`; `failback` inert when failover off. 
+- Remote actions (push, tag, release) only with explicit approval from Mefamex. History was squashed and `v0.1.0` removed on 2026-12-09 (`docs/ASK.md` S1).
 
 ## 4. Platform Quirks and Gotchas
 
 - `systemd` user unit; no `sudo`; `WIFISENTINEL_*`; `Reload`. 
-- Linux `.desktop` `Terminal=true`; `%k`; `wifisentinel-launcher.sh`. Windows `.cmd` CRLF + `chcp 65001`. macOS `.command` + `Kapatmak için Enter`.
+- Linux `.desktop` `Terminal=true`; `%k`; `wifisentinel-launcher.sh`. Windows `.cmd` CRLF + `chcp 65001`. macOS `.command` + `Press Enter to close`.
 - Unsigned binaries: Windows SmartScreen `More info -> Run anyway`; macOS Gatekeeper right-click `Open` or `xattr -d com.apple.quarantine`. 
 - Randomized MAC on portal networks can drop session; disable per-network randomized MAC; `keepalive_sec` default 0. 
 - Metered / phone hotspot: set `metered_ssids`, `exclude_ssids`. 
@@ -66,11 +65,13 @@
 - **No stubs in advertised commands.** 
 - **No remote push/tag/release delete/force without approval.** Local history cleanup only. 
 - **Atomic commits.** 
-- **"Gizli dosyayı amend ile çıkardıysan etiketleri de kontrol et"** — check `git tag --contains`. 
-- **"-trimpath olmadan binary kişisel yol sızdırır"** — verify `strings`. 
+- **"Gizli dosyayı amend ile çıkardıysan etiketleri de kontrol et"** - check `git tag --contains`. 
+- **"-trimpath olmadan binary kişisel yol sızdırır"** - verify `strings`. 
 - **Self-update rule (future):** verify SHA-256 from checksums.txt (same release, HTTPS); never run unverified download. 
 - **Feature docs in same commit.**
 - **Default config must work (2026-12-09):** `ssid` is empty by default, so any recovery path that uses `cfg.SSID` / `cfg.Target(current)` after the link is gone has no target. Always fall back to the last connected SSID (#4). Test the default config, not only a configured one.
 - **Tests must be hermetic:** CLI tests that resolve real `contract.Paths` read the developer's `runtime.json` and fail on machines that ran `wifisentinel run` (#5). Point every path env var at `t.TempDir()`.
 - **Empty values stay empty:** helpers that quote or escape (`SafeSSID`) must return `""` for `""`; otherwise JSON shows `"\"\""` and humans see `""`.
+- **Test failover without touching the real network (2026-12-12):** put fake `nmcli`, `iw` and `rfkill` scripts first in `PATH`, use isolated `XDG_*` folders, a local HTTP server as the probe, and the name of a real interface (its IPv4 is read from the system). This found a return rule that unit tests missed.
+- **The signal in `Observation` belongs to the network in use,** not to the network we want to return to.
 - **Weak coding agents (opencode free models):** they report "done" when it is not (README missing, `.gitignore` overwritten with one line, `.desktop` workaround the user rejected) and ran `git filter-branch` + `push --force` + `reset --hard` without asking. Give one narrow task per brief, forbid git writes, review the diff and rerun the tests yourself before commit.

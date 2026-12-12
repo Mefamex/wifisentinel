@@ -1,20 +1,31 @@
-# CHANGELOG — WiFi Sentinel
+# CHANGELOG - WiFi Sentinel
 
 > **Recording Rules:**  
-> 1. **Written for Readers:** Answers *"what changed and how does it affect me?"* Not a raw git log dump—group related commits into concise bullets.  
+> 1. **Written for Readers:** Answers *"what changed and how does it affect me?"* Not a raw git log dump-group related commits into concise bullets.  
 > 2. **Reverse Chronological:** Always prepend the latest entry at the **top**.  
 > 3. **Heading Format:** `## YYYY-MM-DD | v0.1.1 | summary title`.  
 > 4. **Bullet Format:** `- **short label :** description`.  
 > 5. **Call Out Key Impacts:** `Removed`, `Renamed`, `Security`, `Breaking Change`.  
 > 6. **Difference from `TODO.DONE.md`:** engineering log (task + verification); CHANGELOG summarizes only user-facing outcomes.
 
-<!-- Template: https://github.com/Mefamex/mfmx-project-conventions — latest version and other templates live there. -->
+<!-- Template: https://github.com/Mefamex/mfmx-project-conventions - latest version and other templates live there. -->
 
 ---
 
 ## Unreleased
 
 (nothing yet)
+
+## 2026-12-12 | v0.3.0 | automatic backup network, patient reconnect, daily logs
+
+- **Changed (important) :** `failover_enabled` is on by default. When your network is lost or its internet does not recover, WiFi Sentinel switches to another saved network and returns later. Skipped: metered networks (phone hotspots), `metered_ssids`, `exclude_ssids`, and networks with auto-connect turned off. A config file that already contains `failover_enabled: false` keeps it off; run `wifisentinel settings set failover_enabled true` to turn it on.
+- **Changed :** a lost network is retried after 10, 20, 40 ... seconds. The 5-minute cooldown starts only after `max_retries` failed attempts; before, one failure was enough.
+- **New (logs) :** two files per day: `wifisentinel-YYYY-MM-DD.log` (short) and `wifisentinel-debug-YYYY-MM-DD.log` (every check). The oldest files are deleted above 50 MiB or 60 files in total (`log_max_total_bytes`, `log_max_files`). `wifisentinel logs --detail` shows the detailed one. The old `wifisentinel.log` files are still read and are removed first.
+- **New :** `portal_failover_enabled` (off): failover leaves a network that waits for a portal login only if you turn this on. If you already use `failover_enabled: true` and want the old behaviour, turn it on; the `travel` preset does.
+- **Fix :** failover did not start while the lost network was in cooldown.
+- **Fix :** with the default config (no `ssid`) WiFi Sentinel now returns to the network it came from. It stays on the backup longer each time the first network fails again.
+- **Changed :** the presets `office`, `aggressive` and `minimal` turn failover on; `home` keeps it off.
+- **Changed :** the macOS launcher text and the `plugin.yaml` labels are English.
 
 ## 2026-12-12 | v0.2.0 | replace a running instance, safer log sharing, better logs
 
@@ -47,7 +58,7 @@
 
 ## 2026-12-09 | v0.1.1 | working engine, safe CLI and clean public history
 
-- **Breaking Change — CLI naming :** Primary commands are `run`, `once`, `probe`, `status`, `paths`, `priority`, `settings`, `logs`, `doctor`, `reconnect`, `version`, `help`, `update`. `settings` uses `show`, `set`, `preset`, `init`, `keys`. `settings set key value` or `key=value`. `logs export`. `logs --export`, `settings --edit`, `settings --preset`, `settings --show`, `--once`, `--probe`, `--current`, `--daemon`, `--help`, `--version` remain hidden aliases. `--redact-level` accepted for `logs export`, `--level` preferred.
+- **Breaking Change - CLI naming :** Primary commands are `run`, `once`, `probe`, `status`, `paths`, `priority`, `settings`, `logs`, `doctor`, `reconnect`, `version`, `help`, `update`. `settings` uses `show`, `set`, `preset`, `init`, `keys`. `settings set key value` or `key=value`. `logs export`. `logs --export`, `settings --edit`, `settings --preset`, `settings --show`, `--once`, `--probe`, `--current`, `--daemon`, `--help`, `--version` remain hidden aliases. `--redact-level` accepted for `logs export`, `--level` preferred.
 - **Safety limits :** New settings `max_actions_per_hour`, `max_radio_cycles_per_hour`, `portal_ssids`, `update_check_enabled`. Portal-marked networks cannot receive disruptive recovery. Hard rate limiting for disruptive actions. Slow retry backoff. Graceful shutdown restores radio after cancelled radio cycles.
 - **Contracts :** `status --json` and `paths --json` emit real `schema_version: 1` JSON. Safe-encoded SSIDs; `untrusted_fields`. `paths` shows `config_file`, `log_dir`, `state_dir`, `lock_file`.
 - **Config :** `settings init`, presets (`home`, `office`, `travel`, `aggressive`, `minimal`). `portal_helper_status_cmd` accepts argv list; reads JSON `state`. Env `WIFISENTINEL_*`. 

@@ -11,10 +11,10 @@
 | **Güncel**   | 2026-12-12                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
-| **Durum**    | Erken geliştirme — günlük kullanım için henüz hazır değil; `docs/ASK.md`.      |
+| **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
 | **Şablon**   | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
 
-**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); opsiyonel `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok.
+**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); kayıtlı diğer ağlara `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok.
 
 > **Oturum başlangıcı (geliştirici veya AI ajanı):** `docs/` altındaki belgeleri sırayla oku. [`docs/TODO.md`](./docs/TODO.md), [`docs/ASK.md`](./docs/ASK.md), [`docs/NOTES.md`](./docs/NOTES.md). Tek özellik için [`docs/features/README.md`](./docs/features/README.md)'teki ilgili tek dosya. `docs/NOTES.local.md`. Kurallar [`docs/standards/`](./docs/standards/).
 
@@ -39,13 +39,13 @@
 - Katmanlı L2/L3/L7; URL başına katı kontrol; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
-- `failover` (isteğe bağlı); `exclude_ssids`, `metered_ssids`, `priority`, `cooldown`. 
-- `failback` histerezis; `failback_stable_polls`, `failback_min_sec`. 
+- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Ölçülü, hariç tutulan ve otomatik bağlanması kapalı ağlara geçmez; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 
+- `failback`: `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
 - `priority list`, `priority set`. 
 - Linux / Windows / macOS (Linux doğrulanmış; diğerleri deneysel). 
 - `env > YAML > varsayılan`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`. 
 - Hazır ayarlar `home`,`office`,`travel`,`aggressive`,`minimal`. 
-- Log `slog`, rotasyon 2MB×5, `SafeSSID`; `logs export --level standard|strict --yes`. 
+- Log `slog`, günde iki dosya (kısa + `--detail`), boyut ve adet sınırı, `SafeSSID`; `logs export --level standard|strict --yes`. 
 - `status --json`, `paths --json`, `schema_version`, `untrusted_fields`. 
 - `update`, `version --check`, `update_check_enabled`; kendini güncellemez. 
 - Tek örnek kilidi + işbirlikçi `run --replace` (son çalışan kazanır, zarif kapanış, zorla sonlandırma yok); `cooldowns`, portal ve saatlik hız sınırları kalıcı. 
@@ -94,11 +94,26 @@ make dist
 - `settings set interval_sec 30`, `settings set interval_sec=30`, `settings set failover_enabled true`, `settings set exclude_ssids "A,B"`, `settings preset travel`. 
 - Geçersiz anahtar/değer reddedilir; dosya değişmez; ipucu. 
 
-**Senaryolar:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: `failover`, `metered`, `exclude`, `priority`. Portal: `portal_ssids`, `portal_grace`, `portal_helper_status_cmd`. Hotspot/ölçülü: `metered_ssids`. 
+**Senaryolar:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: `failover`, `metered`, `exclude`, `priority`. Portal: `portal_ssids`, `portal_grace`, `portal_helper_status_cmd`. Hotspot/ölçülü: `metered_ssids`. `home`: failover kapalı; diğerleri: açık. 
+
+**En çok kullanılan ayarlar:**
+
+| Ayar | Varsayılan | Ne yapar |
+| --- | --- | --- |
+| `ssid` | boş | Tercih edilen ağ; boş = o an kullandığın |
+| `interval_sec` | 15 | Kontroller arası saniye |
+| `failover_enabled` | `true` | Bu ağ bozulunca başka kayıtlı ağa geçer |
+| `portal_failover_enabled` | `false` | Giriş sayfası bekleyen ağdan da ayrılır |
+| `exclude_ssids`, `metered_ssids` | boş | Yedek olarak hiç kullanılmayacak ağlar |
+| `max_retries`, `cooldown_sec` | 3, 300 | Ağ dinlenmeye alınmadan önceki deneme (10, 20, 40 sn ... arayla) |
+| `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Sınırlardan biri aşılınca en eski loglar silinir |
+| `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | dosyada | İnternet kontrol adresleri ve süre sınırları |
+
+Bütün ayarların açıklaması: [`config.example.yaml`](./config.example.yaml).
 
 **Yollar** (`wifisentinel paths`): Linux `~/.config/wifisentinel`, `~/.local/state/wifisentinel`, logs, `$XDG_RUNTIME_DIR`. Windows `%LOCALAPPDATA%`. macOS `~/Library/Application Support`, `~/Library/Logs`. 
 
-**`max_retries`:** aynı ağda **L7 kurtarma denemesi**; bağlantı failover eşiği `max_retries`; `+2` kaldırıldı; Bash `WIFI_L7_MAX_RECOVER`. 
+**`max_retries`:** aynı ağda **L7 kurtarma denemesi**; yedeğe geçmeden veya bekletmeden önceki başarısız bağlantı sayısı da budur; Bash `WIFI_L7_MAX_RECOVER`. 
 
 **Bash→Go eşleme:** `WIFI_POLL`→`interval_sec`, `WIFI_L7_MAX_RECOVER`→`max_retries`, `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
 
@@ -124,7 +139,7 @@ wifisentinel settings set <key> <value> | key=value
 wifisentinel settings preset [name|list]
 wifisentinel settings init [--force]
 wifisentinel settings keys
-wifisentinel logs [--tail N]
+wifisentinel logs [--tail N] [--detail]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state]
 wifisentinel update [--json]
@@ -132,9 +147,9 @@ wifisentinel update [--json]
 
 **Gizli aliaslar:** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
 
-**Argümansız:** salt okunur; `run`; `Kapatmak için Enter`. 
+**Argümansız:** salt okunur; `run`; çift tıklamada `Press Enter to close` bekler (program dili şimdilik İngilizce). 
 
-**Çıkış kodları:** `0`,`1`,`2`,`3`,`4`,`5`. 
+**Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok. 
 
 **Sinyaller:** SIGINT/SIGTERM; `run` durur; kesilen radyo açılır; `stopped by signal`; kilit bırakılır; runtime kaydedilir. 
 
@@ -142,14 +157,14 @@ wifisentinel update [--json]
 
 ## 7. Güvenlik ve Kırmızı Çizgiler
 
-- Ajan uzaktan push/tag/force/release silmez. 
+- Ajanlar yalnız sahibinin açık onayıyla push, tag veya release işlemi yapar. 
 - Git'e gizli bilgi, `plan.md`, `.env`, `config.yaml`, `*.local`, log, `docs/NOTES.local.md`, istenmeyen SSID. 
 - `sudo`, `pkexec`, `doas` yok. `rfkill unblock wifi` yazılır, çalıştırılmaz. 
 - Portal ağlarında yıkıcı kurtarma yok; tek `renew_dhcp`. 
 - `modprobe -r`, `reboot`, `rfkill unblock`, BSSID roaming yok. 
 - Portal girişi kullanıcının; şifre gönderilmez. 
 - **Rastgele MAC:** portal ağlarında kapat. `keepalive_sec=0`. 
-- **Ölçülü:** `metered_ssids`, `exclude_ssids`. 
+- **Ölçülü:** sistemin ölçülü gördüğü telefon hotspotları atlanır; garanti için `metered_ssids` listesine ekle (Windows ve macOS'ta gerekli). 
 - **İmzasız:** SmartScreen `Daha fazla bilgi→Yine de çalıştır`; Gatekeeper sağ tık `Aç`; `chmod +x`. 
 - **Güvenilmez alanlar:** SSID-kökenli alanlar `SafeSSID`; `untrusted_fields`. 
 - Destek paketi `standard`/`strict`; önizleme + `--yes`. 
@@ -157,6 +172,8 @@ wifisentinel update [--json]
 ---
 
 ## 8. Proje Yapısı (Kök)
+
+Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
 - `cmd/wifisentinel/`, `internal/`, `docs/`, `launchers/`, `packaging/`, `scripts/`, `tools/build/`
 - `plugin.yaml`, `.goreleaser.yaml`, `Makefile`, `config.example.yaml`, `CHANGELOG.md`, `LICENSE`, `README.md`, `README.tr.md`
@@ -166,4 +183,4 @@ wifisentinel update [--json]
 
 ## 9. Lisans
 
-[MIT](./LICENSE) — [Mehmet Akif AKKOÇ (Mefamex)](https://github.com/Mefamex)
+[MIT](./LICENSE) - [Mehmet Akif AKKOÇ (Mefamex)](https://github.com/Mefamex)
