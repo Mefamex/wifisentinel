@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-12 | v0.3.1 | phone hotspot stays available as backup
+
 - **Fix :** a phone hotspot listed in `priority` worked as a backup only once: it was then remembered as metered and never used again. A network in `priority` is now always allowed; `metered_ssids` and `exclude_ssids` still block it.
 
 ## 2026-12-12 | v0.3.0 | automatic backup network, patient reconnect, daily logs
