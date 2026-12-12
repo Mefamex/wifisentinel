@@ -12,6 +12,10 @@
 
 ---
 
+### [2026-12-12 21:41 +03:00] - v0.2.0 released
+- **Changes:** `1716f6e` version 0.2.0 (`buildinfo`, `plugin.yaml`, CHANGELOG). Annotated tag `v0.2.0`; `release.yml` published 6 archives + `checksums.txt`; release notes replaced with a readable summary. Requested by Mefamex (2026-12-12: "daha sonra da release'i çıkar").
+- **Verification:** CI run 49010202740 success (ubuntu, windows, macos); release run 49010448241 success; `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.2.0, `update` -> up to date, local paths in binary -> 0; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`.
+
 ### [2026-12-12 21:28 +03:00] - Review of the v0.1.2..main changes + fixes for v0.2.0
 - **Changes:** Read every code change since v0.1.2 and the real Linux log. Fixed: `logs export` left SSIDs in `network="\"X\""`, `ssid_safe=`, `connect to "X"` and all JSON logs, and wrote the home path in its file list (`internal/logx/redact.go`, `export.go`); Ctrl+C during a status check started a `connect` step (seen twice in the real log); one failed status command counted as a disconnect; `53649be` also cut the backoff after recovery actions (`sleepFor`); `run --replace` against v0.1.2 returned a generic error, now exit `4` with instructions; stop polling 50 ms -> 250 ms; rate-limit timestamps from the future are dropped. Added `internal/flow/decisionlog.go` (reasons, repeats, hourly line) and `docs/features/logging.md`.
 - **Verification:** `go test -race -count=1 ./... -> ok`; removing the shutdown and status guards makes `TestDaemonStopDuringStatusDoesNotRecover` and `TestDaemonToleratesShortStatusFailures` fail; live on Linux with isolated XDG folders: plain second `run` -> exit 4, `run --replace` handover 257 ms, both exit 0, `running: false` after stop; real log exported in both levels -> 0 lines with the SSID or user name.
