@@ -126,7 +126,7 @@ func Export(opts ExportOptions) (string, error) {
 	body = append(body, fmt.Sprintf("Redacted lines: %d", totalRedacted))
 	body = append(body, "")
 	for _, fd := range fileDetails {
-		body = append(body, fmt.Sprintf("File: %s (%d lines, %d redacted)", fd.path, fd.lines, fd.redacted))
+		body = append(body, fmt.Sprintf("File: %s (%d lines, %d redacted)", redactor.Line(fd.path), fd.lines, fd.redacted))
 	}
 	body = append(body, "")
 
@@ -157,8 +157,8 @@ func Export(opts ExportOptions) (string, error) {
 	// Print preview
 	preview := contentLines(content)
 	if len(preview) > opts.MaxPreview {
-		preview = preview[:opts.MaxPreview]
 		fmt.Fprintf(opts.Out, "Showing first %d of %d lines...\n", opts.MaxPreview, len(preview))
+		preview = preview[:opts.MaxPreview]
 	}
 	for _, line := range preview {
 		fmt.Fprintln(opts.Out, line)

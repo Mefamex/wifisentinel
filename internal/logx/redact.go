@@ -53,11 +53,12 @@ func (r *Redactor) Line(line string) string {
 	if r.Level == LevelStrict {
 		line = reSSID.ReplaceAllStringFunc(line, func(m string) string {
 			sub := reSSID.FindStringSubmatch(m)
-			if len(sub) < 2 {
+			if len(sub) < 4 {
 				return "ssid=***"
 			}
-			return sub[1] + `="***"`
+			return sub[1] + sub[2] + `"***"`
 		})
+		line = reSSIDPhrase.ReplaceAllString(line, `${1}${2}***`)
 		line = reMAC.ReplaceAllString(line, "[REDACTED_MAC]")
 		line = reIPv4.ReplaceAllString(line, "[REDACTED_IP]")
 		line = reIPv6.ReplaceAllString(line, "[REDACTED_IP]")
@@ -74,10 +75,17 @@ func (r *Redactor) Line(line string) string {
 	line = reIPv6.ReplaceAllString(line, "[REDACTED_IP]")
 	line = reSSID.ReplaceAllStringFunc(line, func(m string) string {
 		sub := reSSID.FindStringSubmatch(m)
-		if len(sub) < 3 {
+		if len(sub) < 4 {
 			return "ssid=ssid_redacted"
 		}
-		return sub[1] + "=" + r.pseudonym(sub[2])
+		return sub[1] + sub[2] + r.pseudonym(sub[3])
+	})
+	line = reSSIDPhrase.ReplaceAllStringFunc(line, func(m string) string {
+		sub := reSSIDPhrase.FindStringSubmatch(m)
+		if len(sub) < 4 {
+			return "ssid_redacted"
+		}
+		return sub[1] + sub[2] + r.pseudonym(strings.Trim(sub[3], `\"'`))
 	})
 	line = reHost.ReplaceAllString(line, "${1}=[REDACTED_HOST]")
 	line = reUser.ReplaceAllString(line, "${1}=[REDACTED_USER]")
@@ -86,7 +94,8 @@ func (r *Redactor) Line(line string) string {
 
 func (r *Redactor) pseudonym(raw string) string {
 	quoted := strings.HasPrefix(raw, `"`) && strings.HasSuffix(raw, `"`)
-	value := strings.Trim(raw, `"`)
+	// Trim escapes too, so one network keeps one pseudonym in every log format.
+	value := strings.Trim(raw, `\"`)
 	mac := hmac.New(sha256.New, r.Salt)
 	mac.Write([]byte(value))
 	sum := hex.EncodeToString(mac.Sum(nil))
@@ -155,8 +164,15 @@ var reIPv4 = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 // reIPv6 matches IPv6 addresses.
 var reIPv6 = regexp.MustCompile(`(?i)(?:\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\b|\b::1\b)`)
 
-// reSSID matches SSID and related fields.
-var reSSID = regexp.MustCompile(`(?i)\b(ssid|target_ssid|current_ssid|network)=("[^"]*"|[^\s,}]+)`)
+// reSSID matches SSID and related fields in text (key=value) and JSON
+// ("key":"value") logs. Quoted values may contain escaped quotes, because
+// SafeSSID quotes the name and slog quotes it again.
+var reSSID = regexp.MustCompile(`(?i)\b(ssid_safe|ssid|target_ssid|current_ssid|network)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
+
+// reSSIDPhrase matches network names inside messages, e.g.
+// `connect to "Home"` from an adapter or `SSID 'Home'` from nmcli. The name
+// may be quoted plainly or escaped once by slog.
+var reSSIDPhrase = regexp.MustCompile(`(?i)\b(connect to|priority for|network|ssid|connection|profile)(\s+)(\\"(?:[^"\\]|\\\\(?:\\"|\\\\|[^"\\]))*\\"|"(?:[^"\\]|\\.)*"|'[^']*')`)
 
 // reHost matches hostname fields.
 var reHost = regexp.MustCompile(`(?i)\b(hostname)=("[^"]*"|[^\s,}]+)`)

@@ -7,6 +7,7 @@
 ## Invariants
 - `standard`: SSID pseudonymized `ssid_<4hex>` with per-export random salt; BSSID/MAC masked; IPv4/IPv6 masked; host/user masked; secrets `***`.
 - `strict`: all network names, interface names, local paths `***`; 
+- SSIDs are masked in every form they are logged in: `ssid` / `ssid_safe` / `network` keys (text and JSON) and phrases such as `connect to "X"` or `SSID 'X'`. When you log an SSID in a new form, extend `reSSID` / `reSSIDPhrase` and `TestRedactorHidesSSIDInEveryLogForm` in the same commit.
 - `SafeSSID` for any SSID-originated log/JSON output; invalid UTF-8 + controls escaped; truncation.
 - Never put raw SSIDs, passwords, tokens, API keys, `.env`, `config.yaml`, `docs/NOTES.local.md` in output.
 
