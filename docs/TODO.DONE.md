@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-12 22:41 +03:00] - v0.3.0 released
+- **Changes:** version 0.3.0 (`a3f48b2`), annotated tag `v0.3.0`; `release.yml` published 6 archives + `checksums.txt`. Every md file reviewed. Requested by Mefamex (2026-12-12: "release de çıkarabilirsin").
+- **Verification:** CI run 49016171047 success (ubuntu, windows, macos); release run 49016589699 success; `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.3.0, `update` -> up to date, local paths in binary -> 0; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`.
+
 ### [2026-12-12 22:25 +03:00] - Daily logs, patient reconnect, failover on by default
 - **Changes:** Answers from Mefamex (2026-12-12, `docs/ASK.md` S3, S9, S10, V7). Two log files per day with a size and count limit (`internal/logx/daily.go` replaces `rotate.go`); reconnect pauses 10/20/40/60 s and the cooldown starts after `max_retries` failures; `failover_enabled: true` by default. Found on the way and fixed: failover never started while the lost network was cooling down; the lost network could be offered as its own backup; without `ssid` there was no way back to the first network; the return check used the signal of the wrong network; Linux ignored `connection.metered` and auto-connect off; a failed return could interrupt a working backup every 5 minutes. New setting `portal_failover_enabled` (off). macOS launcher and `plugin.yaml` texts are English. All md files reviewed.
 - **Verification:** `go test -race -count=1 ./... -> ok`; `GOOS=windows|darwin go vet ./... -> ok`; `make verify -> 0 FAIL`; simulation with the built binary, fake `nmcli`/`iw`/`rfkill` and isolated XDG folders: link lost -> tries after 0, 10 and 30 s -> backup after 77 s (metered and manual networks skipped) -> failed return -> return home when it works again. Not tested between two real networks.
