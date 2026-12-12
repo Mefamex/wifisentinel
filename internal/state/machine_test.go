@@ -499,3 +499,32 @@ func TestSteadyHealthyLogsAtDebugAndFirstExhaustionUsesBaseSlowRetry(t *testing.
 		t.Fatalf("second exhaustion = (%s, %v), want (l7_exhausted, 20m0s)", ex2.State, ex2.Wait)
 	}
 }
+
+func TestNoIPOnPortalMarkedNetworkNeverEscalatesToDisruptive(t *testing.T) {
+	cfg := testCfg()
+	cfg.OfflineLimit = 1
+	cfg.PortalGraceSec = 0
+	cfg.PortalSSIDs = []string{"GSBWIFI"}
+	m := New(cfg)
+	at := time.Unix(1000, 0)
+
+	m.Observe(healthyObs("GSBWIFI", at))
+
+	noIP := func(when time.Time) Observation {
+		o := healthyObs("GSBWIFI", when)
+		o.L3OK = false
+		o.L7 = probe.KindSkipped
+		o.Link.IPv4 = ""
+		return o
+	}
+
+	// First NoIP triggers renew_dhcp; subsequent ones must NOT escalate to connect/radio.
+	d1 := m.Observe(noIP(at.Add(15 * time.Second)))
+	if !hasKind(d1, ActionRenewDHCP) {
+		t.Fatalf("first NoIP = %+v, want renew_dhcp", d1)
+	}
+	d2 := m.Observe(noIP(at.Add(30 * time.Second)))
+	if d2.State != PortalBlocked || len(d2.Actions) != 0 {
+		t.Fatalf("second NoIP on portal network = (%s, %v), want (portal_blocked, no actions)", d2.State, d2.Actions)
+	}
+}
