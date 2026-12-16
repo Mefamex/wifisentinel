@@ -78,12 +78,9 @@ func Export(opts ExportOptions) (string, error) {
 		}
 
 		redactedCount := 0
-		redactedLines := make([]string, 0, len(lines))
 		for _, line := range lines {
-			redacted := redactor.Line(line)
-			redactedLines = append(redactedLines, redacted)
 			// Count redacted occurrences (simple heuristic: line changed)
-			if redacted != line {
+			if redactor.Line(line) != line {
 				redactedCount++
 			}
 		}
@@ -127,9 +124,7 @@ func Export(opts ExportOptions) (string, error) {
 	for _, fd := range fileDetails {
 		body = append(body, "")
 		body = append(body, "# --- "+filepath.Base(fd.path)+" ---")
-		for _, line := range redactedLinesForFile(fd.path, redactor, fd.lines) {
-			body = append(body, line)
-		}
+		body = append(body, redactedLinesForFile(fd.path, redactor, fd.lines)...)
 	}
 
 	content := strings.Join(append(header, body...), "\n") + "\n"

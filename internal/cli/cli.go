@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,8 +10,6 @@ import (
 	"strings"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
-	"github.com/Mefamex/wifisentinel/internal/config"
-	"github.com/Mefamex/wifisentinel/internal/contract"
 )
 
 // Exit codes.
@@ -150,21 +147,4 @@ func (a *App) emitJSON(v any) int {
 	return ExitOK
 }
 
-func (a *App) readLine(prompt string) string {
-	fmt.Fprint(a.ErrOut, prompt)
-	if a.In == nil {
-		return ""
-	}
-	reader := bufio.NewReader(a.In)
-	line, _ := reader.ReadString('\n')
-	return strings.TrimSpace(line)
-}
-
-// appName returns canonical CLI name.
-func appName() string { return contract.App }
-
 func version() string { return buildinfo.Version }
-
-func printablePath(p string) string { return p }
-
-func configPath() (string, error) { return config.DefaultPath() }

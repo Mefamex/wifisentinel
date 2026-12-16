@@ -64,6 +64,9 @@ func TestHelpPerCommandExamples(t *testing.T) {
 		t.Fatalf("no example in %q", errOut)
 	}
 	code, _, errOut = run("help", "settings")
+	if code != ExitOK {
+		t.Fatalf("settings help code=%d", code)
+	}
 	if !strings.Contains(errOut, "wifisentinel settings") {
 		t.Fatalf("settings help %q", errOut)
 	}
