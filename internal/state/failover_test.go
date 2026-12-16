@@ -33,6 +33,7 @@ func TestReconnectKeepsTryingBeforeCooldown(t *testing.T) {
 	cfg.SSID = "Home"
 	m := New(cfg)
 	at := t0
+	at = at.Add(step(m, at, Observation{L7: probe.KindSkipped}, true).Wait) // link grace
 	var waits []time.Duration
 	for range 3 {
 		d := step(m, at, Observation{L7: probe.KindSkipped}, true)
@@ -59,7 +60,7 @@ func TestLostLinkSwitchesToBackupAndReturnsHome(t *testing.T) {
 	step(m, t0, online("Home", probe.KindOK), false)
 	at := t0.Add(time.Minute)
 	lost := Observation{L7: probe.KindSkipped, Candidate: &wifi.SavedProfile{SSID: "Backup"}}
-	for range 3 {
+	for range 1 + cfg.MaxRetries { // link grace, then the attempts
 		at = at.Add(step(m, at, lost, true).Wait)
 	}
 	d := step(m, at, lost, false)

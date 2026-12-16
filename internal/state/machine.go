@@ -17,6 +17,7 @@ type Machine struct {
 	portalExtended  int
 	lastSSID        string
 	connectedAt     time.Time
+	linkLostAt      time.Time // first reading without a link; zero = connected
 	offline         int
 	l3Fails         int
 	l7Recover       int
@@ -27,6 +28,7 @@ type Machine struct {
 	lastRenewPortal map[string]time.Time
 	slowRetryMul    map[string]int
 	lastRecovery    string
+	lastRecoveryAt  time.Time
 	lastSlowRetry   time.Time
 	lastFailback    time.Time
 	observed        bool
@@ -78,6 +80,9 @@ func (m *Machine) PortalRemaining(at time.Time) time.Duration {
 // LastRecovery returns the last recovery label.
 func (m *Machine) LastRecovery() string { return m.lastRecovery }
 
+// LastRecoveryAt returns when the last recovery started; zero = unknown.
+func (m *Machine) LastRecoveryAt() time.Time { return m.lastRecoveryAt }
+
 // Counters exposes internal counters for status.
 func (m *Machine) Counters() (offline, l7Recover, connectFails, consecutiveOK int) {
 	return m.offline, m.l7Recover, m.connectFails, m.consecutiveOK
@@ -92,10 +97,18 @@ func (m *Machine) decide(state State, level, msg string, wait time.Duration, rec
 
 // Observe advances the machine by one observation.
 func (m *Machine) Observe(obs Observation) Decision {
-	at := obs.At
-	if at.IsZero() {
-		at = time.Now()
+	if obs.At.IsZero() {
+		obs.At = time.Now()
 	}
+	d := m.observe(obs)
+	if d.Recovery != "" {
+		m.lastRecovery, m.lastRecoveryAt = d.Recovery, obs.At
+	}
+	return d
+}
+
+func (m *Machine) observe(obs Observation) Decision {
+	at := obs.At
 	if obs.RSSIDBM == 0 {
 		obs.RSSIDBM = obs.Link.RSSIDBM
 	}
@@ -113,7 +126,10 @@ func (m *Machine) Observe(obs Observation) Decision {
 	m.observed = true
 
 	if connected {
+		m.linkLostAt = time.Time{}
 		m.noteNetwork(current, obs.Link.Metered, at)
+	} else if m.linkLostAt.IsZero() || obs.Resumed {
+		m.linkLostAt = at
 	}
 
 	newlyConnected := connected && !strings.EqualFold(current, m.lastSSID)
@@ -133,6 +149,7 @@ func (m *Machine) Observe(obs Observation) Decision {
 	if d, ok := m.onHealthy(obs, at, current, connected, wasObserved); ok {
 		return d
 	}
+	m.consecutiveOK = 0
 	if newlyConnected {
 		m.state = PortalGrace
 		return m.decide(PortalGrace, "info", "newly connected; waiting before checking recovery", m.cfg.Interval(), "")
@@ -165,7 +182,7 @@ func (m *Machine) onHealthy(obs Observation, at time.Time, current string, conne
 	m.portalExtended = 0
 	if ssid := current; ssid != "" {
 		m.slowRetryMul[ssid] = 0
-		m.lastRenewPortal[ssid] = time.Time{}
+		m.clearCooldown(ssid)
 	}
 
 	if d, ok := m.shouldFailback(obs, at, current); ok {
@@ -209,6 +226,10 @@ func (m *Machine) onGrace(obs Observation, at time.Time) (Decision, bool) {
 	return m.decide(PortalGrace, "info", "waiting for network/portal login", wait, ""), true
 }
 
+// linkGrace is how long a lost link is left to the user and the OS before the
+// first reconnect attempt.
+const linkGrace = 10 * time.Second
+
 func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, connected bool) (Decision, bool) {
 	target := m.cfg.Target(current)
 	// On a backup network the preferred one is not "lost"; shouldFailback
@@ -229,6 +250,15 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 	if target == "" {
 		m.state = Disconnected
 		return m.decide(Disconnected, "warn", "no wireless connection", m.cfg.Interval(), ""), true
+	}
+
+	// The user or the OS may be switching networks right now; connecting at
+	// once would cancel that.
+	if !connected && !obs.Once {
+		if left := linkGrace - at.Sub(m.linkLostAt); left > 0 {
+			m.state = Disconnected
+			return m.decide(Disconnected, "warn", "wireless link lost; giving the system time to reconnect", left, ""), true
+		}
 	}
 
 	// The link is gone, so switching cannot interrupt anything. This comes

@@ -69,6 +69,11 @@ func BuildSnapshot(cfg config.Config, m *state.Machine, at time.Time, status wif
 
 	_, l7Recover, connectFails, consecutiveOK := m.Counters()
 
+	lastRecoveryAt := ""
+	if t := m.LastRecoveryAt(); !t.IsZero() {
+		lastRecoveryAt = t.Format(time.RFC3339)
+	}
+
 	return contract.Snapshot{
 		SchemaVersion: contract.SchemaVersion,
 		Version:       buildinfo.Version,
@@ -97,6 +102,7 @@ func BuildSnapshot(cfg config.Config, m *state.Machine, at time.Time, status wif
 			Priority:                priority,
 			Mode:                    mode,
 			LastRecovery:            m.LastRecovery(),
+			LastRecoveryAt:          lastRecoveryAt,
 			UntrustedFields: []string{
 				"details.current_ssid",
 				"details.target_ssid",

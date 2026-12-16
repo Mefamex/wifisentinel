@@ -90,4 +90,6 @@ type Observation struct {
 	Candidate *wifi.SavedProfile
 	Visible   []string // SSIDs visible in the last scan; nil = unknown
 	RSSIDBM   int      // current RSSI; 0 = unknown
+	Resumed   bool     // first reading after the computer slept
+	Once      bool     // single run: there is no later cycle to wait for
 }

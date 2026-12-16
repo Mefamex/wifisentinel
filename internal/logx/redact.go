@@ -190,11 +190,3 @@ var reUnixUsr = regexp.MustCompile(`/(home|Users)/[^/\s"']+`)
 
 // reWinUsr matches Windows-style user paths.
 var reWinUsr = regexp.MustCompile(`(?i)([A-Z]:\\Users\\)[^\\\s"']+`)
-
-// rePathSegment matches individual path segments for partial redaction.
-var rePathSegment = regexp.MustCompile(`/([^/\s]+)`)
-
-// redactPathSegment redacts a single path segment.
-func redactPathSegment(match string) string {
-	return "/[REDACTED]"
-}

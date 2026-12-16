@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 
@@ -97,5 +95,3 @@ func friendlyConfigError(path, errMsg string) string {
 	}
 	return "error: " + body
 }
-
-func isNotExist(err error) bool { return errors.Is(err, os.ErrNotExist) }

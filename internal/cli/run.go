@@ -58,8 +58,6 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 			return a.failf(ExitNoConnection, "Not connected to any Wi-Fi network and no ssid configured. Connect once, or run: wifisentinel settings set ssid \"<network>\"")
 		}
 		a.printf("warning: not connected to any Wi-Fi network yet; will retry.")
-	} else if !status.Connected && !status.PermissionDenied && cfg.SSID == "" {
-		a.printf("warning: not connected to any Wi-Fi network yet; will retry.")
 	}
 
 	// Logging.

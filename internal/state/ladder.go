@@ -14,9 +14,17 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 		target = current
 	}
 
+	// One failed check is not a reason to act, on any kind of network.
+	portal := m.isPortalNetwork(current, at) || m.isPortalNetwork(target, at)
+	m.offline++
+	if m.offline < m.cfg.OfflineLimit && !(portal && m.state == PortalBlocked) {
+		m.state = L7Degraded
+		return m.decide(L7Degraded, "warn", fmt.Sprintf("internet check failed (%d/%d)", m.offline, m.cfg.OfflineLimit), m.cfg.Interval(), "")
+	}
+
 	// H1: portal-marked networks never enter disruptive recovery. At most one
 	// renew_dhcp per cooldown period; otherwise wait.
-	if m.isPortalNetwork(current, at) || m.isPortalNetwork(target, at) {
+	if portal {
 		m.state = PortalBlocked
 		if m.cooldownUntilActive(target, at) {
 			return m.decide(PortalBlocked, "warn", "portal-marked network in cooldown; not recovering", m.cooldownWait(), "")
@@ -24,18 +32,12 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 		last := m.lastRenewPortal[current]
 		if !last.IsZero() && at.Sub(last) < m.cfg.Cooldown() {
 			m.addCooldown(current, at)
-			return m.decide(PortalBlocked, "warn", "portal-marked network; already renewed; waiting for login", m.cooldownWait(), "")
+			return m.decide(PortalBlocked, "warn", "portal-marked network; no internet; already renewed", m.cooldownWait(), "")
 		}
 		m.lastRenewPortal[current] = at
 		m.addCooldown(current, at)
-		return m.decide(PortalBlocked, "warn", "portal-marked network; one DHCP renewal; waiting for login", m.cfg.Interval(), "renew_dhcp",
+		return m.decide(PortalBlocked, "warn", "portal-marked network without internet; one DHCP renewal", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "portal-marked network DHCP renewal"})
-	}
-
-	m.offline++
-	if m.offline < m.cfg.OfflineLimit {
-		m.state = L7Degraded
-		return m.decide(L7Degraded, "warn", fmt.Sprintf("internet check failed (%d/%d)", m.offline, m.cfg.OfflineLimit), m.cfg.Interval(), "")
 	}
 
 	if m.cooldownUntilActive(target, at) {
@@ -67,7 +69,6 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 	}
 
 	m.addCooldown(target, at)
-	m.lastRecovery = "l7_exhausted"
 	m.lastSlowRetry = at
 	wait := m.slowRetryWait(target)
 

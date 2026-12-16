@@ -59,18 +59,6 @@ func hasFlag(args []string, name string) bool {
 	return false
 }
 
-func hasValue(args []string, name, value string) bool {
-	for i, a := range args {
-		if a == name && i+1 < len(args) && args[i+1] == value {
-			return true
-		}
-		if a == name+"="+value {
-			return true
-		}
-	}
-	return false
-}
-
 func flagValue(args []string, name, def string) string {
 	for i, a := range args {
 		if a == name && i+1 < len(args) {
