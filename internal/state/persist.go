@@ -28,6 +28,7 @@ type PersistedState struct {
 	LastRenewPortal map[string]time.Time `json:"last_renew_portal,omitempty"`
 	SlowRetryMul    map[string]int       `json:"slow_retry_mul,omitempty"`
 	LastRecovery    string               `json:"last_recovery,omitempty"`
+	LastRecoveryAt  time.Time            `json:"last_recovery_at,omitempty"`
 	LastSlowRetry   time.Time            `json:"last_slow_retry,omitempty"`
 	LastFailback    time.Time            `json:"last_failback,omitempty"`
 	Metered         map[string]time.Time `json:"metered_networks,omitempty"`
@@ -76,6 +77,7 @@ func (m *Machine) Snapshot(at time.Time) PersistedState {
 		LastRenewPortal: lastRenew,
 		SlowRetryMul:    slow,
 		LastRecovery:    m.lastRecovery,
+		LastRecoveryAt:  m.lastRecoveryAt,
 		LastSlowRetry:   m.lastSlowRetry,
 		LastFailback:    m.lastFailback,
 		Metered:         maps.Clone(m.metered),
@@ -123,6 +125,7 @@ func (m *Machine) Restore(s PersistedState) {
 		m.slowRetryMul = s.SlowRetryMul
 	}
 	m.lastRecovery = s.LastRecovery
+	m.lastRecoveryAt = s.LastRecoveryAt
 	m.lastSlowRetry = s.LastSlowRetry
 	m.lastFailback = s.LastFailback
 	m.metered = map[string]time.Time{}

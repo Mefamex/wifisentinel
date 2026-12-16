@@ -3,7 +3,7 @@
 > **What It Does:** Waits a bounded grace period on newly connected or captive-portal networks before any recovery; never disconnects/radio-cycles a portal network.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-13  
+> **Last verified:** 2026-12-17  
 > **Verification command:** `go test ./internal/state/ -run 'Portal|NoIP' -count=1`
 
 ## 1. Invariants (DO NOT)
@@ -16,8 +16,8 @@
 1. Newly associated network or L7 `portal` → `portal_grace` + `portalUntil`.
 2. During grace, no recovery; helper status can extend / accelerate / stop.
 3. On expiry: per-SSID cooldown + `portal_blocked`, or `failover` if `failover_enabled` + `portal_failover_enabled` + candidate.
-4. `portal_blocked` periodic reminders; L7 `ok` returns `healthy`.
-5. Portal networks remembered (`portalNetworks`, 24h) + `portal_ssids`; dead L7 on portal-marked never escalates disruptively.
+4. `portal_blocked` periodic reminders while a login page is really seen; L7 `ok` returns `healthy`.
+5. Portal networks remembered (`portalNetworks`, 24h) + `portal_ssids`; dead L7 on portal-marked never escalates disruptively. The single `renew_dhcp` needs `offline_limit` failed checks in a row first.
 6. Portal-marked without an IPv4 address: `portal_blocked` and one `renew_dhcp` per `cooldown_sec` until an address arrives (the user cannot log in without one). A backup chosen by failover is not held: it is left for the first network.
 
 ## 3. Settings

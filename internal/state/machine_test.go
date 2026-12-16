@@ -405,6 +405,8 @@ func TestLinkLostWithoutConfiguredSSIDReconnectsLastNetwork(t *testing.T) {
 	m.Observe(healthyObs("Home", at.Add(15*time.Second)))
 
 	lost := Observation{At: at.Add(30 * time.Second), Link: wifi.LinkStatus{}, L2OK: false, L3OK: false}
+	m.Observe(lost)
+	lost.At = lost.At.Add(linkGrace)
 	d := m.Observe(lost)
 	if !hasKind(d, ActionConnect) {
 		t.Fatalf("want connect action after link loss, got state=%s actions=%v", d.State, d.Actions)

@@ -30,6 +30,7 @@ type Details struct {
 	Priority                []string       `json:"priority"`
 	Mode                    string         `json:"mode"`
 	LastRecovery            string         `json:"last_recovery"`
+	LastRecoveryAt          string         `json:"last_recovery_at"` // RFC 3339; empty = unknown
 	ProbeURL                string         `json:"probe_url"`
 	UntrustedFields         []string       `json:"untrusted_fields"`
 }

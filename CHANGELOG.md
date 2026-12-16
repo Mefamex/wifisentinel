@@ -14,7 +14,11 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (important) :** WiFi Sentinel no longer gets in your way when you change networks or wake the computer. It waits 10 seconds after the link is lost before it reconnects; before, it could cancel your own switch and pull you back.
+- **Fix :** on a login-page network one failed check was enough for a DHCP renewal. It now needs `offline_limit` failures in a row, like every other network.
+- **Fix :** a network that works again loses its cooldown at once. Before, a link lost shortly after a recovery stayed down for up to `cooldown_sec` (5 minutes).
+- **Fix :** "portal login still required" is logged only when a login page was really seen.
+- **Fix (status) :** `consecutive_healthy` starts again at 0 after a failure. `last_recovery` shows the latest recovery step of any kind, and the new `last_recovery_at` shows when it ran.
 
 ## 2026-12-13 | v0.3.2 | real DHCP renewal on Linux, networks without an IP address
 

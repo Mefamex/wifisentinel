@@ -103,14 +103,15 @@ func TestDaemonStopDuringStatusDoesNotRecover(t *testing.T) {
 			t.Errorf("recovery ran during shutdown: %s", a)
 		}
 	}
-	if strings.Contains(buf.String(), "connecting to target network") {
+	if strings.Contains(buf.String(), "wireless link lost") {
 		t.Errorf("false disconnect logged:\n%s", buf.String())
 	}
 }
 
 func TestDaemonToleratesShortStatusFailures(t *testing.T) {
-	run := func(ctx context.Context, maxLoops int) (connected bool) {
+	run := func(ctx context.Context, maxLoops int) (lost bool) {
 		mock := wifi.NewMockAdapter()
+		var buf bytes.Buffer
 		mock.StatusErr = errors.New("netsh failed")
 		cfg := config.Default()
 		cfg.SSID = "Home"
@@ -118,21 +119,18 @@ func TestDaemonToleratesShortStatusFailures(t *testing.T) {
 		cfg.IntervalSec = 1
 		paths := testPaths(t)
 		_ = paths.EnsureDirs()
-		_ = RunDaemon(ctx, Options{Cfg: cfg, Paths: paths, Adapter: mock, Logger: slog.New(slog.DiscardHandler), Device: "wlan0", MaxLoops: maxLoops})
-		for _, a := range mock.TakeActions() {
-			connected = connected || strings.HasPrefix(a, "connect:")
-		}
-		return connected
+		_ = RunDaemon(ctx, Options{Cfg: cfg, Paths: paths, Adapter: mock, Logger: infoLogger(&buf), Device: "wlan0", MaxLoops: maxLoops})
+		return strings.Contains(buf.String(), "wireless link lost")
 	}
 
 	// Two failed readings (offline_limit is 3): leave the connection alone.
 	short, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
 	if run(short, 0) {
-		t.Error("recovery started after fewer than offline_limit status failures")
+		t.Error("link treated as lost after fewer than offline_limit status failures")
 	}
-	// Persistent failure: recovery must still start.
+	// Persistent failure: the link counts as lost, so recovery can start.
 	if !run(context.Background(), 3) {
-		t.Error("recovery never started although every status reading failed")
+		t.Error("link never treated as lost although every status reading failed")
 	}
 }

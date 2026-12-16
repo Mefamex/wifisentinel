@@ -40,6 +40,15 @@ func (m *Machine) cooldownUntil(ssid string, at time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// clearCooldown ends the cooldown of a network that works again.
+func (m *Machine) clearCooldown(ssid string) {
+	for k := range m.cooldowns {
+		if strings.EqualFold(k, ssid) {
+			delete(m.cooldowns, k)
+		}
+	}
+}
+
 func (m *Machine) cooldownExpired(ssid string, at time.Time) bool {
 	_, cooling := m.cooldownUntil(ssid, at)
 	return !cooling

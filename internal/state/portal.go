@@ -108,7 +108,6 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 	}
 
 	m.addCooldown(target, at)
-	m.lastRecovery = "portal_blocked"
 	if m.mayLeavePortal(obs, current) {
 		return m.failover(obs.Candidate.SSID, ssid, at, 0, "portal grace expired; trying backup network", "portal grace expired"), true
 	}

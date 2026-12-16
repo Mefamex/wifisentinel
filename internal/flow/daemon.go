@@ -157,6 +157,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	saveStopped := func() {}
 
 	cycles := 0
+	resumed := false // the computer slept during the last pause
 	for {
 		if daemonCtx.Err() != nil {
 			saveStopped()
@@ -251,6 +252,8 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			Candidate: candidate,
 			Visible:   visible,
 			RSSIDBM:   status.RSSIDBM,
+			Resumed:   resumed,
+			Once:      opts.Once,
 		}
 
 		decision := m.Observe(obs)
@@ -291,8 +294,8 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			}
 		}
 
-		// Portal reminder every 10 minutes while blocked.
-		if m.State() == state.PortalBlocked && at.Sub(lastPortalReminder) >= 10*time.Minute {
+		// Portal reminder every 10 minutes while a login page blocks the way.
+		if m.State() == state.PortalBlocked && l7kind == probe.KindPortal && at.Sub(lastPortalReminder) >= 10*time.Minute {
 			logger.Info("portal login still required", "network", logx.SafeSSID(status.SSID))
 			lastPortalReminder = at
 		}
@@ -327,11 +330,13 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			return nil
 		}
 
-		if !waitOrDone(daemonCtx, sleepFor(decision, opts.Cfg.Interval())) {
+		pause, pauseStart := sleepFor(decision, opts.Cfg.Interval()), time.Now()
+		if !waitOrDone(daemonCtx, pause) {
 			saveStopped()
 			logger.Info("stopped by signal")
 			return nil
 		}
+		resumed = sleptFor(pauseStart, time.Now(), pause) > 0
 	}
 }
 
@@ -352,6 +357,18 @@ func sleepFor(d state.Decision, interval time.Duration) time.Duration {
 		return interval
 	}
 	return d.Wait
+}
+
+// sleepTolerance separates real sleep from a timer that fired a little late.
+const sleepTolerance = 10 * time.Second
+
+// sleptFor returns how long the computer was asleep during a pause. It compares
+// wall clock times, because the monotonic clock can stop during sleep.
+func sleptFor(start, end time.Time, planned time.Duration) time.Duration {
+	if extra := end.Round(0).Sub(start.Round(0)) - planned; extra > sleepTolerance {
+		return extra
+	}
+	return 0
 }
 
 // waitOrDone sleeps for d and reports false when ctx ended first.
