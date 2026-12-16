@@ -79,7 +79,11 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	defer closer.Close()
 
 	// Cancellation.
-	runCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) { // closing the terminal, unless started with nohup
+		signals = append(signals, syscall.SIGHUP)
+	}
+	runCtx, stop := signal.NotifyContext(ctx, signals...)
 	defer stop()
 
 	replace := false

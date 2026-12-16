@@ -27,7 +27,7 @@ func TestDecisionLoggerCollapsesRepeatsAndShowsEvidence(t *testing.T) {
 	d := state.Decision{State: state.PortalBlocked, Level: "warn", Message: "waiting"}
 	obs := state.Observation{L7: probe.KindPortal, L7Err: "redirect", RSSIDBM: -60}
 	for i := 0; i <= 40; i++ { // 10 minutes at 15 s
-		l.log(start.Add(time.Duration(i)*15*time.Second), d, contract.Layers{L2Link: "ok", L3IP: "ok"}, obs)
+		l.log(start.Add(time.Duration(i)*15*time.Second), d, contract.Layers{L2Link: "ok", L3IP: "ok"}, obs, 0)
 	}
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) != 2 {
@@ -49,7 +49,7 @@ func TestDecisionLoggerHeartbeat(t *testing.T) {
 	start := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 	d := state.Decision{State: state.Healthy, Level: "debug", Message: "internet reachable"}
 	for i := 0; i <= 120; i++ {
-		l.log(start.Add(time.Duration(i)*time.Minute), d, contract.Layers{}, state.Observation{})
+		l.log(start.Add(time.Duration(i)*time.Minute), d, contract.Layers{}, state.Observation{}, 0)
 	}
 	if n := strings.Count(buf.String(), "still running"); n != 2 {
 		t.Fatalf("heartbeats in 2 h = %d, want 2:\n%s", n, buf.String())

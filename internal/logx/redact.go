@@ -166,7 +166,7 @@ var reIPv6 = regexp.MustCompile(`(?i)(?:\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\b
 // reSSID matches SSID and related fields in text (key=value) and JSON
 // ("key":"value") logs. Quoted values may contain escaped quotes, because
 // SafeSSID quotes the name and slog quotes it again.
-var reSSID = regexp.MustCompile(`(?i)\b(ssid_safe|ssid|target_ssid|current_ssid|network)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
+var reSSID = regexp.MustCompile(`(?i)\b(ssid_safe|ssid|target_ssid|current_ssid|previous_network|network)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
 
 // reSSIDPhrase matches network names inside messages, e.g.
 // `connect to "Home"` from an adapter or `SSID 'Home'` from nmcli. The name

@@ -18,6 +18,10 @@
 - **Fix :** on a login-page network one failed check was enough for a DHCP renewal. It now needs `offline_limit` failures in a row, like every other network.
 - **Fix :** a network that works again loses its cooldown at once. Before, a link lost shortly after a recovery stayed down for up to `cooldown_sec` (5 minutes).
 - **Fix :** "portal login still required" is logged only when a login page was really seen.
+- **New (logs) :** the log now shows network changes, when the computer was asleep, how long the internet was gone (`offline_for`), and at start whether the previous run ended without stopping cleanly. The hourly line counts failed checks and outages and shows the weakest signal.
+- **New (logs) :** the detailed log shows the network, signal strength and check time of every check.
+- **Fix :** `rssi_warn_dbm` had no effect. A weak signal is now reported in the log, and again when it is good.
+- **Fix :** closing the terminal window stops WiFi Sentinel cleanly.
 - **Fix (status) :** `consecutive_healthy` starts again at 0 after a failure. `last_recovery` shows the latest recovery step of any kind, and the new `last_recovery_at` shows when it ran.
 
 ## 2026-12-13 | v0.3.2 | real DHCP renewal on Linux, networks without an IP address
