@@ -46,7 +46,7 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 - [ ] **Failover when the network gives no IPv4 address:** today only a lost link or missing internet starts it. Most useful on portal networks, where only DHCP renewals are allowed.
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
 - [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run works since v0.1.2; a local check is still missing.)
-- [ ] `staticcheck` + `gocyclo` scans.
+- [ ] `gocyclo` scan. (`staticcheck` done on 2026-12-17; one false positive left in `recover_test.go`.)
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.
 
