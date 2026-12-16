@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-17 | v0.3.3 | stays out of your way, logs that explain more
+
 - **Fix (important) :** WiFi Sentinel no longer gets in your way when you change networks or wake the computer. It waits 10 seconds after the link is lost before it reconnects; before, it could cancel your own switch and pull you back.
 - **Fix :** on a login-page network one failed check was enough for a DHCP renewal. It now needs `offline_limit` failures in a row, like every other network.
 - **Fix :** a network that works again loses its cooldown at once. Before, a link lost shortly after a recovery stayed down for up to `cooldown_sec` (5 minutes).

@@ -10,14 +10,14 @@ import (
 // These values are overridden with -ldflags "-X ...".
 // Version is bumped with each release so plain source builds stay close.
 var (
-	Version = "0.3.2"
+	Version = "0.3.3"
 	Commit  = "dev"
 	Date    = "unknown"
 )
 
 // defaultVersion is the literal above; when ldflags did not change it, a
 // `go install module@vX.Y.Z` build can still report its real module version.
-const defaultVersion = "0.3.2"
+const defaultVersion = "0.3.3"
 
 func init() {
 	if Version != defaultVersion {
