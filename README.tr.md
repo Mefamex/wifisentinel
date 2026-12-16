@@ -70,6 +70,7 @@
 1. **Windows:** `wifisentinel_*_windows_*.zip`, aç, `wifisentinel.cmd`. SmartScreen: `Daha fazla bilgi` → `Yine de çalıştır`. 
 2. **macOS:** `wifisentinel_*_darwin_*.tar.gz`, aç; `wifisentinel.command` sağ tık → `Aç`, veya `xattr -d com.apple.quarantine`. `chmod +x`. 
 3. **Linux:** `wifisentinel_*_linux_*.tar.gz`, aç; `chmod +x wifisentinel-launcher.sh wifisentinel`; `wifisentinel.desktop`, veya `./wifisentinel-launcher.sh`. `Başlatmaya izin ver`. 
+   Oturum açılınca başlasın (Linux, root gerekmez): binary'yi `~/.local/bin/` içine, [`wifisentinel.service`](./packaging/systemd/wifisentinel.service) dosyasını `~/.config/systemd/user/` içine kopyala, sonra `systemctl --user enable --now wifisentinel`.
 4. Argümansız → salt okunur özet. `wifisentinel doctor`, `wifisentinel run [--replace]`. Çift tıklama başlatıcıları çalışan eski örneği zarifçe değiştirmek için `run --replace` kullanır. `settings init`, `settings set`, `settings preset`.
 
 ### 4.2 Geliştiriciler
