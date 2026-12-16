@@ -3,6 +3,7 @@ package flow
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -110,6 +111,19 @@ func BuildSnapshot(cfg config.Config, m *state.Machine, at time.Time, status wif
 			},
 		},
 		// Keep an internal copy of counters accessible to consumers.
+	}
+}
+
+// reportUncleanStop logs when the previous run ended without saying goodbye
+// (crash, kill, power loss): its last snapshot still says running=true.
+func reportUncleanStop(paths contract.Paths, logger *slog.Logger) {
+	data, err := os.ReadFile(paths.RuntimeFile())
+	if err != nil {
+		return
+	}
+	var last contract.Snapshot
+	if json.Unmarshal(data, &last) == nil && last.Running {
+		logger.Warn("previous run did not stop cleanly", "last_check_at", last.LastCheckAt)
 	}
 }
 

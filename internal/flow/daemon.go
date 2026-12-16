@@ -127,6 +127,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 	}
 
+	if !opts.Once {
+		reportUncleanStop(opts.Paths, logger)
+	}
 	logger.Info("wifisentinel started", "state", string(m.State()), "interval_sec", opts.Cfg.IntervalSec)
 
 	var profiles []wifi.SavedProfile
@@ -150,7 +153,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	var lastKeepalive time.Time
 	var lastUpdateCheck time.Time
 
-	decisions := decisionLogger{logger: logger}
+	decisions := decisionLogger{logger: logger, rssiWarn: opts.Cfg.RSSIWarnDBM}
 	statusFailures := 0
 	// saveStopped rewrites the last snapshot with running=false. It stays a
 	// no-op until the first complete cycle.
@@ -258,7 +261,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 		decision := m.Observe(obs)
 		layers := probeLayers(pres, status, statusErr)
-		decisions.log(at, decision, layers, obs)
+		decisions.log(at, decision, layers, obs, pres.DurationMS)
 		saveStopped = func() {
 			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, layers, pres.L7.URL, false, "")
 		}
@@ -336,7 +339,11 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			logger.Info("stopped by signal")
 			return nil
 		}
-		resumed = sleptFor(pauseStart, time.Now(), pause) > 0
+		slept := sleptFor(pauseStart, time.Now(), pause)
+		resumed = slept > 0
+		if resumed {
+			logger.Info("the computer was asleep", "slept_for", slept.Round(time.Second).String())
+		}
 	}
 }
 

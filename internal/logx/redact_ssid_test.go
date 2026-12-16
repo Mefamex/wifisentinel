@@ -19,10 +19,11 @@ func TestRedactorHidesSSIDInEveryLogForm(t *testing.T) {
 	for _, name := range names {
 		for _, json := range []bool{false, true} {
 			forms := map[string]func(*slog.Logger){
-				"network attr": func(l *slog.Logger) { l.Info("m", "network", SafeSSID(name)) },
-				"ssid_safe":    func(l *slog.Logger) { l.Info("m", "ssid_safe", SafeSSID(name)) },
-				"plain ssid":   func(l *slog.Logger) { l.Info("m", "ssid", name) },
-				"connect err":  func(l *slog.Logger) { l.Warn("m", "err", fmt.Errorf("connect to %q: timed out", name)) },
+				"network attr":     func(l *slog.Logger) { l.Info("m", "network", SafeSSID(name)) },
+				"ssid_safe":        func(l *slog.Logger) { l.Info("m", "ssid_safe", SafeSSID(name)) },
+				"previous_network": func(l *slog.Logger) { l.Info("m", "previous_network", SafeSSID(name)) },
+				"plain ssid":       func(l *slog.Logger) { l.Info("m", "ssid", name) },
+				"connect err":      func(l *slog.Logger) { l.Warn("m", "err", fmt.Errorf("connect to %q: timed out", name)) },
 				"nmcli err": func(l *slog.Logger) {
 					l.Warn("m", "err", errors.New("Error: No network with SSID 'MyHomeNet' found."))
 				},
