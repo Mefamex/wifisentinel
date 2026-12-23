@@ -41,7 +41,7 @@
 **In the terminal** (`wifisentinel run`):
 
 ```text
-WiFi Sentinel 0.3.4 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.4.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Home
 20:46:07  OK     Internet works  Home, -50 dBm
@@ -67,7 +67,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
 - **No-IP failover** if a network still has no IP after DHCP renewals and reconnect attempts (or after a failed renewal on a portal network with `portal_failover_enabled`), failover tries another saved network.
 - **IPv6-only support** L3 checks accept either an IPv4 or a global unicast IPv6 address.
-- **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443` / `8.8.8.8:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
+- **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
 - **Your choice wins** a network you join yourself is kept, also when `ssid` is set. WiFi Sentinel goes back to `ssid` only after `offline_limit` failed checks in a row and only if `ssid` is in range; never away from a login page.
 - **Failback** leaves a backup that failover chose and returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
 - **Priority** `priority list`, `priority set`; `settings priority`. 
@@ -214,15 +214,26 @@ wifisentinel update [--json]
 
 Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- [`cmd/wifisentinel/`](./cmd/wifisentinel/)
-- [`docs/`](./docs/) `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`
-- [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`
-- [`launchers/`](./launchers/) windows `.cmd`, darwin `.command`, linux `.desktop`+sh
-- [`scripts/`](./scripts/) `check.sh`, `check-leaks.sh`
-- [`tools/build/`](./tools/build/)
-- [`plugin.yaml`](./plugin.yaml), [`.goreleaser.yaml`](./.goreleaser.yaml), [`Makefile`](./Makefile)
-- [`config.example.yaml`](./config.example.yaml), [`CHANGELOG.md`](./CHANGELOG.md), [`LICENSE`](./LICENSE), [`README.tr.md`](./README.tr.md)
-- [`.gitignore`](./.gitignore), [`.gitattributes`](./.gitattributes), [`.githooks/`](./.githooks/)
+- [`assets/`](./assets/) — Static assets directory (currently empty).
+- [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI entry point.
+- [`docs/`](./docs/) — Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
+- [`internal/`](./internal/) — Core packages (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`launchers/`](./launchers/) — Platform launchers (Windows `.cmd`, macOS `.command`, Linux `.desktop` and `.sh`).
+- [`scripts/`](./scripts/) — Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`).
+- [`tools/build/`](./tools/build/) — Build helper scripts.
+- [`go.mod`](./go.mod) — Go module definition.
+- [`go.sum`](./go.sum) — Go module dependency checksums.
+- [`plugin.yaml`](./plugin.yaml) — Plugin contract manifest.
+- [`.goreleaser.yaml`](./.goreleaser.yaml) — Release build configuration.
+- [`Makefile`](./Makefile) — Developer build, verify, and dist targets.
+- [`config.example.yaml`](./config.example.yaml) — Tracked example configuration with all settings documented.
+- [`CHANGELOG.md`](./CHANGELOG.md) — User-facing release history.
+- [`LICENSE`](./LICENSE) — MIT license text.
+- [`README.tr.md`](./README.tr.md) — Turkish README.
+- [`.github/`](./.github/) — GitHub workflows and repository configuration.
+- [`.githooks/`](./.githooks/) — Local Git hooks.
+- [`.gitignore`](./.gitignore) — Ignored local and build artifacts.
+- [`.gitattributes`](./.gitattributes) — Line ending and Git file attributes.
 
 ---
 

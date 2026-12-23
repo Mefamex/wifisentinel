@@ -7,6 +7,7 @@
 - .githooks/             # versioned pre-commit + pre-push; enabled by make install
 - .github/
     - workflows/         # CI: vet/test/race/cross/gitleaks/checks; Release
+- assets/                # (currently empty)
 - cmd/
     - wifisentinel/      # CLI entry point + dispatch (~15 lines)
 - dist/                  # (generated) release artifacts + checksums.txt
@@ -91,6 +92,7 @@
 - internal/logx/export.go            # support bundle + preview
 - plugin.yaml                        # NerveDispatch contract
 - .goreleaser.yaml                   # release builds + archives + checksums
+- go.mod / go.sum                    # Go module definition and checksums
 - Makefile                           # lifecycle + verify + dist
 - config.example.yaml                # tracked template; real config.yaml gitignored
 - README.md / README.tr.md           # user + dev docs

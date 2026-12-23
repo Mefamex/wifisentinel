@@ -4,7 +4,7 @@
 
 ## 1. Questions
 
-> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers. Decisions since 2026-12-23 were made in chat and are only in `docs/ASKED/` (section 4). The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
+> **Open user questions: none.** S1-S10 are answered; section 2 rows marked `Pending` are agent decisions not yet individually reviewed. Decisions since 2026-12-23 were made in chat and are only in `docs/ASKED/` (section 4). The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
 
 ### S1 - Public geçmiş ve release nasıl temizlensin?
 - **Context:** Public `v0.1.0` tag + release; `plan.md` in original tag; original tracked binary with personal paths. Current `main` rewritten locally; no remote changes.
@@ -51,7 +51,7 @@
 - **Revision 2026-12-12:** No-args remains unchanged (read-only). Shipped launchers now invoke `run --replace` per S7 (PR #8).
 
 ### S7 - Tekrar run + ayrı starter + last-run-wins?
-- **Context:** `run` currently returns `ErrAlreadyRunning` when `lockfile.Acquire` finds an active instance; exit code `4`. Single instance exists; no restart/replace. Separate shipped launchers `wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel.desktop`, `wifisentinel-launcher.sh` exist and call `run`.
+- **Context:** `run` currently returns `ErrAlreadyRunning` when `lockfile.Acquire` finds an active instance; exit code `4`. Single instance exists; no restart/replace. Separate shipped launchers `wifisentinel.cmd`, `wifisentinel.command`, `wifisentinel.desktop`, `wifisentinel-launcher.sh` exist and originally called `run`; launchers now call `run --replace`.
 - **User Goal:** Only one sentinel; no two processes blocking each other; newly launched run stops first + takes its place; end user will not click `restart`. Two files conceptually: main app + separate double-click starter; starter shows active process in visible terminal.
 - **Option A:** Keep reject; stop old manually.
 - **Option B (recommended target):** `wifisentinel run --replace`; last-run-wins; gracefully stop matching currently running `run`; wait lock release; start new; plain `run` remains reject. Reuse shipped launcher; rewire `run`→`run --replace`. No hard kill; no wrong-instance kill; no raw `.exe` if shipped `.cmd` is sufficient; no `wifisentinel-start` if shipped launcher satisfies requirement.
@@ -94,12 +94,12 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-09 | V1 remote ops | No push/tag/release delete/force; prepare commands | Needs approval | Confirmed for opencode by Mefamex (2026-12-12, question 10: "A") |
 | 2026-12-09 | V2 failover default | `failover_enabled: false`; `travel` preset opt-in + metered/excluded/cooldown | Safety | Changed to `true` by Mefamex (2026-12-12: "3) B") |
-| 2026-12-09 | V3 platform order | Linux verified; Windows/macOS experimental; `plugin.yaml platforms: [linux]`; `docs/ASKED/platform-order.md` Pending; earlier "developer approved" unverified | Honest status | Confirmed by Mefamex (2026-12-12, S4) |
+| 2026-12-09 | V3 platform order | Linux verified; Windows/macOS experimental; `plugin.yaml platforms: [linux]`; `docs/ASKED/platform-order.md` (originally logged Pending; confirmed 2026-12-12); earlier "developer approved" unverified | Honest status | Confirmed by Mefamex (2026-12-12, S4) |
 | 2026-12-09 | V4 task runner | Makefile only | Simplicity | Confirmed by Mefamex (2026-12-12: "tamam") |
 | 2026-12-09 | V5 CLI | `run/once/probe/status/paths/priority/settings/logs/doctor/reconnect/version/help/open/update`; `settings show|set|preset|init|keys`; `logs export`; hidden aliases `--daemon --once --probe --current --version -v --help -h logs--export settings--edit key=value settings--preset settings--show`; `--level` + `--redact-level` | One mental model | Confirmed by Mefamex (2026-12-12: "tamam") |
 | 2026-12-09 | V6 no-args | Read-only summary + hint + pause; launchers call `run` (since v0.2.0 `run --replace`) | No network touch | Confirmed by Mefamex (2026-12-12, S6) |
 | 2026-12-09 | replace-run | `run --replace`, last-run-wins, cooperative graceful stop, rewired shipped launchers, plain `run` unchanged; persisted rolling-hour rate limits; no hard kill / restart-in-place | Single instance + safety; implemented (PR #8) | Approved & merged (2026-12-12) |
-| 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher per review | Public + user | Changed by Mefamex (2026-12-12: "şimdilik hepsi ingilizce olsun"); a language option comes later, see `TODO.md` |
+| 2026-12-09 | V7 language | English CLI/docs + `README.tr.md`; Turkish `Kapatmak için Enter` in macOS launcher was historical (now English `Press Enter to close`) | Public + user | Changed by Mefamex (2026-12-12: "şimdilik hepsi ingilizce olsun"); a language option comes later, see `TODO.md` |
 | 2026-12-09 | V8 max_retries | Keep name; semantic same-network L7 recovery; `+2` removed; failover threshold `max_retries`; Bash→Go map; probe count corrected to 4 (3 in example) | Consistency | Changed by Mefamex (2026-12-12: "B (ama ileride yaparız. bugün yapmayalım ...)"): clearer name, old name keeps working; see `TODO.md` |
 | 2026-12-09 | V9 .env | `.env.example` removed; no `.env`; no secrets | No secrets | Confirmed by Mefamex (2026-12-12: "tamam") |
 | 2026-12-09 | V10 NerveDispatch | `plugin.yaml` + `status` + `paths` + actions; HTTP endpoints NerveDispatch's | Scope | Confirmed, later (Mefamex, 2026-12-12: "nerveDİspatch'e şimdilik dokunmayalım. biz wifiSentiel tamamen bittiğinde bakarız"); it must be able to read the state and control wifiSentinel |
@@ -109,7 +109,7 @@
 | 2026-12-09 | Logx D3 | `logx.New`→`*slog.Logger`+`io.Closer`; no `Logger.Log`/`LogWithFields`; `LevelVar`; single `Tail`; `Redactor` | Simplify | Pending |
 | 2026-12-09 | SafeSSID H8 | escape+truncate+quote; `slog.LogValuer`; safe `status`; `untrusted_fields`; invalid UTF-8 + controls escaped; export per-export salt; no raw SSID without SafeSSID | Injection + privacy | Pending |
 | 2026-12-09 | Helper H3 | argv list; no shell; `exec.CommandContext` 5s; 64 KiB; JSON `state`; `connected` re-probe; `disconnected` unknown; GSB `locked`,`portal_rejected_credentials`,`login_failed`,`captcha_required`,`portal_login_needed`,`login_in_progress`,`connected`,`disconnected`; no substring; only portal states; throttled | Safety + compat | Pending |
-| 2026-12-09 | Failback H4 | require failover+failback + visible + good RSSI + not cooldown + stable + min wait + not user-stuck; failed attempt cooldown primary | Protect backup | Pending |
+| 2026-12-09 | Failback H4 | require failover+failback + visible + not cooldown + stable + min wait + not user-stuck; failed attempt cooldown primary | Protect backup | Pending |
 | 2026-12-09 | Candidate H5 | `SelectCandidate`; exclude current + excluded + metered + `metered_ssids` + cooldown + invisible (if known); rank `priority`+OS+name | Hotspot safety | Pending |
 | 2026-12-09 | Portal H1 + rate | `portalNetworks` 24h; `portal_ssids`; `max_actions_per_hour`=6; `max_radio_cycles_per_hour`=2; slow retry doubling cap 4h; reminders 10m; cooldown checks everywhere | No loops | Pending |
 | 2026-12-09 | Persistence H10 | `runtime.json` contract + `machine.json`; cooldowns + portal + slow retry + counters | Restart safe | Pending |

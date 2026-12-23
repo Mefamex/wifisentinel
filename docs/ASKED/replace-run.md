@@ -10,6 +10,13 @@
 
 ### [2026-12-12] - Implemented and verified (PR #8)
 
+- **Question:** Should the approved Option B (`wifisentinel run --replace`, cooperative stop, rewired launchers) be implemented and merged?
+- **Options:** See `[2026-12-09]` entry below (A-E).
+- **Decision:** Implemented Option B in PR #8: explicit `wifisentinel run --replace` stops the matching running instance cooperatively, waits for lock release, and starts the new instance; plain `wifisentinel run` keeps `ErrAlreadyRunning` (exit 4).
+- **Rationale:** Prevents duplicate instances and preserves graceful cancellation, state persistence, and rolling-hour rate limits across replacement without hard-killing processes.
+- **Raw Answer:** Approved & merged via PR #8 (2026-12-12); see verbatim owner excerpts in `[2026-12-09]` below.
+- **Decided By:** Agent (developer approved)
+- **Status:** Active
 - **Implementation:** Cooperative `wifisentinel run --replace` implemented in `internal/lockfile/replace.go`, `internal/flow/daemon.go`, `internal/cli/run.go`, `internal/cli/help.go`, `internal/recover/recover.go`, `internal/state/persist.go`, and shipped launchers (`launchers/windows/wifisentinel.cmd`, `launchers/darwin/wifisentinel.command`, `launchers/linux/wifisentinel-launcher.sh`).
 - **Safety & Persistence:** Verified matching `instance_id` (`.meta`), targeted `.stop` request, serialized `.replace` lock, bounded timeout (fail-closed, zero hard-kills), and persisted rolling-hour `RateLimiter` timestamps (`rate_actions`, `rate_radio_cycles`) in `machine.json`. Plain `wifisentinel run` retains `ErrAlreadyRunning` (exit 4).
 - **Verification:** `make verify` (`gofmt`, `go vet ./...`, 6-target cross-vet, `go test -race -count=1 ./...`, `scripts/check-leaks.sh`, `gitleaks`, `scripts/check.sh`) passed green; design spec under `docs/superpowers/` removed after implementation.

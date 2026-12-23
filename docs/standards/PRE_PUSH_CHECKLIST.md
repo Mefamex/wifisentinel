@@ -27,10 +27,10 @@
 ## 3. Deep Verification and CI Parity
 *Mirror CI locally before pushing:*
 
-- [ ] **Tests Pass:** `just test` / `make test` passes with exit code 0.
-- [ ] **Type Check Clean:** `tsc --noEmit`, `mypy .`, `cargo check`, etc. pass with zero errors.
-- [ ] **Production Build Succeeds:** `just build` / `make build` completes cleanly.
-- [ ] **Smoke Test:** Application boots locally and key entrypoint/endpoint responds as expected.
+- [ ] **Tests Pass:** `make test` (`go test -race -count=1 ./...`) passes with exit code 0.
+- [ ] **Cross-Platform Vet Clean:** `make cross-vet` passes across `linux`/`windows`/`darwin` (`amd64`/`arm64`).
+- [ ] **Production Build Succeeds:** `make build` completes cleanly.
+- [ ] **Smoke Test:** Built binary responds as expected (`--help`, `paths`, `status`, `doctor`).
 
 ---
 
@@ -59,7 +59,7 @@
 - [ ] **`ASK.md` & `ASKED/` (if used):** Open dilemmas logged; answered questions moved to `docs/ASKED/<topic>.md` and Decided Gate updated.
 - [ ] **Private Notes (`docs/NOTES.local.md`):** Not committed; zero content leaked into tracked files, commits, PRs, or CHANGELOG.
 - [ ] **Config (`config.example.yaml`, if used):** Only template tracked; new settings reflected in template; zero secrets; explicit units (`timeout_sec`, etc.).
-- [ ] **Task Runner (`justfile` or `Makefile`, if used):** 6 mandatory lifecycle targets defined and help output works.
+- [ ] **Task Runner (`Makefile`):** 6 mandatory lifecycle targets defined and `make help` output works.
 - [ ] **Git & README Standards:** [`GIT_STANDARDS.md`](./GIT_STANDARDS.md) and [`README.STANDARDS.md`](./README.STANDARDS.md) followed.
 - [ ] **Structure Map (`docs/STRUCTURE.md`):** Updated in the same commit if folders or key entry points changed.
 - [ ] **Feature Docs (`docs/features/`, if used):** Updated in the same commit for any changed feature; index table current; `*.local.md` untouched by Git.
@@ -77,7 +77,7 @@ git status
 git log @{upstream}..HEAD --stat    # if no upstream: git log --oneline -n 10
 
 # 3. Run full local verification
-just verify    # or make verify
+make verify
 
 # 4. AFTER EXPLICIT USER APPROVAL, push safely
 git push origin $(git branch --show-current)
@@ -87,7 +87,7 @@ git push origin $(git branch --show-current)
 
 ## 8. Versioned Git Pre-Push Hook (`.githooks/pre-push`)
 
-Use the versioned [`.githooks/pre-push`](../../.githooks/pre-push) activated via `git config core.hooksPath .githooks` (automated by `just install` / `make install`).
+Use the versioned [`.githooks/pre-push`](../../.githooks/pre-push) activated via `git config core.hooksPath .githooks` (automated by `make install`).
 
 - Reads target refs from Git stdin (catches indirect pushes like `git push origin HEAD:main`).
 - Protected branches default to **empty** (solo-friendly); enable in team repos via:

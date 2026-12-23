@@ -11,10 +11,9 @@
 *Once a secret enters Git history, deleting it in a later commit does NOT remove it from history.*
 
 - [ ] **No Hardcoded Secrets:** No API keys, tokens, passwords, or private keys in source code, test fixtures, or comments.
-- [ ] **Client-Exposed Env Traps:** No backend secrets in `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, or other client-exposed prefixes.
-- [ ] **No Private/Local Files Staged:** No `*.local` / `*.local.*` files (`docs/NOTES.local.md`, `docs/features/<feature>.local.md`, `.env.local`, `CLAUDE.local.md`), even via `git add -f`. (`*.example.*` templates are fine.)
-- [ ] **Real Config Files Ignored:** `.env`, `config.yaml`, `service-account*.json`, `*.pem`, `*.key` are in `.gitignore`; only placeholder templates are tracked.
-- [ ] **No Large / Binary Bloat:** No accidental datasets (`.csv`, `.sqlite`), model weights (`.bin`, `.onnx`), archives (`.zip`), or build outputs (`dist/`, `build/`).
+- [ ] **No Private/Local Files Staged:** No `*.local` / `*.local.*` files (`docs/NOTES.local.md`, `docs/features/<feature>.local.md`, `CLAUDE.local.md`), even via `git add -f`. (`*.example.*` templates are fine.)
+- [ ] **Real Config Files Ignored:** `config.yaml`, `*.pem`, `*.key` are in `.gitignore`; only placeholder templates (`config.example.yaml`) are tracked.
+- [ ] **No Large / Binary Bloat:** No accidental datasets (`.csv`, `.sqlite`), archives (`.zip`), or build outputs (`dist/`, `build/`).
 
 ---
 
@@ -23,7 +22,7 @@
 
 - [ ] **`git diff --staged` Reviewed Line by Line:** Every staged file and hunk has been inspected.
 - [ ] **No Scope Creep:** Only files required for the task were touched—no drive-by renames or unrelated refactors.
-- [ ] **Debug Leftovers Removed:** Temporary `console.log`, `print()`, `debugger;`, `breakpoint()`, and dead commented-out blocks cleaned up.
+- [ ] **Debug Leftovers Removed:** Temporary `fmt.Println`, `log.Printf`, debug flags, and dead commented-out blocks cleaned up.
 - [ ] **No Unapproved Dependencies:** No new packages added unless requested and license-compatible.
 
 ---
@@ -31,7 +30,7 @@
 ## 3. AI Agent Pitfalls
 *Filters the most common AI coding agent failure modes:*
 
-- [ ] **No Fake Green Tests:** Did NOT delete, comment out, or `@pytest.mark.skip` / `test.skip()` a failing test to make CI pass.
+- [ ] **No Fake Green Tests:** Did NOT delete, comment out, or `t.Skip()` a failing test to make CI pass.
 - [ ] **Feature Doc Updated:** If using `docs/features/`, the doc for any feature whose behavior changed is updated in this commit.
 - [ ] **Clear Explanation:** The change and its impact can be explained in 1–2 crisp sentences.
 - [ ] **Auth & Tenancy Preserved:** Every new/modified endpoint enforces caller auth and tenant scoping.
@@ -42,9 +41,9 @@
 ## 4. Fast Static Checks
 *Keep pre-commit fast; full integration/E2E suites belong in pre-push and CI.*
 
-- [ ] **Lint Clean:** `just lint` / `make lint` (Ruff, ESLint, Clippy, Go Vet) passes with zero errors.
-- [ ] **Formatting Clean:** Formatter (Prettier, Black, Rustfmt, Gofmt) applied so style noise does not pollute the diff.
-- [ ] **Fast Type Check:** Quick static type check (`tsc --noEmit`, `mypy --quick`) passes where applicable.
+- [ ] **Lint Clean:** `make lint` (`gofmt -l .`, `go vet ./...`, `scripts/check-leaks.sh`) passes with zero errors.
+- [ ] **Formatting Clean:** `gofmt` (`make fmt`) applied so style noise does not pollute the diff.
+- [ ] **Cross-Platform Vet:** `make cross-vet` passes when touching platform-specific (`linux`/`windows`/`darwin`) code.
 
 ---
 
@@ -69,10 +68,10 @@ git diff --staged
 gitleaks git --pre-commit --staged --redact --verbose
 
 # 3. Fast lint check
-just lint    # or make lint
+make lint
 
 # 4. Atomic commit (Conventional Commits)
-git commit -m "feat(auth): add rate limiting middleware for login endpoint"
+git commit -m "fix(probe): add IPv6 targets to direct IP check"
 ```
 
 ---
@@ -82,7 +81,7 @@ git commit -m "feat(auth): add rate limiting middleware for login endpoint"
 Do not copy-paste scripts into `.git/hooks/`; use the versioned [`.githooks/pre-commit`](../../.githooks/pre-commit) so every clone gets it and updates propagate via `git pull`.
 
 ```bash
-# One-time activation (automated by `just install` / `make install`)
+# One-time activation (automated by `make install`)
 git config core.hooksPath .githooks
 ```
 

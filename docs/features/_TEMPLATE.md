@@ -31,7 +31,7 @@ You may delete this comment block in copied files.
 ---
 
 ## 3. Settings and Environment Variables
-*Names and effects of `config.yaml` keys and ENV variables impacting this feature. Defaults and full descriptions stay in `config.example.yaml` / `.env.example` (single source of truth).*
+*Names and effects of `config.yaml` keys and `WIFISENTINEL_*` environment variables impacting this feature. Defaults and full descriptions stay in `config.example.yaml` (single source of truth).*
 
 ---
 

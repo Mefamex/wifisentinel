@@ -31,7 +31,7 @@
 **Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
 
 ```text
-WiFi Sentinel 0.3.4 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.4.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Ev
 20:46:07  OK     Internet works  Ev, -50 dBm
@@ -57,7 +57,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır.
 - IP alınamıyorsa failover: DHCP yenilemeleri ve yeniden bağlanma denemelerinden sonra (veya `portal_failover_enabled` açıkken portal ağında başarısız yenileme sonrası) başka bir kayıtlı ağa geçer.
 - IPv6-only desteği: L3 kontrolü IPv4 veya genel unicast IPv6 adresini kabul eder.
-- DNS-only atlama: DNS başarısız olup doğrudan IP erişimi (`1.1.1.1:443` / `8.8.8.8:443`) çalışıyorsa DNS/VPN uyarısı yazar, Wi-Fi kurtarma ve failover çalıştırmaz. 
+- DNS-only atlama: DNS başarısız olup doğrudan IP erişimi (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) çalışıyorsa DNS/VPN uyarısı yazar, Wi-Fi kurtarma ve failover çalıştırmaz. 
 - Senin seçimin önce gelir: kendin bağlandığın ağda kalınır, `ssid` ayarlı olsa bile. `ssid` ağına yalnız üst üste `offline_limit` başarısız kontrolden sonra ve o ağ menzildeyse dönülür; giriş sayfalı ağdan onun için hiç ayrılmaz. 
 - `failback`: yalnız programın geçtiği yedek ağdan `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
 - `priority list`, `priority set`. 
@@ -200,9 +200,26 @@ wifisentinel update [--json]
 
 Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- `cmd/wifisentinel/`, `internal/`, `docs/`, `launchers/`, `scripts/`, `tools/build/`
-- `plugin.yaml`, `.goreleaser.yaml`, `Makefile`, `config.example.yaml`, `CHANGELOG.md`, `LICENSE`, `README.md`, `README.tr.md`
-- `.gitignore`, `.gitattributes`, `.githooks/`
+- [`assets/`](./assets/) — Statik varlıklar klasörü (şu an boş).
+- [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI giriş noktası.
+- [`docs/`](./docs/) — Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
+- [`internal/`](./internal/) — Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`launchers/`](./launchers/) — Platform başlatıcıları (Windows `.cmd`, macOS `.command`, Linux `.desktop` ve `.sh`).
+- [`scripts/`](./scripts/) — Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`).
+- [`tools/build/`](./tools/build/) — Derleme yardımcı betikleri.
+- [`go.mod`](./go.mod) — Go modül tanımı.
+- [`go.sum`](./go.sum) — Go modül bağımlılık doğrulama özetleri.
+- [`plugin.yaml`](./plugin.yaml) — Eklenti sözleşme bildirimi.
+- [`.goreleaser.yaml`](./.goreleaser.yaml) — Sürüm derleme yapılandırması.
+- [`Makefile`](./Makefile) — Geliştirici derleme, doğrulama ve dağıtım hedefleri.
+- [`config.example.yaml`](./config.example.yaml) — Tüm ayarları açıklayan izlenen örnek yapılandırma.
+- [`CHANGELOG.md`](./CHANGELOG.md) — Kullanıcıya yönelik sürüm geçmişi.
+- [`LICENSE`](./LICENSE) — MIT lisans metni.
+- [`README.md`](./README.md) — İngilizce README.
+- [`.github/`](./.github/) — GitHub iş akışları ve depo yapılandırması.
+- [`.githooks/`](./.githooks/) — Yerel Git kancaları.
+- [`.gitignore`](./.gitignore) — Yok sayılan yerel ve derleme dosyaları.
+- [`.gitattributes`](./.gitattributes) — Satır sonu ve Git dosya nitelikleri.
 
 ---
 

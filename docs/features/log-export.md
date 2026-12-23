@@ -2,7 +2,8 @@
 
 > **What It Does:** Builds a redacted support bundle from the newest 7 short and 2 detailed log files; shows preview; requires `--yes`.  
 > **Status:** Active  
-> **Last verified:** 2026-12-23  
+> **Private notes:** No  
+> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
 > **Verification command:** `go test ./internal/logx/ -count=1`
 
 ## Invariants
@@ -22,3 +23,17 @@
 
 ## Command
 `wifisentinel logs export [--level standard|strict] [--yes] [--out path]`. Preview + confirmation without `--yes`. Hidden `logs --export`, `--redact-level`.
+
+## How to Test
+Run the verification command above; preview locally with `wifisentinel logs export --level standard` (without `--yes`).
+
+## Related Files
+- `internal/logx/export.go` - bundle builder and preview
+- `internal/logx/redact.go` - standard/strict redaction rules
+- `internal/logx/safe.go` - `SafeSSID` escaping and truncation
+- `internal/logx/export_test.go`, `internal/logx/redact_ssid_test.go`, `internal/logx/safe_empty_test.go` - unit tests
+
+## Links
+- **Decisions:** [docs/ASK.md](../ASK.md) `log-safety`
+- **Related:** [logging](./logging.md)
+- **History:** Search `docs/TODO.DONE.md` for `log-export`

@@ -2,7 +2,8 @@
 
 > **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to the primary network with hysteresis. A network the user joined is kept.  
 > **Status:** Experimental (Linux: verified live between two real networks; Windows and macOS not yet)  
-> **Last verified:** 2026-12-23  
+> **Private notes:** No  
+> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
 > **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP|Chosen' -count=1`
 
 ## Invariants
@@ -42,3 +43,15 @@ If the backup gives no IP address, none of these conditions apply: after `offlin
 
 ## Settings
 `failover_enabled`, `portal_failover_enabled`, `failback_enabled`, `failback_stable_polls`, `failback_min_sec`, `cooldown_sec`, `exclude_ssids`, `metered_ssids`, `priority`.
+
+## How to Test
+Run the verification command above.
+
+## Related Files
+- `internal/state/failback.go` - failback hysteresis, backup hold, metered tracking
+- `internal/flow/candidate.go` - candidate selection and filtering
+- `internal/state/failover_test.go`, `internal/state/chosen_test.go`, `internal/flow/candidate_test.go` - unit tests
+
+## Links
+- **Decisions:** [docs/ASK.md](../ASK.md) S3, [chosen-network](../ASKED/chosen-network.md)
+- **History:** Search `docs/TODO.DONE.md` for `failover`

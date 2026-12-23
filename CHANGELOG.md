@@ -28,7 +28,7 @@
 - **Fix (update) :** `update` / `version --check` no longer follows 3xx captive-portal redirects, excludes pre-release tags from update notifications as intended, and avoids mutating global URL state when `WIFISENTINEL_UPDATE_URL` is set.
 - **Fix (config) :** updating a list setting in a config file that uses block-style YAML lists no longer leaves orphaned list items behind.
 - **Fix (open) :** `open` rejects empty paths and paths with control characters, and neutralizes flag-like target names before invoking the OS file manager.
-- **Changed (important) :** when DNS resolution fails but direct IP reachability (`1.1.1.1:443` / `8.8.8.8:443`) succeeds, WiFi Sentinel now treats it as a DNS/VPN problem (`dns_only`), logs a warning, and skips Wi-Fi recovery and failover instead of cutting a working Wi-Fi connection. When direct IP reachability also fails, full recovery runs as before.
+- **Changed (important) :** when DNS resolution fails but direct IP reachability (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) succeeds, WiFi Sentinel now treats it as a DNS/VPN problem (`dns_only`), logs a warning, and skips Wi-Fi recovery and failover instead of cutting a working Wi-Fi connection. When direct IP reachability also fails, full recovery runs as before.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

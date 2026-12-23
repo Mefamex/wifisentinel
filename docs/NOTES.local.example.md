@@ -1,8 +1,8 @@
 # NOTES.local — Private / Local Notes
 
-> **What this file is:** Machine-specific or confidential notes that must never enter the repository. This `.example.md` file is the tracked **template**; real notes live in `docs/NOTES.local.md`. `just install` / `make install` creates it if missing; `.gitignore` and `.githooks/pre-commit` keep it out of Git.  
+> **What this file is:** Machine-specific or confidential notes that must never enter the repository. This `.example.md` file is the tracked **template**; real notes live in `docs/NOTES.local.md`. Copy it manually (`cp docs/NOTES.local.example.md docs/NOTES.local.md`); `.gitignore` and `.githooks/pre-commit` keep it out of Git.  
 > **Belongs here:** Local paths, internal network addresses and hostnames, people/client/stakeholder names, confidential business context, and **where** a secret is stored ("API token is in password manager under `project-x`"). Feature-specific private items belong in `docs/features/<feature>.local.md` if the project uses `docs/features/`.  
-> **Never put here:** Actual secrets (passwords, tokens, private keys, cards/IBANs). This file is plaintext on disk and backups; store secrets in `.env` or a password manager. Also omit anything that must stay hidden from AI agents, as agents read this file.
+> **Never put here:** Actual secrets (passwords, tokens, private keys, cards/IBANs). This file is plaintext on disk and backups; store secrets in a password manager or pass them via environment variables. Also omit anything that must stay hidden from AI agents, as agents read this file.
 
 > **Rules for Developers and AI Agents:**  
 > 1. **Read, Never Leak Out:** Read for context only. Never copy, quote, or summarize its contents into tracked files, commit messages, PR/issue bodies, or `CHANGELOG.md`. If a general engineering lesson emerges, strip private details and write it to `docs/NOTES.md`.  
