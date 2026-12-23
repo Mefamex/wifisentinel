@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
+
 - **New (logs) :** the detailed log (`logs --detail`) now shows why the internet was gone. For every address tried it shows how long name lookup, connection, encryption and first answer took, and which of them failed. After a failed check, extra tests run in parallel for at most 2.5 seconds and one line names the probable cause, for example `cause=network_dns`: the DNS server of the network does not answer although the internet works. It says `unknown` when the tests do not decide. The commands that were run, the decisions with their counters and the place in the source code are there too, and all lines of one outage carry the same `incident` id. The main log, the terminal and the recovery steps do not change.
 - **Note :** the extra tests run only while the internet check fails. They open connections to the gateway, its DNS server, `1.1.1.1` and `8.8.8.8`; no data is sent and nothing is changed. The detailed log needs about twice the space (roughly 2 MB instead of 1 MB per day); the size limits are the same.
 - **Changed (privacy) :** `logs export` also masks server names, web addresses, shortened IPv6 addresses and interface names made from a MAC address. In `standard` one server keeps one pseudonym (`host_1a2b`).

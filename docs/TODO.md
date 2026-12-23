@@ -29,11 +29,9 @@
 
 ## 2. Active Sprint
 
-**v0.3.4** - the code is finished on two local branches, nothing is pushed. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.3.4** - merged with PR #17, #18 and #19. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
-- [ ] Watch the build in real use on the Linux machine of Mefamex (started 2026-12-23 20:50), then read the logs next to the NetworkManager journal.
-- [ ] After approval: PR for `fix/network-names-and-device`, then PR for `feat/readable-console` (built on top of it).
-- [ ] After approval: release v0.3.4 (`buildinfo`, `plugin.yaml`, `CHANGELOG.md`, `NOTES.md` version string, tag).
+- [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS rule for v0.4.0 (Backlog) needs this.
 
 ---
 
