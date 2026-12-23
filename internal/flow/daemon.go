@@ -119,7 +119,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		at := time.Now()
 
 		r.detectLateDevice(daemonCtx)
-		status, statusErr, noDevice, retry := r.readStatus(daemonCtx, at)
+		status, noDevice, retry, statusErr := r.readStatus(daemonCtx, at)
 		if retry {
 			if !waitOrDone(daemonCtx, opts.Cfg.Interval()) {
 				r.stopAndLog()
@@ -295,7 +295,7 @@ func (r *daemonRunner) detectLateDevice(ctx context.Context) {
 	}
 }
 
-func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wifi.LinkStatus, statusErr error, noDevice bool, retry bool) {
+func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wifi.LinkStatus, noDevice bool, retry bool, statusErr error) {
 	status, statusErr = r.opts.Adapter.Status(ctx, r.device)
 	noDevice = r.device == "" && !status.Connected
 	if (statusErr != nil || !status.Connected || !status.HasIP()) && ctx.Err() == nil {
@@ -305,11 +305,11 @@ func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wif
 	if noDevice {
 		// The state machine reports it; do not repeat it on every check.
 		r.logger.Debug("no wireless device", "err", statusErr)
-		return status, statusErr, noDevice, false
+		return status, noDevice, false, statusErr
 	}
 	if statusErr == nil {
 		r.statusFailures = 0
-		return status, nil, false, false
+		return status, false, false, nil
 	}
 	// Status problems are observations, not reasons to stop the
 	// protection loop; permission problems are reported.
@@ -319,9 +319,9 @@ func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wif
 	// disconnect, so a healthy connection is never torn down.
 	if r.shouldRetryTransientStatusError(ctx, status, statusErr) {
 		r.detail.failure(probe.Result{Layers: probeLayers(probe.Result{}, status, statusErr)}, nil, status)
-		return status, statusErr, false, true
+		return status, false, true, statusErr
 	}
-	return status, statusErr, false, false
+	return status, false, false, statusErr
 }
 
 func (r *daemonRunner) shouldRetryTransientStatusError(ctx context.Context, status wifi.LinkStatus, statusErr error) bool {

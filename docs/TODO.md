@@ -50,7 +50,6 @@
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
 - [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run works since v0.1.2; a local check is still missing.)
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
-- [ ] `gocyclo` scan. (PR #27 / `442fe0b` already reduced complexity in several packages; re-scan to confirm remaining hotspots. `staticcheck` done on 2026-12-17; re-run after recent PRs if needed.)
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.
 
