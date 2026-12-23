@@ -1,6 +1,6 @@
 # logging
 
-> **What It Does:** Records what the daemon saw, what it decided, what it did and why, in two log files per day.  
+> **What It Does:** Records what the daemon saw, what it decided, what it did and why, in two log files per day and as short lines in the terminal.  
 > **Status:** Active  
 > **Private notes:** No  
 > **Last verified:** 2026-12-23  
@@ -60,5 +60,5 @@ The verification command above; live: `wifisentinel run`, then `wifisentinel log
 ---
 
 ## 7. Links
-- **Decisions:** `docs/ASK.md` S9
+- **Decisions:** `docs/ASK.md` S9, [terminal-output](../ASKED/terminal-output.md)
 - **History:** `docs/TODO.DONE.md`

@@ -2,19 +2,19 @@
 
 > **What It Does:** Runs bounded, escalating recovery for disconnected or L7-dead networks, protecting portal networks + rate limits.  
 > **Status:** Active  
-> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown' -count=1`
+> **Last verified:** 2026-12-23  
+> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown|NoDevice' -count=1`
 
 ## Invariants (DO NOT)
 - Never exceed `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
 - Never run disruptive recovery on portal-marked networks.
 - `l7_recover` resets only after L7 OK, not on DHCP/IP alone.
 - Cooldown checked in all action-producing branches except the no-address ladder below (the hourly limit still applies).
-
 - Never act without a wireless device: each failed step would use up the hourly limit (`Observation.NoDevice`).
 - Never act on the first reading without a link: the user or the OS may be switching networks (`linkGrace`).
 
 ## Lost link
-The first 10 seconds belong to the user and the operating system (state `disconnected`, no action). The wait starts again after the computer sleeps. `run --once` does not wait. After that the connection ladder starts. A network that works again loses its cooldown at once.
+The first 10 seconds belong to the user and the operating system (state `disconnected`, no action). The wait starts again after the computer sleeps. `wifisentinel once` does not wait. After that the connection ladder starts. A network that works again loses its cooldown at once.
 
 ## Connection ladder
 1. `connect`

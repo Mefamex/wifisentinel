@@ -8,13 +8,13 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-13                                                                      |
+| **Güncel**   | 2026-12-23                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
 | **Şablon**   | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
 
-**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); kayıtlı diğer ağlara `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok.
+**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); kayıtlı diğer ağlara `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok. Programı sen başlatırsın; servis değildir, oturum açılınca kendiliğinden başlamaz.
 
 > **Oturum başlangıcı (geliştirici veya AI ajanı):** `docs/` altındaki belgeleri sırayla oku. [`docs/TODO.md`](./docs/TODO.md), [`docs/ASK.md`](./docs/ASK.md), [`docs/NOTES.md`](./docs/NOTES.md). Tek özellik için [`docs/features/README.md`](./docs/features/README.md)'teki ilgili tek dosya. `docs/NOTES.local.md`. Kurallar [`docs/standards/`](./docs/standards/).
 
@@ -28,6 +28,21 @@
    status --json, paths --json
 ```
 
+**Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
+
+```text
+WiFi Sentinel 0.3.4 - checking every 15 s - Ctrl+C to stop
+
+20:46:07  INFO   Network in use: Ev
+20:46:07  OK     Internet works  Ev, -50 dBm
+20:46:13  WARN   Wi-Fi connection lost; giving the system time to reconnect  Ev
+20:46:23  WARN   Reconnecting  Ev, direct connect
+20:46:33  OK     Internet is back after 20s  Ev, -50 dBm
+● Online  Ev  -50 dBm  last check 20:46:48
+```
+
+En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı log dosyalarındadır.
+
 **Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
 **Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
@@ -40,11 +55,13 @@
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
 - `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 
-- `failback`: `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
+- Senin seçimin önce gelir: kendin bağlandığın ağda kalınır, `ssid` ayarlı olsa bile. `ssid` ağına yalnız üst üste `offline_limit` başarısız kontrolden sonra ve o ağ menzildeyse dönülür; giriş sayfalı ağdan onun için hiç ayrılmaz. 
+- `failback`: yalnız programın geçtiği yedek ağdan `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
 - `priority list`, `priority set`. 
 - Linux / Windows / macOS (Linux doğrulanmış; diğerleri deneysel). 
 - `env > YAML > varsayılan`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`. 
 - Hazır ayarlar `home`,`office`,`travel`,`aggressive`,`minimal`. 
+- Terminalde kısa, okunur satırlar ve canlı durum satırı; `NO_COLOR` ayarlıysa veya çıktı terminal değilse renk yok. 
 - Log `slog`, günde iki dosya (kısa + `--detail`), boyut ve adet sınırı, `SafeSSID`; `logs export --level standard|strict --yes`. 
 - `status --json`, `paths --json`, `schema_version`, `untrusted_fields`. 
 - `update`, `version --check`, `update_check_enabled`; kendini güncellemez. 
@@ -100,11 +117,13 @@ make dist
 
 | Ayar | Varsayılan | Ne yapar |
 | --- | --- | --- |
-| `ssid` | boş | Tercih edilen ağ; boş = o an kullandığın |
+| `ssid` | boş | Tercih edilen ağ; boş = o an kullandığın. Kendin bağlandığın başka ağ çalıştığı sürece korunur |
+| `device` | boş | Wi-Fi cihazı; boş = kendisi bulur. Yanlış adı `wifisentinel doctor` bildirir |
 | `interval_sec` | 15 | Kontroller arası saniye |
 | `failover_enabled` | `true` | Bu ağ bozulunca başka kayıtlı ağa geçer |
 | `portal_failover_enabled` | `false` | Giriş sayfası bekleyen ağdan da ayrılır |
 | `exclude_ssids`, `metered_ssids` | boş | Yedek olarak hiç kullanılmayacak ağlar |
+| `offline_limit` | 3 | Kurtarma başlamadan önceki üst üste başarısız internet kontrolü |
 | `max_retries`, `cooldown_sec` | 3, 300 | Ağ dinlenmeye alınmadan önceki deneme (10, 20, 40 sn ... arayla) |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Sınırlardan biri aşılınca en eski loglar silinir |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | dosyada | İnternet kontrol adresleri ve süre sınırları |
@@ -159,6 +178,7 @@ wifisentinel update [--json]
 
 - Ajanlar yalnız sahibinin açık onayıyla push, tag veya release işlemi yapar. 
 - Git'e gizli bilgi, `plan.md`, `.env`, `config.yaml`, `*.local`, log, `docs/NOTES.local.md`, istenmeyen SSID. 
+- Servis yok, oturum açılınca başlatma yok; bunun için komut veya dosya da yok. 
 - `sudo`, `pkexec`, `doas` yok. `rfkill unblock wifi` yazılır, çalıştırılmaz. 
 - Portal ağlarında yıkıcı kurtarma yok; tek `renew_dhcp`. 
 - `modprobe -r`, `reboot`, `rfkill unblock`, BSSID roaming yok. 

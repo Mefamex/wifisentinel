@@ -14,15 +14,20 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
-### [2026-12-23 21:00 +03:00] - Readable terminal output (not released)
+### [2026-12-23 20:50 +03:00] - v0.3.4-dev installed for a trial in real use
+- **Changes:** built from the fix branch (20:37), then from `feat/readable-console` (20:50), and started by hand in a terminal; the previous binary is kept as `wifisentinel.bak-0.3.3`. Install and watch requested by Mefamex (2026-12-23: "tamam kur çalıştır ve takibini de yap").
+- **Verification:** `doctor` all checks ok on the real network; first check online; the live line is rewritten in a real terminal. The result of the watch is still open (`TODO.md`).
+
+### [2026-12-23 20:49 +03:00] - Readable terminal output (not released)
 - **Changes:** own console handler with short lines and a live status line; the log files are unchanged. Requested by Mefamex (2026-12-23: "loglamada ne yazarsa aynısı cmd ekranında da yazıyor... bu bence pek iyi bir şey değil"). Branch `feat/readable-console`, on top of `fix/network-names-and-device`.
 - **Verification:** `make verify`; the built program in a pseudo terminal with scripted `nmcli` and `iw` through a lost and restored link. Windows and macOS terminals only compiled, not seen.
 
-### [2026-12-23 20:40 +03:00] - Six bugs from a code review (not released)
+### [2026-12-23 20:31 +03:00] - Six bugs from a code review (not released)
 - **Changes:** `iw` name escapes, chosen network with `ssid` set, late Wi-Fi device, `device` setting, `doctor` on a broken config, empty scan. Service unit and start-at-login text removed. Two older tests expected the return to `ssid` from any network and now use a failover backup.
 - **Verification:** new tests seen failing first; `go test -race -count=1 ./... -> ok`; `go vet` linux/windows/darwin. The built program with scripted `nmcli` and `iw`: lost link on `Kafeçi` -> `connect Kafeçi`. Not tested on a real network; Windows and macOS only compiled.
 
 ### [2026-12-17 00:21 +03:00] - v0.3.3 released, installed, starts at login
+- **Later:** the start at login was removed on 2026-12-23 ([decision](./ASKED/no-autostart.md)).
 - **Changes:** PR #15, annotated tag `v0.3.3`; `release.yml` published 6 archives + `checksums.txt` with readable notes. Installed on the Linux machine of Mefamex as a systemd user service; the previous binary is kept as `wifisentinel.bak-0.3.2`. Asked before: publish, install and turn on start at login; answer from Mefamex (2026-12-16): "evet hepsini yap ama pr açarak yap".
 - **Verification:** CI run 49906209042 success; release run 49906694612 success; `sha256sum -c checksums.txt` -> 6 OK; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`; local paths in the binary -> 0. Service: `enabled`, `active`; link cut -> online again after 14 s; `logs export --level strict` -> 0 lines with SSID, user name or IP. Start after a real login not seen yet.
 
@@ -61,20 +66,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-12 21:41 +03:00] - v0.2.0 released
 - **Changes:** `1716f6e` version 0.2.0 (`buildinfo`, `plugin.yaml`, CHANGELOG). Annotated tag `v0.2.0`; `release.yml` published 6 archives + `checksums.txt`; release notes replaced with a readable summary. Requested by Mefamex (2026-12-12: "daha sonra da release'i çıkar").
 - **Verification:** CI run 49010202740 success (ubuntu, windows, macos); release run 49010448241 success; `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.2.0, `update` -> up to date, local paths in binary -> 0; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`.
-
-### [2026-12-12 21:28 +03:00] - Review of the v0.1.2..main changes + fixes for v0.2.0
-- **Changes:** Read every code change since v0.1.2 and the real Linux log. Fixed: `logs export` left SSIDs in `network="\"X\""`, `ssid_safe=`, `connect to "X"` and all JSON logs, and wrote the home path in its file list (`internal/logx/redact.go`, `export.go`); Ctrl+C during a status check started a `connect` step (seen twice in the real log); one failed status command counted as a disconnect; `53649be` also cut the backoff after recovery actions (`sleepFor`); `run --replace` against v0.1.2 returned a generic error, now exit `4` with instructions; stop polling 50 ms -> 250 ms; rate-limit timestamps from the future are dropped. Added `internal/flow/decisionlog.go` (reasons, repeats, hourly line) and `docs/features/logging.md`.
-- **Verification:** `go test -race -count=1 ./... -> ok`; removing the shutdown and status guards makes `TestDaemonStopDuringStatusDoesNotRecover` and `TestDaemonToleratesShortStatusFailures` fail; live on Linux with isolated XDG folders: plain second `run` -> exit 4, `run --replace` handover 257 ms, both exit 0, `running: false` after stop; real log exported in both levels -> 0 lines with the SSID or user name.
-
-### [2026-12-12 20:50 +03:00] - PRs #7, #8, #9, #11 merged + daemon/state log-driven fixes
-- **Changes:** Merged contributor PRs from `yusufyasincelik2-sys`: #11 (`logs export` dispatch, fixes #10), #7 (Windows 24H2 adapter + `probe_url`/`layers`/first-poll `recovered`, fixes #6, refs #3), #8 (cooperative `run --replace`, persisted `RateLimiter`, launchers), and #9 (`state >= 85%` + `logx`/`recover`/`contract` coverage, with synthetic `/home/` path fix for `check-leaks.sh`). Added follow-up fixes from real Linux usage logs: capped daemon sleep at `interval_sec` during `l7_exhausted`/cooldown waits, fixed first-exhaustion `slow_retry` multiplier off-by-one (`1x` then `2x`), demoted steady-state `internet reachable` and repeated wait logs to `debug`, removed duplicate `detail=` attribute in `logDecision`, and wrote `running: false` + `last_error: ""` on clean shutdown. Populated labels, issue types, and assignees across all issues and PRs.
-- **Verification:** `make verify` (gofmt, `go vet ./...`, 6-target cross-vet, `go test -race -count=1 ./...`, `scripts/check-leaks.sh`, `gitleaks`, `scripts/check.sh -> 34 PASS, 0 FAIL`) all green.
-
-### [2026-12-11 00:20 +03:00] - v0.1.2 released
-- **Changes:** `4c16fde` version 0.1.2 (`buildinfo`, `plugin.yaml`), CHANGELOG section, removed the unknown top-level `common_env` key from `.goreleaser.yaml`. Annotated tag `v0.1.2`; the tag-triggered `release.yml` (GoReleaser) published 6 archives + `checksums.txt` (first successful CI release; v0.1.1 was uploaded by hand). Release notes replaced with a readable summary. Mefamex approved ("benim yerime de onları sen yap. hallet her şeyi").
-- **Verification:** CI 4c16fde success; release run 48649415261 success; `gh release download v0.1.2` + `sha256sum -c checksums.txt` -> 6 OK; linux binary `version` -> 0.1.2, `update` -> "v0.1.2 is up to date", `strings | grep -cE '/home/|/mnt/'` -> 0; Windows zip has `.exe` + `.cmd`, darwin tar has `.command`. Local `make dist VERSION=0.1.2` also built and verified as a fallback.
-
-### [2026-12-10 23:56 +03:00] - Contributor PRs #4, #1, #5, #2 merged
-- **Changes:** Squash-merged MERCANX25's fixes from the Windows 11 report (issue #3): `4582e1d` default config (`ssid` empty) now reconnects to the last connected network after the link drops (cooldown and portal guards still apply); `e13c4c0` `probe --json` `duration_ms` is milliseconds (`DurationMS int64`); `4a74ce4` CLI tests use an isolated `TestMain` home and unset `WIFISENTINEL_*`; `d54e64f` Windows `windowsBuild()` reads the build (3rd field), `AP BSSID` parsed, real `Rssi` used before the `Signal %` estimate.
-- **Review:** each diff read line by line; no workflow or packaging files touched; all four merged together on a temp branch first; reverting only the #4 fix makes its new test fail (test is real).
-- **Verification:** fork CI runs approved: 48353739942, 48378588709, 48358154058, 48358409238 all success. On merged `main` (`d54e64f`, code identical to the tested branch): `gofmt -l` empty; `go vet ./...` linux/windows/darwin clean; `go test -race -count=1 ./... -> ok`; `make check -> 34 PASS, 0 FAIL`.

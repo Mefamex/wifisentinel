@@ -3,12 +3,13 @@
 > **What It Does:** Waits a bounded grace period on newly connected or captive-portal networks before any recovery; never disconnects/radio-cycles a portal network.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-17  
+> **Last verified:** 2026-12-23  
 > **Verification command:** `go test ./internal/state/ -run 'Portal|NoIP' -count=1`
 
 ## 1. Invariants (DO NOT)
 - Never `disconnect`, `connect`, `reconnect_device`, `cycle_radio` on a portal-marked network.
 - At most one `renew_dhcp` per cooldown period on a portal-marked network.
+- Never leave a portal-marked network for `ssid` ([decision](../ASKED/chosen-network.md)).
 - Never run recovery during `portal_grace`.
 - Portal-marked = observed `portal`, helper `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `locked`, `portal_rejected_credentials`, or `portal_ssids` listing.
 

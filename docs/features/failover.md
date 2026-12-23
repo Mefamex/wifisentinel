@@ -1,9 +1,9 @@
 # failover
 
-> **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to primary with hysteresis.  
+> **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to the primary network with hysteresis. A network the user joined is kept.  
 > **Status:** Experimental (Linux: verified live between two real networks; Windows and macOS not yet)  
-> **Last verified:** 2026-12-13  
-> **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP' -count=1`
+> **Last verified:** 2026-12-23  
+> **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP|Chosen' -count=1`
 
 ## Invariants
 - Never pick `exclude_ssids`, `metered_ssids`, currently connected, cooldown, or invisible (if scan known).

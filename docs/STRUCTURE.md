@@ -7,12 +7,11 @@
 - .githooks/             # versioned pre-commit + pre-push; enabled by make install
 - .github/
     - workflows/         # CI: vet/test/race/cross/gitleaks/checks; Release
-- assets/                # repo images (optional)
 - cmd/
     - wifisentinel/      # CLI entry point + dispatch (~15 lines)
 - dist/                  # (generated) release artifacts + checksums.txt
 - docs/                  # working documents
-    - ASK.md, ASKED/, NOTES.md, NOTES.local.example.md, NOTES.local.md (not in repo)
+    - ASK.md, ASKED/ (one file per decision), NOTES.md, NOTES.local.example.md, NOTES.local.md (not in repo)
     - STRUCTURE.md, TODO.md, TODO.DONE.md
     - archive/           # (optional) monthly/yearly
     - features/          # per-feature current-state docs + index
@@ -22,9 +21,9 @@
     - cli/               # command table, help, settings, run, logs, doctor, update
     - config/            # schema, env > file > defaults, Secret, presets, template
     - contract/          # `paths --json`, `status --json`, shared types
-    - flow/              # daemon, once, candidate, portal helper, snapshot
+    - flow/              # daemon, once, candidate, decision log, portal helper, snapshot
     - lockfile/          # cross-platform single-instance lock + cooperative replace
-    - logx/              # slog setup, daily files, SafeSSID, redaction, export
+    - logx/              # slog setup, terminal output, daily files, SafeSSID, redaction, export
     - open/              # open file/folder per OS
     - probe/             # L2/L3/L7 measurement
     - recover/           # apply `state.Action`; rate limiter
@@ -46,9 +45,12 @@
 - internal/cli/cli.go                # dispatcher, exit codes, aliases
 - internal/cli/help.go               # aligned help + per-command + no-args
 - internal/cli/settings.go           # show/set/preset/init/keys
-- internal/cli/run.go                # run/once/probe/status/priority/logs
+- internal/cli/run.go                # run/once/probe/current/status/reconnect/priority/logs/open
 - internal/cli/doctor.go             # diagnostics + fix
+- internal/cli/info.go, update.go     # version, paths; update check
 - internal/flow/daemon.go            # protection loop
+- internal/flow/candidate.go         # choice of the backup network
+- internal/flow/decisionlog.go       # what is logged and how often
 - internal/lockfile/replace.go       # cooperative run --replace primitives
 - internal/recover/recover.go        # action executor + rate limiter
 - internal/state/machine.go          # observe dispatcher
@@ -68,7 +70,8 @@
 - internal/config/presets.go         # home/office/travel/aggressive/minimal
 - internal/contract/paths.go         # platform-standard dirs
 - internal/contract/status.go        # stable JSON
-- internal/logx/logger.go            # slog + file wiring
+- internal/logx/logger.go            # slog + file and terminal wiring
+- internal/logx/console.go           # terminal lines + live status line (ansi_*.go: colors per OS)
 - internal/logx/daily.go             # daily files, size and count limits
 - internal/logx/redact.go            # masking + pseudonymization
 - internal/logx/safe.go              # SafeSSID + SSID type

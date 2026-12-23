@@ -26,4 +26,4 @@
 | [recovery-ladder](./recovery-ladder.md) | Runs bounded escalating reconnect/DHCP/radio recovery with rate limits. | Active | No |
 | [failover](./failover.md) | Switches to another saved network when the current one fails, and returns later. | Experimental | No |
 | [log-export](./log-export.md) | Builds redacted support bundle with preview + per-export salt. | Active | No |
-| [logging](./logging.md) | Records what the daemon saw, decided and did, in two files per day. | Active | No |
+| [logging](./logging.md) | Records what the daemon saw, decided and did: two files per day, short lines in the terminal. | Active | No |
