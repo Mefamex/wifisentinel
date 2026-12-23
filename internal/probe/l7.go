@@ -113,20 +113,22 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 
 	body, bodyErr := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
 	evidence.BodyError = ErrorCode(bodyErr)
-	lowerBody := strings.ToLower(string(body))
-	expect := expectationFor(raw)
+	classifyL7Response(&result, &evidence, resp, strings.ToLower(string(body)), bodyErr, expectationFor(raw))
+	return result
+}
 
+func classifyL7Response(result *L7Result, evidence *Attempt, resp *http.Response, lowerBody string, bodyErr error, expect expectation) {
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		result.Kind = KindPortal
 		evidence.Rule, evidence.Redirect = "redirect", sanitizeLocation(resp.Header.Get("Location"))
 		result.Detail = "redirect to host " + evidence.Redirect
-		return result
+		return
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusProxyAuthRequired || resp.StatusCode == 511 {
 		result.Kind = KindPortal
 		result.Detail = "authentication required"
 		evidence.Rule = "auth_status"
-		return result
+		return
 	}
 
 	switch resp.StatusCode {
@@ -135,80 +137,76 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 			result.Kind = KindOK
 			result.Detail = "204 no content"
 			evidence.Rule = "status_204"
-			return result
+			return
 		}
 		// 204 on an endpoint that requires a body is suspicious.
 		result.Kind = KindPortal
 		result.Detail = "unexpected 204 on content endpoint"
 		evidence.Rule = "unexpected_204"
-		return result
+		return
 
 	case http.StatusOK:
-		switch expect {
-		case expect204:
-			// generate_204 must return 204; any other 200 is a portal.
-			result.Kind = KindPortal
-			result.Detail = "unexpected 200 instead of 204"
-			evidence.Rule = "unexpected_200"
-			return result
-		case expectSuccessTxt:
-			if strings.TrimSpace(lowerBody) == "success" {
-				result.Kind = KindOK
-				result.Detail = "200 success"
-				evidence.Rule = "expected_text"
-				return result
-			}
-			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
-				// The connection broke: no proof of a login page.
-				result.Detail = "check page was cut off"
-				evidence.Rule = "cut_off"
-				return result
-			}
-			result.Kind = KindPortal
-			result.Detail = "unexpected success.txt body"
-			evidence.Rule = "unexpected_text"
-			return result
-		case expectConnectTest:
-			if strings.Contains(lowerBody, "microsoft connect test") {
-				result.Kind = KindOK
-				result.Detail = "200 microsoft connect test"
-				evidence.Rule = "expected_text"
-				return result
-			}
-			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
-				// The connection broke: no proof of a login page.
-				result.Detail = "check page was cut off"
-				evidence.Rule = "cut_off"
-				return result
-			}
-			result.Kind = KindPortal
-			result.Detail = "unexpected connecttest.txt body"
-			evidence.Rule = "unexpected_text"
-			return result
-		default:
-			if marker := findPortalMarker(lowerBody); marker != "" {
-				result.Kind = KindPortal
-				result.Detail = "portal marker: " + marker
-				evidence.Rule = "login_word"
-				return result
-			}
-			result.Kind = KindOK
-			result.Detail = "200 ok"
-			evidence.Rule = "status_2xx"
-			return result
-		}
+		classifyOKBody(result, evidence, lowerBody, bodyErr, expect)
+		return
 	}
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		result.Kind = KindOK
 		result.Detail = fmt.Sprintf("%d ok", resp.StatusCode)
 		evidence.Rule = "status_2xx"
-		return result
+		return
 	}
 
 	result.Detail = fmt.Sprintf("unexpected status %d", resp.StatusCode)
 	evidence.Rule = "unexpected_status"
-	return result
+}
+
+func classifyOKBody(result *L7Result, evidence *Attempt, lowerBody string, bodyErr error, expect expectation) {
+	switch expect {
+	case expect204:
+		// generate_204 must return 204; any other 200 is a portal.
+		result.Kind = KindPortal
+		result.Detail = "unexpected 200 instead of 204"
+		evidence.Rule = "unexpected_200"
+	case expectSuccessTxt:
+		if strings.TrimSpace(lowerBody) == "success" {
+			result.Kind = KindOK
+			result.Detail = "200 success"
+			evidence.Rule = "expected_text"
+			return
+		}
+		classifyUnexpectedBody(result, evidence, lowerBody, bodyErr, "unexpected success.txt body")
+	case expectConnectTest:
+		if strings.Contains(lowerBody, "microsoft connect test") {
+			result.Kind = KindOK
+			result.Detail = "200 microsoft connect test"
+			evidence.Rule = "expected_text"
+			return
+		}
+		classifyUnexpectedBody(result, evidence, lowerBody, bodyErr, "unexpected connecttest.txt body")
+	default:
+		if marker := findPortalMarker(lowerBody); marker != "" {
+			result.Kind = KindPortal
+			result.Detail = "portal marker: " + marker
+			evidence.Rule = "login_word"
+			return
+		}
+		result.Kind = KindOK
+		result.Detail = "200 ok"
+		evidence.Rule = "status_2xx"
+	}
+}
+
+func classifyUnexpectedBody(result *L7Result, evidence *Attempt, lowerBody string, bodyErr error, unexpectedDetail string) {
+	if bodyErr != nil && findPortalMarker(lowerBody) == "" {
+		// The connection broke: no proof of a login page.
+		result.Detail = "check page was cut off"
+		evidence.Rule = "cut_off"
+		return
+	}
+	result.Kind = KindPortal
+	result.Detail = unexpectedDetail
+	evidence.Rule = "unexpected_text"
 }
 
 type expectation int
