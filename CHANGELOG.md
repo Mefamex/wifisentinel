@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (Windows) :** `netsh wlan show interfaces` now joins multi-line `Radio status` / `Radyo durumu` values so a software-disabled radio is detected instead of ignored; `Status` honors an explicit `device` setting on multi-adapter systems; `ListSavedProfiles` filters for profile keys and ignores `<Yok>` / non-profile headers; `RenewDHCP` no longer passes an empty argument when `device` is unset.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 
