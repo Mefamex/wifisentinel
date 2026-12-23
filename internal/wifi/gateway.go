@@ -26,7 +26,7 @@ func parseWindowsDefaultGateway(out string) string {
 			continue
 		}
 		gw, err := netip.ParseAddr(fields[2])
-		if err != nil {
+		if err != nil || gw.IsUnspecified() {
 			continue
 		}
 		if _, err := netip.ParseAddr(fields[3]); err != nil {
@@ -54,7 +54,7 @@ func parseDarwinDefaultGateway(out string) string {
 			continue
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(line, "gateway:"))
-		if ip, err := netip.ParseAddr(raw); err == nil {
+		if ip, err := netip.ParseAddr(raw); err == nil && !ip.IsUnspecified() {
 			return ip.String()
 		}
 		return ""

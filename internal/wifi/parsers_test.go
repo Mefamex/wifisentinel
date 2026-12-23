@@ -252,6 +252,11 @@ Persistent Routes:
 			want:  "192.0.2.1",
 		},
 		{
+			name:  "ignores unspecified 0.0.0.0 gateway",
+			input: "          0.0.0.0          0.0.0.0         0.0.0.0     198.51.100.2     5\r\n          0.0.0.0          0.0.0.0      192.0.2.1     192.0.2.20    40\r\n",
+			want:  "192.0.2.1",
+		},
+		{
 			name:  "ignores persistent routes when no active default route exists",
 			input: persistentOnly,
 			want:  "",
@@ -297,6 +302,16 @@ destination: default
 		{
 			name:  "non-ip link gateway ignored",
 			input: "   route to: default\n    gateway: link#15\n  interface: utun3\n",
+			want:  "",
+		},
+		{
+			name:  "unspecified ipv4 gateway ignored",
+			input: "   route to: default\n    gateway: 0.0.0.0\n  interface: en0\n",
+			want:  "",
+		},
+		{
+			name:  "unspecified ipv6 gateway ignored",
+			input: "   route to: default\n    gateway: ::\n  interface: en0\n",
 			want:  "",
 		},
 		{

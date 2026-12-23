@@ -35,6 +35,7 @@ func (a *windowsAdapter) DetectDevice(ctx context.Context) (string, error) {
 }
 
 func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus, error) {
+	device = strings.TrimSpace(device)
 	out, err := runCmd(ctx, "netsh", "wlan", "show", "interfaces")
 	if err != nil {
 		return LinkStatus{}, fmt.Errorf("netsh wlan show interfaces: %w", err)
@@ -134,10 +135,6 @@ func parseNetshInterfaces(out string) []map[string]string {
 			continue
 		}
 		parts := strings.SplitN(line, ":", 2)
-		if len(parts) != 2 {
-			lastKey = ""
-			continue
-		}
 		key := strings.ToLower(strings.TrimSpace(parts[0]))
 		value := strings.TrimSpace(parts[1])
 		normalized := normalizeNetshKey(key)

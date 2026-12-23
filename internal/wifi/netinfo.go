@@ -41,7 +41,7 @@ func firstIPv4(addrs []net.Addr) string {
 			continue
 		}
 		v4 := ip.To4()
-		if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
+		if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() || v4.IsUnspecified() || v4.IsMulticast() {
 			continue
 		}
 		return v4.String()
@@ -56,7 +56,7 @@ func firstIPv6(addrs []net.Addr) string {
 		if ip == nil || ip.To4() != nil || ip.To16() == nil {
 			continue
 		}
-		if !ip.IsGlobalUnicast() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		if !ip.IsGlobalUnicast() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || isSiteLocalIPv6(ip) {
 			continue
 		}
 		if !ip.IsPrivate() {
@@ -67,6 +67,11 @@ func firstIPv6(addrs []net.Addr) string {
 		}
 	}
 	return ula
+}
+
+func isSiteLocalIPv6(ip net.IP) bool {
+	ip16 := ip.To16()
+	return ip16 != nil && ip16[0] == 0xfe && ip16[1]&0xc0 == 0xc0
 }
 
 func extractIP(addr net.Addr) net.IP {

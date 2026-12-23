@@ -22,8 +22,8 @@ func TestFirstIPv4(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "prefers first usable IPv4 and skips loopback and link-local",
-			addrs: []net.Addr{ipNet("127.0.0.1/8"), ipNet("169.254.1.10/16"), ipNet("2001:db8::10/64"), ipNet("192.0.2.15/24")},
+			name:  "prefers first usable IPv4 and skips loopback, link-local, unspecified, and multicast",
+			addrs: []net.Addr{ipNet("127.0.0.1/8"), ipNet("169.254.1.10/16"), ipNet("0.0.0.0/32"), ipNet("224.0.0.1/4"), ipNet("2001:db8::10/64"), ipNet("192.0.2.15/24")},
 			want:  "192.0.2.15",
 		},
 		{
@@ -54,10 +54,11 @@ func TestFirstIPv6(t *testing.T) {
 		want  string
 	}{
 		{
-			name: "ignores loopback, link-local, multicast, unspecified, IPv4, IPv4-mapped",
+			name: "ignores loopback, link-local, site-local, multicast, unspecified, IPv4, IPv4-mapped",
 			addrs: []net.Addr{
 				ipNet("::1/128"),
 				ipNet("fe80::1/64"),
+				ipNet("fec0::1/10"),
 				ipNet("ff02::1/16"),
 				ipNet("::/128"),
 				ipNet("192.0.2.10/24"),
