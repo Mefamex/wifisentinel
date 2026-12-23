@@ -48,7 +48,6 @@
 - [ ] **Diagnostic log on Windows and macOS:** network DNS parsing, socket error codes and command records are only compiled and tested with sample text.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
 - [ ] **Clearer name for `max_retries`:** the old name must keep working in YAML, env and `settings set`. Scan the whole program first (code, `plugin.yaml`, template, presets, docs). Asked for by Mefamex, not urgent (`docs/ASK.md` V8).
-- [ ] **Failover when the network gives no IPv4 address:** today only a lost link or missing internet starts it. Most useful on portal networks, where only DHCP renewals are allowed.
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
 - [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run works since v0.1.2; a local check is still missing.)
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.

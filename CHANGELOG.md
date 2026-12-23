@@ -19,6 +19,7 @@
 - **Fix (macOS) :** `system_profiler SPAirPortDataType` parsing now stops before `Other Local Wi-Fi Networks:` so neighboring access points do not overwrite the current network's BSSID and signal strength, and ignores `<redacted>` BSSIDs; `route -n get default` skips non-IP gateways such as `link#...`.
 - **Fix (Windows diagnostics) :** `probe.ErrorCode` also maps `WSAECONNABORTED` (10053) to `reset` and `WSAETIMEDOUT` (10060) to `timeout`.
 - **New (L3) :** IPv6-only Wi-Fi networks are now supported. L3 checks treat either a usable IPv4 address or a global unicast IPv6 address (excluding loopback and link-local `fe80::/10`) as healthy, so working IPv6-only networks are no longer misclassified as `no_ip` and reconnected. `ipv6` is included in status/probe JSON when present while keeping `ipv4` unchanged.
+- **New (failover) :** failover now also triggers when a connected network fails to obtain an IP address. On normal networks it switches to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts; on portal-marked networks it switches after a DHCP renewal fails to produce an address when `portal_failover_enabled` is enabled, keeping portal safety invariants intact when disabled.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

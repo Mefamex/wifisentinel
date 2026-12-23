@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 01:32 +03:00] - Failover when the network gives no IP address
+- **Changes:** merged PR #22 (`onNoIP` and `waitPortalNoIP` trigger failover to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts on normal networks, or after a failed DHCP renewal on portal-marked networks when `portal_failover_enabled` is on); aligned `"no IPv4"` messages to `"no IP"` for consistency with PR #24 (`HasIP()` / IPv6-only support).
+- **Verification:** `make verify` exit 0 (`gofmt`, `go vet`, `check-leaks`, `go test -race -count=1 ./...`, 6-platform cross-build, `gitleaks`, `scripts/check.sh` 34 PASS / 0 FAIL).
+
 ### [2026-12-23 21:48 +03:00] - A cut-off check page is not a login page
 - **Changes:** when `success.txt` or `connecttest.txt` breaks off and the received part has no login word, the check is `dead` (`rule=cut_off`), so recovery no longer waits for a login (`internal/probe/l7.go`).
 - **Verification:** `go test ./internal/probe -run 'CutOff|Portal' -count=1` (failed before the fix).

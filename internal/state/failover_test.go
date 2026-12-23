@@ -197,3 +197,271 @@ func TestFailedReturnWaitsLongerEachTime(t *testing.T) {
 		}
 	}
 }
+
+func TestNoIPSwitchesToBackupAndReturnsHome(t *testing.T) {
+	cfg := config.Default()
+	m := New(cfg)
+	at := t0
+	step(m, at, online("Home", probe.KindOK), false)
+
+	obs := noIPObs("Home", at)
+	obs.Visible = []string{"Home", "Backup"}
+	obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+
+	var renewals, escalations int
+	var d Decision
+	for range 20 {
+		at = at.Add(15 * time.Second)
+		d = step(m, at, obs, false)
+		if d.State == Failover {
+			break
+		}
+		for _, a := range d.Actions {
+			switch a.Kind {
+			case ActionRenewDHCP:
+				renewals++
+			case ActionConnect, ActionDisconnectConnect, ActionReconnectDevice, ActionCycleRadio:
+				escalations++
+			}
+		}
+	}
+	if renewals != cfg.OfflineLimit {
+		t.Fatalf("renewals = %d, want %d", renewals, cfg.OfflineLimit)
+	}
+	if escalations != cfg.MaxRetries {
+		t.Fatalf("escalations = %d, want %d", escalations, cfg.MaxRetries)
+	}
+	if d.State != Failover || len(d.Actions) != 1 || d.Actions[0].Kind != ActionFailover || d.Actions[0].SSID != "Backup" {
+		t.Fatalf("want failover to Backup after max_retries, got %+v", d)
+	}
+	switched := at
+
+	// Restart must keep failoverFrom so failback returns to Home.
+	restored := New(cfg)
+	restored.Restore(m.Snapshot(at))
+	m = restored
+
+	for at = at.Add(15 * time.Second); at.Sub(switched) < time.Hour; at = at.Add(15 * time.Second) {
+		d = step(m, at, online("Backup", probe.KindOK), false)
+		if len(d.Actions) > 0 {
+			break
+		}
+	}
+	if d.Recovery != "failback" || len(d.Actions) != 1 || d.Actions[0].SSID != "Home" {
+		t.Fatalf("never returned home: %+v", d)
+	}
+	if stay := at.Sub(switched); stay < cfg.Cooldown() {
+		t.Fatalf("returned after %s, want at least %s", stay, cfg.Cooldown())
+	}
+}
+
+func TestNoIPDoesNotFailoverWhenDisabledOrNoCandidate(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		enabled   bool
+		candidate *wifi.SavedProfile
+	}{
+		{"failover disabled", false, &wifi.SavedProfile{SSID: "Backup"}},
+		{"no candidate", true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.FailoverEnabled = tc.enabled
+			m := New(cfg)
+			at := t0
+			step(m, at, online("Home", probe.KindOK), false)
+
+			obs := noIPObs("Home", at)
+			obs.Candidate = tc.candidate
+			for range 30 {
+				at = at.Add(15 * time.Second)
+				d := step(m, at, obs, false)
+				if d.State == Failover || hasKind(d, ActionFailover) {
+					t.Fatalf("unexpected failover: %+v", d)
+				}
+			}
+		})
+	}
+}
+
+func TestNoIPPortalFailoverRespectsSetting(t *testing.T) {
+	t.Run("portal_failover_enabled off never leaves", func(t *testing.T) {
+		cfg := config.Default()
+		cfg.PortalSSIDs = []string{"Cafe"}
+		cfg.FailoverEnabled = true
+		cfg.PortalFailoverEnabled = false
+		m := New(cfg)
+		at := t0
+		step(m, at, online("Cafe", probe.KindOK), false)
+
+		obs := noIPObs("Cafe", at)
+		obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+		for end := at.Add(2 * time.Hour); at.Before(end); {
+			d := step(m, at, obs, false)
+			for _, a := range d.Actions {
+				if a.Kind != ActionRenewDHCP {
+					t.Fatalf("disruptive or failover action with portal_failover_enabled=false: %+v", d)
+				}
+			}
+			at = at.Add(d.Wait)
+		}
+	})
+
+	t.Run("failover_enabled off never leaves even with portal_failover_enabled on", func(t *testing.T) {
+		cfg := config.Default()
+		cfg.PortalSSIDs = []string{"Cafe"}
+		cfg.FailoverEnabled = false
+		cfg.PortalFailoverEnabled = true
+		m := New(cfg)
+		at := t0
+		step(m, at, online("Cafe", probe.KindOK), false)
+
+		obs := noIPObs("Cafe", at)
+		obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+		for range 20 {
+			at = at.Add(15 * time.Second)
+			d := step(m, at, obs, false)
+			if d.State == Failover || hasKind(d, ActionFailover) {
+				t.Fatalf("unexpected failover with failover_enabled=false: %+v", d)
+			}
+		}
+	})
+
+	for _, cooldown := range []int{300, 0} {
+		name := "renews once then fails over"
+		if cooldown == 0 {
+			name = "renews once then fails over with zero cooldown"
+		}
+		t.Run(name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.PortalSSIDs = []string{"Cafe"}
+			cfg.FailoverEnabled = true
+			cfg.PortalFailoverEnabled = true
+			cfg.CooldownSec = cooldown
+			m := New(cfg)
+			at := t0
+			step(m, at, online("Cafe", probe.KindOK), false)
+
+			obs := noIPObs("Cafe", at)
+			obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+
+			// First no-IP check must try DHCP renewal first.
+			at = at.Add(15 * time.Second)
+			d1 := step(m, at, obs, false)
+			if d1.State != PortalBlocked || !hasKind(d1, ActionRenewDHCP) {
+				t.Fatalf("first check = %+v, want portal_blocked + renew_dhcp", d1)
+			}
+
+			// Second check with still no IP fails over to Backup.
+			at = at.Add(d1.Wait)
+			d2 := step(m, at, obs, false)
+			if d2.State != Failover || len(d2.Actions) != 1 || d2.Actions[0].Kind != ActionFailover || d2.Actions[0].SSID != "Backup" {
+				t.Fatalf("second check = %+v, want failover to Backup", d2)
+			}
+		})
+	}
+}
+
+func TestNoIPFailoverMultiHourSimulation(t *testing.T) {
+	t.Run("repeated no-IP grows hold time without flapping", func(t *testing.T) {
+		for _, portal := range []bool{false, true} {
+			cfg := config.Default()
+			cfg.FailoverEnabled = true
+			if portal {
+				cfg.PortalSSIDs = []string{"Home"}
+				cfg.PortalFailoverEnabled = true
+			}
+			m := New(cfg)
+			at := t0
+			step(m, at, online("Home", probe.KindOK), false)
+
+			current := "Home"
+			var stays []time.Duration
+			var switchedAt time.Time
+
+			for end := t0.Add(4 * time.Hour); at.Before(end); {
+				var obs Observation
+				if current == "Home" {
+					obs = noIPObs("Home", at)
+					obs.Visible = []string{"Home", "Backup"}
+					obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+				} else {
+					obs = online("Backup", probe.KindOK)
+				}
+				d := step(m, at, obs, false)
+				for _, a := range d.Actions {
+					if a.Kind == ActionFailover && a.SSID == "Backup" {
+						current = "Backup"
+						switchedAt = at
+					} else if a.Kind == ActionConnect && a.SSID == "Home" && d.Recovery == "failback" {
+						stays = append(stays, at.Sub(switchedAt))
+						current = "Home"
+					}
+				}
+				wait := d.Wait
+				if wait <= 0 {
+					wait = cfg.Interval()
+				}
+				at = at.Add(wait)
+			}
+			if len(stays) < 3 {
+				t.Fatalf("portal=%v: stays = %v, want at least 3 failback cycles in 4h", portal, stays)
+			}
+			if stays[0] < cfg.Cooldown() {
+				t.Fatalf("portal=%v: first stay %s < cooldown %s", portal, stays[0], cfg.Cooldown())
+			}
+			if stays[1] < 2*cfg.Cooldown() {
+				t.Fatalf("portal=%v: second stay %s < 2*cooldown %s", portal, stays[1], 2*cfg.Cooldown())
+			}
+			if stays[2] < 4*cfg.Cooldown() {
+				t.Fatalf("portal=%v: third stay %s < 4*cooldown %s", portal, stays[2], 4*cfg.Cooldown())
+			}
+		}
+	})
+
+	t.Run("stuck on no-IP after failover stays bounded and never stalls", func(t *testing.T) {
+		for _, portal := range []bool{false, true} {
+			cfg := config.Default()
+			cfg.FailoverEnabled = true
+			if portal {
+				cfg.PortalSSIDs = []string{"Home"}
+				cfg.PortalFailoverEnabled = true
+			}
+			m := New(cfg)
+			at := t0
+			step(m, at, online("Home", probe.KindOK), false)
+
+			obs := noIPObs("Home", at)
+			obs.Visible = []string{"Home", "Backup"}
+			obs.Candidate = &wifi.SavedProfile{SSID: "Backup"}
+
+			var failovers []time.Time
+			for end := t0.Add(2 * time.Hour); at.Before(end); {
+				d := step(m, at, obs, false)
+				if hasKind(d, ActionFailover) {
+					failovers = append(failovers, at)
+				}
+				if portal {
+					for _, a := range d.Actions {
+						if a.Kind != ActionRenewDHCP && a.Kind != ActionFailover {
+							t.Fatalf("portal=%v: forbidden action %+v", portal, a)
+						}
+					}
+				}
+				wait := d.Wait
+				if wait <= 0 {
+					wait = cfg.Interval()
+				}
+				at = at.Add(wait)
+			}
+			if len(failovers) < 5 {
+				t.Fatalf("portal=%v: only %d failovers in 2h; appears stalled", portal, len(failovers))
+			}
+			for i := 1; i < len(failovers); i++ {
+				if gap := failovers[i].Sub(failovers[i-1]); gap < cfg.Cooldown() {
+					t.Fatalf("portal=%v: failover spam %s apart, want at least %s", portal, gap, cfg.Cooldown())
+				}
+			}
+		}
+	})
+}
