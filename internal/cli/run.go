@@ -70,6 +70,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		Arch:          runtimeArch(),
 		Console:       true,
 		ConsoleWriter: a.ErrOut,
+		SingleCheck:   once,
 	})
 	if err != nil {
 		return a.failf(ExitError, "init logger: %v", err)

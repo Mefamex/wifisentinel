@@ -8,7 +8,7 @@
 - **Single-instance lock** before any network-changing action; atomic `runtime.json` (contract) + `machine.json` (machine persistence); `/tmp` not used for lock; `$XDG_RUNTIME_DIR` first on Linux.
 - **Cancellation** uses `context.Context`; interruptible `sleep`; `signal.NotifyContext`; on shutdown flush state, release lock, close logs. `CycleRadio` cancellation attempts `EnsureRadioOn`.
 - **Config:** `env > YAML > defaults`; YAML parsed, never sourced; strict known keys; validated ranges; atomic `0600`; `WIFISENTINEL_CONFIG`; `Render` template; embedded `config.example.yaml`. 
-- **Logging:** `slog`; RFC3339; `version`,`os`,`arch`; two files per day (`log_level` + debug), pruned by total size and count; `Secret`; `SafeSSID`; `logs export` per-export salt; `standard`/`strict`; no raw SSID injection; `untrusted_fields`. Live logs use `SafeSSID`; pseudonymization only for export.
+- **Logging:** `slog`; RFC3339; `version`,`os`,`arch`; two files per day (`log_level` + debug), pruned by total size and count; `Secret`; `SafeSSID`; `logs export` per-export salt; `standard`/`strict`; no raw SSID injection; `untrusted_fields`. Live logs use `SafeSSID`; pseudonymization only for export. The terminal has its own handler (`internal/logx/console.go`) and is not a copy of the file; a new log message is shown as it is, so write it as a sentence and add a case in `eventText` only when its values belong in the sentence.
 - **Portal safety:** `portal_grace`; `portal_blocked`; per-network `cooldown`; `portalNetworks` 24h + `portal_ssids`; at most one `renew_dhcp` per cooldown on portal-marked, repeated while there is no IPv4 address; `portal_helper_status_cmd` argv JSON `state`; no shell. Original reason: portal networks + sibling login helpers would otherwise loop re-login → account lock.
 - **Update check (J1):** CLI `update` / `version --check` (24h disk cache) and the daemon via `flow.Options.UpdateCheck`: once per 24h, only while `Healthy`, only if `update_check_enabled`, never in `once`, never installs. Offline errors are Debug-level only, so a missing network never spams the log. `lastUpdateCheck` is in-memory (resets on restart).
 - **Version string:** `buildinfo.Version` defaults to `0.3.3`; `init()` reads `debug.ReadBuildInfo()` so `go install ...@vX.Y.Z` reports the real version. `(devel)`, pseudo-versions, `+dirty` and non `x.y.z` values are ignored; `-ldflags -X` from `make`/goreleaser still wins.
@@ -54,6 +54,7 @@
 - Unsigned binaries: Windows SmartScreen `More info -> Run anyway`; macOS Gatekeeper right-click `Open` or `xattr -d com.apple.quarantine`. 
 - Randomized MAC on portal networks can drop session; disable per-network randomized MAC; `keepalive_sec` default 0. 
 - Metered / phone hotspot: set `metered_ssids`, `exclude_ssids`. 
+- **`check-leaks.sh` in a git worktree fails:** there `.git` is a file with a local path in it. Run `make verify` in the main folder or a clone.
 - **netsh state text:** `strings.Contains(state, "connected")` also matches `disconnected`; use exact match (`isConnectedState`). netsh labels change by build (`BSSID` -> `AP BSSID`; `Radio status` missing on 24H2+) and by language; values are localized too (`Durum: Bağlı`).
 - **Windows adapter properties:** `-DisplayName 'Power Saving Mode'` is driver-localized and vendor-specific; fixed in PR #7 to match `RegistryKeyword` (`*PowerSavingMode`, `PowerSavingMode`, `MIMOPowerSaveMode`, `*MIMOPowerSaveMode`) and return `ErrNotSupported` cleanly when absent.
 - **Windows file mode:** `os.Chmod(0600)` does not give POSIX `0600` on NTFS; tests must skip the permission bit check on Windows.
@@ -61,6 +62,7 @@
 - **GitHub Actions YAML:** a plain scalar containing `: ` (`echo "...; fallback: make"`) is parsed as a mapping and the whole workflow fails to load; use a block scalar (`run: |`). Local check: `python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' file`.
 - **GoReleaser config:** v2 rejects unknown top-level keys; a YAML anchor holder like `common_env:` breaks `goreleaser release`. Keep `.goreleaser.yaml` to known keys only. With that removed, the tag-triggered `release.yml` published v0.1.2 on its first real run (2026-12-11).
 - **Fork PR CI:** first-time contributor runs stay `action_required` until approved (`gh api -X POST repos/Mefamex/wifisentinel/actions/runs/<id>/approve`).
+- **CLI arguments:** a new command or option must be added to `argSpecs` (`internal/cli/args.go`), otherwise it is refused. Never act before the arguments are checked: `reconnect --help` once cut the Wi-Fi.
 - **CLI output streams:** `App.printf` writes human output to **stderr** (`ErrOut`); JSON goes to stdout. Tests for human text must read `ErrOut`.
 
 ## 5. Lessons Learned and Heuristics
@@ -84,4 +86,6 @@
 - **Read real logs after a release (2026-12-16):** 42 hours of normal use showed three behaviour bugs that no test or live test had covered, because the tests never had a user switching networks at the same time. Compare our log with the NetworkManager journal.
 - **Exit code 0 is not proof (2026-12-13):** `nmcli device reapply` returned success on every `renew_dhcp` since v0.1.1 but never sent a DHCP request (10 of 10 in the NetworkManager journal). Check the effect of a recovery step, not only its exit code.
 - **The signal in `Observation` belongs to the network in use,** not to the network we want to return to.
+- **Look at terminal output in a real terminal (2026-12-23):** a buffer in a test does not take the terminal path. Run the program under `script -qec "..." file` with fake `nmcli`/`iw`, then replay the carriage returns.
+- **Changed defaults hide in old tests (2026-12-23):** two tests encoded "always return to `ssid`". When a decision changes behaviour, change such a test on purpose and say so in `TODO.DONE.md`.
 - **Weak coding agents (opencode free models):** they report "done" when it is not (README missing, `.gitignore` overwritten with one line, `.desktop` workaround the user rejected) and ran `git filter-branch` + `push --force` + `reset --hard` without asking. Give one narrow task per brief, forbid git writes, review the diff and rerun the tests yourself before commit.

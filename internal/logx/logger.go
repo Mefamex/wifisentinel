@@ -21,6 +21,7 @@ type Options struct {
 	Arch          string
 	Console       bool
 	ConsoleWriter io.Writer
+	SingleCheck   bool // `once`: no live status line
 }
 
 // LogLevel represents the verbosity of logging.
@@ -90,16 +91,7 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 		return nil, nil, err
 	}
 	files := closers{main}
-
-	var out io.Writer = main
-	if opts.Console {
-		console := opts.ConsoleWriter
-		if console == nil {
-			console = os.Stderr
-		}
-		out = io.MultiWriter(main, console)
-	}
-	handler := newHandler(out, slogLevel(level), opts.JSON)
+	handlers := []slog.Handler{newHandler(main, slogLevel(level), opts.JSON)}
 
 	// The detailed file records every check. At log_level debug the main file
 	// already does, so a second copy would only waste space.
@@ -110,10 +102,25 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 			return nil, nil, err
 		}
 		files = append(files, detail)
-		handler = slog.NewMultiHandler(handler, newHandler(detail, slog.LevelDebug, opts.JSON))
+		handlers = append(handlers, newHandler(detail, slog.LevelDebug, opts.JSON))
 	}
 
-	logger := slog.New(handler).With(
+	if opts.Console {
+		out := opts.ConsoleWriter
+		if out == nil {
+			out = os.Stderr
+		}
+		if opts.JSON && !isTerminal(out) {
+			// A log collector reads the output: keep it machine readable.
+			handlers = append(handlers, newHandler(out, slogLevel(level), true))
+		} else {
+			console := NewConsoleHandler(out, slogLevel(level), opts.SingleCheck)
+			handlers = append(handlers, console)
+			files = append(files, console)
+		}
+	}
+
+	logger := slog.New(slog.NewMultiHandler(handlers...)).With(
 		slog.String("version", opts.Version),
 		slog.String("os", opts.OS),
 		slog.String("arch", opts.Arch),
@@ -137,7 +144,7 @@ func newHandler(out io.Writer, level slog.Level, json bool) slog.Handler {
 	return slog.NewTextHandler(out, opts)
 }
 
-// closers closes several log files as one.
+// closers closes the log files and the console as one.
 type closers []io.Closer
 
 func (c closers) Close() error {

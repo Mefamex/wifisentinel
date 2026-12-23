@@ -8,13 +8,13 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-13                                                                      |
+| **Updated**  | 2026-12-23                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development (v0.x); see [CHANGELOG](./CHANGELOG.md)                        |
 | **Template** | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
 
-**WiFi Sentinel** keeps Wi-Fi connected with careful, bounded recovery. Layered checks (L2 link, L3 IP, L7 internet + DNS); captive portal awareness; recovery ladder (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); `failover`/`failback` to other saved networks. No passwords, no portal login, no unbounded loops.
+**WiFi Sentinel** keeps Wi-Fi connected with careful, bounded recovery. Layered checks (L2 link, L3 IP, L7 internet + DNS); captive portal awareness; recovery ladder (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); `failover`/`failback` to other saved networks. No passwords, no portal login, no unbounded loops. You start it yourself; it is never a service and never starts at login.
 
 > **Starting a session (developer or AI agent):** All working documents live under `docs/`. Read [`docs/TODO.md`](./docs/TODO.md), [`docs/ASK.md`](./docs/ASK.md) (if used), and [`docs/NOTES.md`](./docs/NOTES.md) in order. For single-feature work, open only that feature's file from [`docs/features/README.md`](./docs/features/README.md). If present, read private notes (`docs/NOTES.local.md` and feature `.local.md`) by full path. Rules live under [`docs/standards/`](./docs/standards/).
 
@@ -38,6 +38,21 @@
    status --json reads runtime;  paths --json prints platform locations.
 ```
 
+**In the terminal** (`wifisentinel run`):
+
+```text
+WiFi Sentinel 0.3.4 - checking every 15 s - Ctrl+C to stop
+
+20:46:07  INFO   Network in use: Home
+20:46:07  OK     Internet works  Home, -50 dBm
+20:46:13  WARN   Wi-Fi connection lost; giving the system time to reconnect  Home
+20:46:23  WARN   Reconnecting  Home, direct connect
+20:46:33  OK     Internet is back after 20s  Home, -50 dBm
+● Online  Home  -50 dBm  last check 20:46:48
+```
+
+The last line is live: it is rewritten on every check. The log files keep the full details.
+
 **Captive portal:** on newly joined or portal networks, disruptive actions pause. Portal-marked networks receive at most one `renew_dhcp` per cooldown; never `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, no shell) reports JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
 **Safety:** per-network `cooldown`, exponential backoff, `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID roaming, portal passwords, randomized-MAC toggling, metered/excluded failover.
@@ -50,10 +65,12 @@
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
 - **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
 - **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
-- **Failback** returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
+- **Your choice wins** a network you join yourself is kept, also when `ssid` is set. WiFi Sentinel goes back to `ssid` only after `offline_limit` failed checks in a row and only if `ssid` is in range; never away from a login page.
+- **Failback** leaves a backup that failover chose and returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
 - **Priority** `priority list`, `priority set`; `settings priority`. 
 - **Cross-platform** Linux `nmcli`+`iw`+`rfkill`; Windows `netsh wlan`+`ipconfig`; macOS `networksetup`+`ipconfig`; experimental except Linux.
 - **Config** `env > YAML > defaults`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`; presets `home`,`office`,`travel`,`aggressive`,`minimal`.
+- **Terminal** short readable lines and a live status line; no colors with `NO_COLOR` or when the output is not a terminal.
 - **Logs** `slog`, RFC3339, `version`,`os`,`arch`, two files per day (short + `--detail`), size and count limits, levels, JSON; `SafeSSID`; `logs`, `logs export [--level standard|strict] [--yes] [--out]`; per-export salt.
 - **Contracts** `status --json`, `paths --json`, `schema_version`, `untrusted_fields`, `plugin.yaml`.
 - **Update check** check-only; 24h; only when `healthy`; `update`, `version --check`, `update_check_enabled`. No self-update.
@@ -111,11 +128,13 @@ Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel he
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `ssid` | empty | Preferred network; empty = the one you are using |
+| `ssid` | empty | Preferred network; empty = the one you are using. A network you join yourself is still kept while it works |
+| `device` | empty | Wi-Fi device; empty = found automatically. `wifisentinel doctor` reports a wrong name |
 | `interval_sec` | 15 | Seconds between checks |
 | `failover_enabled` | `true` | Switch to another saved network when this one fails |
 | `portal_failover_enabled` | `false` | Also leave a network that waits for a login page |
 | `exclude_ssids`, `metered_ssids` | empty | Networks never used as a backup |
+| `offline_limit` | 3 | Failed internet checks in a row before recovery starts |
 | `max_retries`, `cooldown_sec` | 3, 300 | Attempts (after 10, 20, 40 s ...) before a network rests |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Oldest log files are deleted above either limit |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | see file | Internet check addresses and timeouts |
@@ -161,6 +180,8 @@ wifisentinel update [--json]
 
 **Aliases (hidden):** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
 
+**Help:** `--help`, `-h` or `help` after any command shows its help and runs nothing. Unknown options are refused (exit `2`). `wifisentinel settings` = `settings show`. 
+
 **No args:** read-only; `wifisentinel run` hint; double-click pause. 
 
 **Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission. 
@@ -173,6 +194,7 @@ wifisentinel update [--json]
 
 - Agents push, tag, or change releases only with explicit approval from the owner. 
 - No secrets in git; `plan.md`, `.env`, `config.yaml`, `*.local`, logs, `docs/NOTES.local.md`, real network names. 
+- Never a service, never started at login; no command or file for it. 
 - No `sudo`, `pkexec`, `doas`. Print `rfkill unblock wifi`, don't run. 
 - Portal safety; one `renew_dhcp`; no disruptive. 
 - No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID. 

@@ -4,7 +4,7 @@
 
 ## 1. Questions
 
-> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers. The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
+> **Open now: none.** S1-S10 are answered; they stay here as the record of the answers. Decisions since 2026-12-23 were made in chat and are only in `docs/ASKED/` (section 4). The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
 
 ### S1 - Public geçmiş ve release nasıl temizlensin?
 - **Context:** Public `v0.1.0` tag + release; `plan.md` in original tag; original tracked binary with personal paths. Current `main` rewritten locally; no remote changes.
@@ -133,6 +133,7 @@
 - **cli-naming:** `run` + hidden aliases (V5 above)
 - **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown (V11 above, `docs/features/portal-grace.md`)
 - **log-safety:** SafeSSID + redaction + untrusted + no secrets (`docs/features/log-export.md`)
+- **terminal-output (2026-12-23):** short lines for people and a live status line; the log files stay complete → `docs/ASKED/terminal-output.md`
 - **no-autostart (2026-12-23):** never a service, never started at login, no command for it → `docs/ASKED/no-autostart.md`
 - **chosen-network (2026-12-23):** with `ssid` set, a network the user joined is kept → `docs/ASKED/chosen-network.md`
 - **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; planned → `docs/ASKED/dns-failure.md`
