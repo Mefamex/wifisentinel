@@ -48,6 +48,7 @@ type Adapter interface {
 	DetectDevice(ctx context.Context) (string, error)
 	Status(ctx context.Context, device string) (LinkStatus, error)
 	ListSavedProfiles(ctx context.Context) ([]SavedProfile, error)
+	// VisibleSSIDs returns the networks in range: empty = none, nil = unknown.
 	VisibleSSIDs(ctx context.Context, device string) ([]string, error)
 	SetProfilePriority(ctx context.Context, ssid string, priority int) error
 	Connect(ctx context.Context, device, ssid string, timeout time.Duration) error
@@ -61,6 +62,14 @@ type Adapter interface {
 
 // New returns the adapter for the current platform.
 func New() Adapter { return newPlatformAdapter() }
+
+// Device returns the configured device, or the first detected one.
+func Device(ctx context.Context, a Adapter, configured string) (string, error) {
+	if configured != "" {
+		return configured, nil
+	}
+	return a.DetectDevice(ctx)
+}
 
 // ApproxDBMFromPercent converts a 0-100 signal percentage to an approximate
 // dBm value. Used only when the OS exposes percentages but not dBm.

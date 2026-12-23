@@ -133,4 +133,7 @@
 - **cli-naming:** `run` + hidden aliases (V5 above)
 - **portal-safety:** no disruptive portal recovery; renew_dhcp <=1/cooldown (V11 above, `docs/features/portal-grace.md`)
 - **log-safety:** SafeSSID + redaction + untrusted + no secrets (`docs/features/log-export.md`)
+- **no-autostart (2026-12-23):** never a service, never started at login, no command for it → `docs/ASKED/no-autostart.md`
+- **chosen-network (2026-12-23):** with `ssid` set, a network the user joined is kept → `docs/ASKED/chosen-network.md`
+- **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; planned → `docs/ASKED/dns-failure.md`
 - **update-check:** check-only; 24h; checksum rule before any self-update (J1 above, `docs/NOTES.md`)

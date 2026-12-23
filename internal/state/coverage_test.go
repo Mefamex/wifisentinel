@@ -286,6 +286,7 @@ func TestPortalExpiryAndHelperExtensionsAndFailbackGuards(t *testing.T) {
 	// return home, not to stay; an invisible primary is the real blocker.
 	returns := func(visible []string) bool {
 		m2 := New(cfg)
+		m2.failoverFrom, m2.failoverTo, m2.failoverAt = "Primary", "Backup", at
 		for i := 0; i < 6; i++ {
 			ob := healthyObs("Backup", at.Add(time.Duration(i)*30*time.Second))
 			ob.Visible = visible

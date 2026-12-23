@@ -19,6 +19,7 @@
 
 ## 2. Discarded Approaches (Dead Ends)
 
+- **Service or start at login: never** (Mefamex, 2026-12-23). No unit file, no install command, no instructions. See [`docs/ASKED/no-autostart.md`](./ASKED/no-autostart.md).
 - `nmcli monitor` event-only monitoring rejected; periodic layered probes chosen.
 - `cmd/wifisentinel/commands/` over-fragmentation dropped; `internal/cli`.
 - `logx` duplicates `Tail*`, `HumanBytes`, `Summary`, `FormatLogLine`, `Logger.Log`, `LogWithFields`, `Redactor.Rotator` removed. `Logger` wrapper removed; returns `*slog.Logger`.
@@ -47,7 +48,8 @@
 
 - **Linux DHCP renewal:** `nmcli device reapply` without a change does nothing. `nmcli device modify <dev> ipv4.dhcp-timeout <N>` restarts DHCP when `N` differs from the last value; the link stays up and the saved profile is not changed (NetworkManager 1.58, live). While the device state is 40-90 NetworkManager is already connecting: leave it alone.
 - **nmcli `-t` / `-g` output is escaped** (`a\:b`): read single values with `terseValue`.
-- `systemd` user unit; no `sudo`; `WIFISENTINEL_*`; `Reload`. 
+- **`iw` escapes names:** every byte outside printable ASCII is printed as `\xNN`, also a backslash and a space at either end. Decode with `unescapeIW`. `nmcli` prints UTF-8 even with `LC_ALL=C`.
+- **Scan result:** an empty list means nothing in range, `nil` means unknown. Do not return a nil slice for an empty scan.
 - Linux `.desktop` `Terminal=true`; `%k`; `wifisentinel-launcher.sh`. Windows `.cmd` CRLF + `chcp 65001`. macOS `.command` + `Press Enter to close`.
 - Unsigned binaries: Windows SmartScreen `More info -> Run anyway`; macOS Gatekeeper right-click `Open` or `xattr -d com.apple.quarantine`. 
 - Randomized MAC on portal networks can drop session; disable per-network randomized MAC; `keepalive_sec` default 0. 

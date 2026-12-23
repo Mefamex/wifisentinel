@@ -6,7 +6,8 @@ import (
 )
 
 // shouldFailback implements hysteresis for returning to the preferred network.
-// It never disrupts a working backup connection unless:
+// Only a backup chosen by failover is left; a network the user joined is their
+// choice, even when ssid names another one. A working backup is kept unless:
 //   - failover and failback are both enabled,
 //   - the hold time set by the last failover has passed,
 //   - the preferred network is currently visible in the last scan,
@@ -14,12 +15,12 @@ import (
 //   - enough consecutive healthy polls have elapsed on the backup,
 //   - the minimum wait since the last failback/failover has passed.
 func (m *Machine) shouldFailback(obs Observation, at time.Time, current string) (Decision, bool) {
-	primary := m.cfg.SSID
-	if primary == "" && m.onBackup(current) {
-		// No ssid configured: return to the network failover started from.
-		primary = m.failoverFrom
+	if !m.onBackup(current) {
+		return Decision{}, false
 	}
-	if primary == "" || current == "" || strings.EqualFold(current, primary) {
+	// No ssid configured: return to the network failover started from.
+	primary := m.cfg.Target(m.failoverFrom)
+	if strings.EqualFold(current, primary) {
 		return Decision{}, false
 	}
 	if !m.cfg.FailoverEnabled || !m.cfg.FailbackEnabled {
@@ -28,7 +29,7 @@ func (m *Machine) shouldFailback(obs Observation, at time.Time, current string) 
 	if !m.cooldownExpired(primary, at) {
 		return Decision{}, false
 	}
-	if m.onBackup(current) && at.Sub(m.failoverAt) < m.failoverHold {
+	if at.Sub(m.failoverAt) < m.failoverHold {
 		return Decision{}, false
 	}
 	if m.consecutiveOK < m.cfg.FailbackStablePolls {
@@ -85,8 +86,22 @@ func (m *Machine) backupHold(ssid string) time.Duration {
 	return m.cfg.Cooldown() << uint(k)
 }
 
-// LostTarget is the network the machine reconnects to when no link exists.
-func (m *Machine) LostTarget() string { return m.cfg.Target(m.lastSSID) }
+// LostTarget is the network the machine reconnects to when no link exists: the
+// configured ssid, or the last network. A network the user chose instead of
+// ssid is rejoined only while the scan shows it.
+func (m *Machine) LostTarget(visible []string) string {
+	if m.lastSSID != "" && !m.onBackup(m.lastSSID) && containsFold(visible, m.lastSSID) {
+		return m.lastSSID
+	}
+	return m.cfg.Target(m.lastSSID)
+}
+
+// preferredInRange reports whether the user is on another network than the
+// configured ssid while that one is in range and not cooling down.
+func (m *Machine) preferredInRange(obs Observation, at time.Time, current string) bool {
+	return m.cfg.SSID != "" && !strings.EqualFold(current, m.cfg.SSID) && !m.onBackup(current) &&
+		containsFold(obs.Visible, m.cfg.SSID) && m.cooldownExpired(m.cfg.SSID, at)
+}
 
 // failover starts a switch from one network to a backup and remembers where to
 // return to.

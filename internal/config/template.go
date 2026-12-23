@@ -32,7 +32,8 @@ func Render(cfg Config) string {
 
 # --- 1. TARGET NETWORK ---------------------------------------------------
 # Leave ssid empty to stay loyal to whatever network is currently connected.
-# Set it to a network name to make that network the primary target.
+# Set it to a network name to make that network the primary target. Another
+# network you join yourself is kept as long as it has internet.
 # Env: WIFISENTINEL_SSID
 `)
 	fmt.Fprintf(&b, "ssid: %s\n\n", yamlString(cfg.SSID))

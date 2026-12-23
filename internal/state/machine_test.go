@@ -316,7 +316,7 @@ func TestFailbackConditions(t *testing.T) {
 	// Backup healthy; primary not visible -> no failback.
 	m := New(cfg)
 	m.SetState(Healthy)
-	m.Restore(PersistedState{State: Healthy, ConsecutiveOK: 0, Cooldowns: map[string]time.Time{}, PortalNetworks: map[string]time.Time{}, LastRenewPortal: map[string]time.Time{}, SlowRetryMul: map[string]int{}})
+	m.Restore(PersistedState{State: Healthy, ConsecutiveOK: 0, Cooldowns: map[string]time.Time{}, PortalNetworks: map[string]time.Time{}, LastRenewPortal: map[string]time.Time{}, SlowRetryMul: map[string]int{}, FailoverFrom: "Primary", FailoverTo: "Backup", FailoverAt: at})
 	// drive healthy on Backup
 	for i := 0; i < 5; i++ {
 		d := m.Observe(healthyObs("Backup", at.Add(time.Duration(i)*15*time.Second)))
@@ -327,6 +327,7 @@ func TestFailbackConditions(t *testing.T) {
 
 	// primary visible + good signal + stable polls + not cooldown
 	m2 := New(cfg)
+	m2.failoverFrom, m2.failoverTo, m2.failoverAt = "Primary", "Backup", at
 	cur := at
 	for i := 0; i < 5; i++ {
 		o := healthyObs("Backup", cur)

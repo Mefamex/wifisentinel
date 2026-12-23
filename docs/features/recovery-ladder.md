@@ -10,6 +10,7 @@
 - `l7_recover` resets only after L7 OK, not on DHCP/IP alone.
 - Cooldown checked in all action-producing branches except the no-address ladder below (the hourly limit still applies).
 
+- Never act without a wireless device: each failed step would use up the hourly limit (`Observation.NoDevice`).
 - Never act on the first reading without a link: the user or the OS may be switching networks (`linkGrace`).
 
 ## Lost link

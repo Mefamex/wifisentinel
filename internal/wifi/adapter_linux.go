@@ -179,7 +179,7 @@ func parseIWLink(out string, status *LinkStatus) {
 			status.BSSID, _, _ = strings.Cut(strings.TrimPrefix(line, "Connected to "), " ")
 			status.Connected = true
 		case strings.HasPrefix(line, "SSID: "):
-			status.SSID = strings.TrimSpace(strings.TrimPrefix(line, "SSID: "))
+			status.SSID = unescapeIW(strings.TrimPrefix(line, "SSID: "))
 		case strings.HasPrefix(line, "signal: "):
 			value := strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(line, "signal: ")), " dBm")
 			if dbm, err := strconv.Atoi(value); err == nil {
@@ -187,6 +187,23 @@ func parseIWLink(out string, status *LinkStatus) {
 			}
 		}
 	}
+}
+
+// unescapeIW decodes the \xNN escapes iw prints for every byte that is not
+// printable ASCII, for a backslash and for a space at either end of the name.
+func unescapeIW(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if strings.HasPrefix(s[i:], `\x`) && i+4 <= len(s) {
+			if n, err := strconv.ParseUint(s[i+2:i+4], 16, 8); err == nil {
+				b.WriteByte(byte(n))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 func rfkillBlocked() bool {
@@ -213,7 +230,7 @@ func (a *linuxAdapter) VisibleSSIDs(ctx context.Context, device string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	var ssids []string
+	ssids := []string{} // not nil: an empty scan is a known result
 	seen := map[string]bool{}
 	for _, line := range strings.Split(out, "\n") {
 		ssid := terseValue(line)

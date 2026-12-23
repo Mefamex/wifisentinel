@@ -57,12 +57,7 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 	}
 	m.markPortal(ssid, at)
 
-	target := m.cfg.Target(current)
-	if target == "" || m.onBackup(current) {
-		target = ssid
-	}
-
-	if m.cooldownUntilActive(target, at) {
+	if m.cooldownUntilActive(ssid, at) {
 		m.state = PortalBlocked
 		return m.decide(PortalBlocked, "warn", "portal network in cooldown", m.cooldownWait(), ""), true
 	}
@@ -107,7 +102,7 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 		return m.decide(PortalGrace, "info", "waiting for portal login", wait, ""), true
 	}
 
-	m.addCooldown(target, at)
+	m.addCooldown(ssid, at)
 	if m.mayLeavePortal(obs, current) {
 		return m.failover(obs.Candidate.SSID, ssid, at, 0, "portal grace expired; trying backup network", "portal grace expired"), true
 	}

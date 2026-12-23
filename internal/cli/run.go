@@ -41,10 +41,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 
 	adapter := wifi.New()
 
-	device, _ := adapter.DetectDevice(ctx)
-	if device == "" {
-		device = cfg.Device
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	// First run: no config file yet; run on safe defaults + tell the user.
 	if !configFileExists() {
@@ -150,12 +147,7 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 	}
 
 	adapter := wifi.New()
-	device := cfg.Device
-	if device == "" {
-		if d, err := adapter.DetectDevice(ctx); err == nil {
-			device = d
-		}
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	result, err := probe.Run(ctx, adapter, device, cfg)
 	if err != nil {
@@ -189,7 +181,8 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 func (a *App) cmdCurrent(ctx context.Context, args []string) int {
 	jsonOut := hasFlag(args, "--json")
 	adapter := wifi.New()
-	status, err := adapter.Status(ctx, "")
+	cfg, _, _ := config.Load() // only for the device; a broken file is not fatal here
+	status, err := adapter.Status(ctx, cfg.Device)
 	if err != nil {
 		return a.failf(ExitError, "status: %v", err)
 	}
@@ -274,12 +267,7 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 	}
 
 	adapter := wifi.New()
-	device := cfg.Device
-	if device == "" {
-		if d, err := adapter.DetectDevice(ctx); err == nil {
-			device = d
-		}
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	target := cfg.SSID
 	if target == "" {

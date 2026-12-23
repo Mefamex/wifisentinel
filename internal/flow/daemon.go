@@ -119,12 +119,17 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	}
 
 	// Best-effort: keep Wi-Fi power saving off. Never blocks recovery.
-	if err := opts.Adapter.DisablePowerSave(daemonCtx, device, ""); err != nil {
-		if errors.Is(err, wifi.ErrNotSupported) {
-			logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
-		} else {
-			logger.Warn("disable power save not available; continuing", "err", err)
+	disablePowerSave := func() {
+		if err := opts.Adapter.DisablePowerSave(daemonCtx, device, ""); err != nil {
+			if errors.Is(err, wifi.ErrNotSupported) {
+				logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
+			} else {
+				logger.Warn("disable power save not available; continuing", "err", err)
+			}
 		}
+	}
+	if device != "" {
+		disablePowerSave()
 	}
 
 	if !opts.Once {
@@ -170,8 +175,21 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		cycles++
 		at := time.Now()
 
+		// The device can appear after the start (USB adapter, slow driver).
+		if device == "" {
+			if found, err := opts.Adapter.DetectDevice(daemonCtx); err == nil && found != "" {
+				device, executor.Device = found, found
+				logger.Info("wireless device found", "device", device)
+				disablePowerSave()
+			}
+		}
+
 		status, statusErr := opts.Adapter.Status(daemonCtx, device)
-		if statusErr != nil {
+		noDevice := device == "" && !status.Connected
+		if noDevice {
+			// The state machine reports it; do not repeat it on every check.
+			logger.Debug("no wireless device", "err", statusErr)
+		} else if statusErr != nil {
 			// Status problems are observations, not reasons to stop the
 			// protection loop; permission problems are reported.
 			logger.Warn("status read failed", "err", statusErr)
@@ -240,7 +258,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 		current := status.SSID
 		if current == "" {
-			current = m.LostTarget() // never offer the lost network as its own backup
+			current = m.LostTarget(visible) // never offer the lost network as its own backup
 		}
 		candidate = SelectCandidate(markMetered(profiles, m.MeteredNetworks()), opts.Cfg, m.Cooldowns(at), current, at, visible)
 
@@ -257,6 +275,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			RSSIDBM:   status.RSSIDBM,
 			Resumed:   resumed,
 			Once:      opts.Once,
+			NoDevice:  noDevice,
 		}
 
 		decision := m.Observe(obs)

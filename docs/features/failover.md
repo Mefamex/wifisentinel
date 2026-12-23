@@ -11,13 +11,23 @@
 - A profile with auto-connect off is never used, unless it is listed in `priority`.
 - `failover_enabled` required (default `true` since 2026-12-12, `docs/ASK.md` S3).
 - Never leave a captive portal page unless `portal_failover_enabled` is on: the user may be logging in. Exception: a backup that failover chose itself.
-- Never pull the user away from a network they chose: joining another network ends the backup mode.
+- Never pull the user away from a network they chose: joining another network ends the backup mode. This holds with `ssid` set too ([decision](../ASKED/chosen-network.md)).
 
 ## When it switches
 - **Link lost:** after `max_retries` failed reconnects, even if the lost network is in cooldown.
 - **No internet:** after the L7 ladder is exhausted.
 
+## A chosen network while `ssid` is set
+Every network that failover did not choose counts as chosen by the user, also one the system joined.
+
+- Works: stay.
+- No internet for `offline_limit` checks, or no address after `offline_limit` renewals: connect to `ssid` if the scan shows it and it is not in cooldown; otherwise repair the network in use.
+- Portal-marked: never left for `ssid`.
+- Link lost: rejoin it while the scan shows it, otherwise `ssid`.
+
 ## When it returns
+Only from a backup that failover chose.
+
 Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and doubles the hold time too.
 
 If the backup gives no IPv4 address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.

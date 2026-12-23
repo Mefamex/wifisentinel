@@ -9,13 +9,10 @@ import (
 // onL7Failure handles dead or DNS-broken internet on an otherwise connected,
 // IP-bearing, non-portal network.
 func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Decision {
-	target := m.cfg.Target(current)
-	if target == "" || m.onBackup(current) {
-		target = current
-	}
+	target := current // repair the network in use, also when it is not ssid
 
 	// One failed check is not a reason to act, on any kind of network.
-	portal := m.isPortalNetwork(current, at) || m.isPortalNetwork(target, at)
+	portal := m.isPortalNetwork(current, at)
 	m.offline++
 	if m.offline < m.cfg.OfflineLimit && !(portal && m.state == PortalBlocked) {
 		m.state = L7Degraded
@@ -38,6 +35,14 @@ func (m *Machine) onL7Failure(obs Observation, at time.Time, current string) Dec
 		m.addCooldown(current, at)
 		return m.decide(PortalBlocked, "warn", "portal-marked network without internet; one DHCP renewal", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "portal-marked network DHCP renewal"})
+	}
+
+	// The user joined another network than ssid and it has no internet.
+	if m.preferredInRange(obs, at, current) {
+		m.offline = 0
+		m.state = Recovering
+		return m.decide(Recovering, "warn", "no internet here; returning to preferred network", m.cfg.Interval(), "failback",
+			Action{Kind: ActionConnect, SSID: m.cfg.SSID, Reason: "network in use has no internet"})
 	}
 
 	if m.cooldownUntilActive(target, at) {
