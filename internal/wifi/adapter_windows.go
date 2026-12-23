@@ -61,12 +61,12 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 		status.IPv4 = ip
 		status.InterfaceUp = up
 	}
-	status.Gateway = defaultGateway()
+	status.Gateway = defaultGateway(ctx)
 
 	// Windows 11 24H2+ hides SSID/BSSID when location permission is denied.
 	// Only flag PermissionDenied when netsh reports the interface is connected
 	// yet omits the SSID; a normal disconnected interface has an empty SSID.
-	if isLocationPermissionMissing(block["state"], status.SSID, windowsBuild()) {
+	if isLocationPermissionMissing(block["state"], status.SSID, windowsBuild(ctx)) {
 		status.PermissionDenied = true
 	}
 	return status, nil
@@ -166,9 +166,9 @@ func parsePercent(s string) int {
 	return n
 }
 
-func windowsBuild() int {
+func windowsBuild(ctx context.Context) int {
 	windowsBuildOnce.Do(func() {
-		out, err := runCmd(context.Background(), "cmd", "/c", "ver")
+		out, err := runCmd(context.WithoutCancel(ctx), "cmd", "/c", "ver")
 		if err == nil {
 			windowsBuildCached = parseWindowsBuild(out)
 		}
@@ -259,7 +259,7 @@ func (a *windowsAdapter) resolveProfileForSSID(ctx context.Context, ssid string)
 		}
 	}
 	for _, p := range profiles {
-		out, err := runCmd(ctx, "netsh", "wlan", "show", "profile", "name="+p.Name)
+		out, err := runCmd(ctx, "netsh", "wlan", "show", "profile", ofProfile("name=", p.Name))
 		if err != nil {
 			continue
 		}
@@ -352,9 +352,9 @@ func (a *windowsAdapter) Connect(ctx context.Context, device, ssid string, timeo
 		}
 	}
 	profileName := a.resolveProfileForSSID(ctx, ssid)
-	args := []string{"wlan", "connect", "name=" + profileName, "ssid=" + ssid}
+	args := []any{"wlan", "connect", ofProfile("name=", profileName), ofSSID("ssid=", ssid)}
 	if iface != "" {
-		args = append(args, "interface="+iface)
+		args = append(args, ofDevice("interface=", iface))
 	}
 	if out, err := runCmd(ctx, "netsh", args...); err != nil {
 		return fmt.Errorf("connect to %q: %w: %s", ssid, err, tailLine(out))
@@ -373,25 +373,25 @@ func (a *windowsAdapter) Connect(ctx context.Context, device, ssid string, timeo
 }
 
 func (a *windowsAdapter) Disconnect(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "netsh", "wlan", "disconnect", "interface="+device); err != nil {
+	if _, err := runCmd(ctx, "netsh", "wlan", "disconnect", ofDevice("interface=", device)); err != nil {
 		return fmt.Errorf("disconnect %s: %w", device, err)
 	}
 	return nil
 }
 
 func (a *windowsAdapter) ReconnectDevice(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name="+device, "admin=enable"); err == nil {
+	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", ofDevice("name=", device), "admin=enable"); err == nil {
 		return nil
 	}
 	script := fmt.Sprintf("Enable-NetAdapter -Name %s -Confirm:$false", psQuote(device))
-	if _, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script); err != nil {
+	if _, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ofScript("<Enable-NetAdapter>", script, device)); err != nil {
 		return fmt.Errorf("enable adapter %s: %w", device, err)
 	}
 	return nil
 }
 
 func (a *windowsAdapter) RenewDHCP(ctx context.Context, device string) error {
-	if out, err := runCmdTimeout(ctx, 60*time.Second, "ipconfig", "/renew", device); err != nil {
+	if out, err := runCmdTimeout(ctx, 60*time.Second, "ipconfig", "/renew", ofDevice("", device)); err != nil {
 		return fmt.Errorf("renew DHCP on %s: %w: %s", device, err, tailLine(out))
 	}
 	return nil
@@ -403,7 +403,7 @@ func (a *windowsAdapter) EnsureRadioOn(ctx context.Context) error {
 	if detected, err := a.DetectDevice(ctx); err == nil && detected != "" {
 		iface = detected
 	}
-	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name="+iface, "admin=enable"); err != nil {
+	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", ofDevice("name=", iface), "admin=enable"); err != nil {
 		// The friendly name may differ or require elevation; non-fatal here.
 		return nil
 	}
@@ -411,11 +411,11 @@ func (a *windowsAdapter) EnsureRadioOn(ctx context.Context) error {
 }
 
 func (a *windowsAdapter) CycleRadio(ctx context.Context, device string) error {
-	_, _ = runCmd(ctx, "netsh", "interface", "set", "interface", "name="+device, "admin=disable")
+	_, _ = runCmd(ctx, "netsh", "interface", "set", "interface", ofDevice("name=", device), "admin=disable")
 	if err := sleepCtx(ctx, 2*time.Second); err != nil {
 		return err
 	}
-	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", "name="+device, "admin=enable"); err != nil {
+	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", ofDevice("name=", device), "admin=enable"); err != nil {
 		return fmt.Errorf("enable adapter %s: %w", device, err)
 	}
 	return sleepCtx(ctx, 2*time.Second)
@@ -428,7 +428,7 @@ func (a *windowsAdapter) DisablePowerSave(ctx context.Context, device, ssid stri
 			"foreach ($p in $props) { Set-NetAdapterAdvancedProperty -Name %s -RegistryKeyword $p.RegistryKeyword -RegistryValue 0 -NoRestart -ErrorAction Stop }",
 		psQuote(device), psQuote(device),
 	)
-	out, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+	out, err := runCmdTimeout(ctx, 30*time.Second, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ofScript("<turn off power saving>", script, device))
 	if err != nil {
 		return fmt.Errorf("disable power save on %s: %w", device, err)
 	}

@@ -11,23 +11,26 @@ import (
 
 // runCmdTimeout runs a command with a bounded deadline and LC_ALL=C so parser
 // output is deterministic. On Linux this is also used to avoid locale-specific
-// nmcli and iw messages.
-func runCmdTimeout(ctx context.Context, timeout time.Duration, name string, args ...string) (string, error) {
+// nmcli and iw messages. Names inside args are wrapped with ofSSID, ofProfile
+// or ofDevice (see cmdlog.go).
+func runCmdTimeout(ctx context.Context, timeout time.Duration, name string, args ...any) (out string, err error) {
 	if timeout <= 0 {
 		timeout = 20 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	start := time.Now()
+	cmd := exec.CommandContext(ctx, name, commandValues(args)...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
-	out, err := cmd.CombinedOutput()
+	data, err := cmd.CombinedOutput()
 	if ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return string(out), context.DeadlineExceeded
+		err = context.DeadlineExceeded
 	}
-	return string(out), err
+	reportCommand(ctx, start, name, args, string(data), err)
+	return string(data), err
 }
 
-func runCmd(ctx context.Context, name string, args ...string) (string, error) {
+func runCmd(ctx context.Context, name string, args ...any) (string, error) {
 	return runCmdTimeout(ctx, 20*time.Second, name, args...)
 }
 

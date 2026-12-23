@@ -74,7 +74,7 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 	}
 
 	// Prefer iw for SSID, BSSID and real dBm.
-	if out, err := runCmd(ctx, "iw", "dev", device, "link"); err == nil {
+	if out, err := runCmd(ctx, "iw", "dev", ofDevice("", device), "link"); err == nil {
 		parseIWLink(out, &status)
 	}
 
@@ -86,14 +86,14 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 		if nm, err := nmDeviceState(ctx, device); err == nil && nm.code >= nmStateIPConfig {
 			linked = true
 			if nm.connection != "" {
-				if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", nm.connection); err == nil {
+				if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", ofProfile("", nm.connection)); err == nil {
 					status.SSID = terseValue(ssid)
 				}
 			}
 		}
 	}
 	if status.SSID == "" && linked {
-		if out, err := runCmd(ctx, "nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi", "list", "ifname", device); err == nil {
+		if out, err := runCmd(ctx, "nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi", "list", "ifname", ofDevice("", device)); err == nil {
 			for _, line := range strings.Split(out, "\n") {
 				fields := splitTerse(line)
 				if len(fields) < 3 || fields[0] != "yes" {
@@ -109,7 +109,7 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 		}
 	}
 
-	if out, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.METERED", "device", "show", device); err == nil {
+	if out, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.METERED", "device", "show", ofDevice("", device)); err == nil {
 		status.Metered = strings.Contains(strings.ToLower(out), "yes")
 	}
 
@@ -137,7 +137,7 @@ type nmState struct {
 }
 
 func nmDeviceState(ctx context.Context, device string) (nmState, error) {
-	out, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.CONNECTION", "device", "show", device)
+	out, err := runCmd(ctx, "nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.CONNECTION", "device", "show", ofDevice("", device))
 	if err != nil {
 		return nmState{}, err
 	}
@@ -269,20 +269,20 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 			continue
 		}
 		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[name], Autoconnect: true}
-		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", name); err == nil {
+		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", ofProfile("", name)); err == nil {
 			if v := terseValue(ssid); v != "" {
 				profile.SSID = v
 			}
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect-priority", "connection", "show", name); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect-priority", "connection", "show", ofProfile("", name)); err == nil {
 			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 				profile.Priority = n
 			}
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect", "connection", "show", name); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect", "connection", "show", ofProfile("", name)); err == nil {
 			profile.Autoconnect = strings.EqualFold(strings.TrimSpace(v), "yes")
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.metered", "connection", "show", name); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.metered", "connection", "show", ofProfile("", name)); err == nil {
 			profile.Metered = strings.EqualFold(strings.TrimSpace(v), "yes")
 		}
 		profiles = append(profiles, profile)
@@ -300,7 +300,7 @@ func (a *linuxAdapter) SetProfilePriority(ctx context.Context, ssid string, prio
 			}
 		}
 	}
-	if _, err := runCmd(ctx, "nmcli", "connection", "modify", name, "connection.autoconnect-priority", strconv.Itoa(priority)); err != nil {
+	if _, err := runCmd(ctx, "nmcli", "connection", "modify", ofProfile("", name), "connection.autoconnect-priority", strconv.Itoa(priority)); err != nil {
 		return fmt.Errorf("set priority for %q: %w", ssid, err)
 	}
 	return nil
@@ -311,11 +311,11 @@ func (a *linuxAdapter) Connect(ctx context.Context, device, ssid string, timeout
 	if wait == "0" {
 		wait = "45"
 	}
-	if out, err := runCmdTimeout(ctx, timeout+10*time.Second, "nmcli", "--wait", wait, "device", "wifi", "connect", ssid, "ifname", device); err == nil {
+	if out, err := runCmdTimeout(ctx, timeout+10*time.Second, "nmcli", "--wait", wait, "device", "wifi", "connect", ofSSID("", ssid), "ifname", ofDevice("", device)); err == nil {
 		return nil
 	} else {
 		// Try an existing saved profile before giving up.
-		if _, upErr := runCmdTimeout(ctx, timeout+5*time.Second, "nmcli", "--wait", wait, "connection", "up", "id", ssid); upErr == nil {
+		if _, upErr := runCmdTimeout(ctx, timeout+5*time.Second, "nmcli", "--wait", wait, "connection", "up", "id", ofSSID("", ssid)); upErr == nil {
 			return nil
 		}
 		return fmt.Errorf("connect to %q: %w: %s", ssid, err, tailLine(out))
@@ -323,14 +323,14 @@ func (a *linuxAdapter) Connect(ctx context.Context, device, ssid string, timeout
 }
 
 func (a *linuxAdapter) Disconnect(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "nmcli", "device", "disconnect", device); err != nil {
+	if _, err := runCmd(ctx, "nmcli", "device", "disconnect", ofDevice("", device)); err != nil {
 		return fmt.Errorf("disconnect %s: %w", device, err)
 	}
 	return nil
 }
 
 func (a *linuxAdapter) ReconnectDevice(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "nmcli", "device", "connect", device); err != nil {
+	if _, err := runCmd(ctx, "nmcli", "device", "connect", ofDevice("", device)); err != nil {
 		return fmt.Errorf("manage device %s: %w", device, err)
 	}
 	return nil
@@ -354,10 +354,10 @@ func (a *linuxAdapter) RenewDHCP(ctx context.Context, device string) error {
 	// The value must differ from the last one, also after a program restart.
 	a.renewals.CompareAndSwap(0, uint32(time.Now().Unix()%10)+1)
 	timeout := 45 + a.renewals.Add(1)%10
-	if _, err := runCmd(ctx, "nmcli", "device", "modify", device, "ipv4.dhcp-timeout", strconv.Itoa(int(timeout))); err == nil {
+	if _, err := runCmd(ctx, "nmcli", "device", "modify", ofDevice("", device), "ipv4.dhcp-timeout", strconv.Itoa(int(timeout))); err == nil {
 		return nil
 	}
-	if _, err := runCmd(ctx, "nmcli", "connection", "up", "id", nm.connection); err != nil {
+	if _, err := runCmd(ctx, "nmcli", "connection", "up", "id", ofProfile("", nm.connection)); err != nil {
 		return fmt.Errorf("renew DHCP on %s: %w", device, err)
 	}
 	return nil
@@ -383,12 +383,12 @@ func (a *linuxAdapter) CycleRadio(ctx context.Context, device string) error {
 	if err := sleepCtx(ctx, 2*time.Second); err != nil {
 		return err
 	}
-	_, _ = runCmd(ctx, "nmcli", "device", "connect", device)
+	_, _ = runCmd(ctx, "nmcli", "device", "connect", ofDevice("", device))
 	return nil
 }
 
 func (a *linuxAdapter) DisablePowerSave(ctx context.Context, device, ssid string) error {
-	if _, err := runCmd(ctx, "iw", "dev", device, "set", "power_save", "off"); err == nil {
+	if _, err := runCmd(ctx, "iw", "dev", ofDevice("", device), "set", "power_save", "off"); err == nil {
 		return nil
 	}
 	nm, err := nmDeviceState(ctx, device)
@@ -399,9 +399,9 @@ func (a *linuxAdapter) DisablePowerSave(ctx context.Context, device, ssid string
 	if name == "" {
 		return fmt.Errorf("disable power save on %s: no active connection", device)
 	}
-	if _, err := runCmd(ctx, "nmcli", "connection", "modify", name, "802-11-wireless.powersave", "2"); err != nil {
+	if _, err := runCmd(ctx, "nmcli", "connection", "modify", ofProfile("", name), "802-11-wireless.powersave", "2"); err != nil {
 		return fmt.Errorf("disable power save on %s: %w", device, err)
 	}
-	_, _ = runCmd(ctx, "nmcli", "device", "reapply", device)
+	_, _ = runCmd(ctx, "nmcli", "device", "reapply", ofDevice("", device))
 	return nil
 }

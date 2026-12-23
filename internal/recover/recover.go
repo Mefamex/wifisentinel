@@ -258,7 +258,7 @@ func (e *Executor) cycleRadioAndConnect(ctx context.Context, ssid string) error 
 	err := e.Adapter.CycleRadio(ctx, e.Device)
 	// Cancellation in the middle of a radio cycle must still leave radio on.
 	if ctx.Err() != nil {
-		restoreCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		if restoreErr := e.Adapter.EnsureRadioOn(restoreCtx); restoreErr != nil {
 			e.log().Warn("restore radio after cancellation failed", "err", restoreErr)
