@@ -334,3 +334,131 @@ func TestWindows24H2LocationPermissionDetection(t *testing.T) {
 		t.Error("pre-24H2 build should not trigger 24H2 location check")
 	}
 }
+
+func TestParseNetshInterfacesMultiLineRadioStatus(t *testing.T) {
+	enSwOff := `
+There is 1 interface on the system:
+
+    Name                   : Wi-Fi
+    State                  : disconnected
+    Radio status           : Hardware On
+                             Software Off
+    Hosted network status  : Not available
+`
+	trSwOff := `
+Sistemde 1 arabirim var:
+
+    Ad                     : Wi-Fi
+    Durum                  : bağlantı kesildi
+    Radyo durumu           : Donanım Açık
+                             Yazılım Kapalı
+`
+	enHwOff := `
+There is 1 interface on the system:
+
+    Name                   : Wi-Fi
+    State                  : disconnected
+    Radio status           : Hardware Off
+                             Software On
+`
+
+	cases := []struct {
+		name        string
+		input       string
+		wantRadioOn bool
+		wantRFKill  bool
+	}{
+		{"english software off on second line", enSwOff, false, false},
+		{"turkish software off on second line", trSwOff, false, false},
+		{"english hardware off on first line", enHwOff, false, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			block := firstInterfaceBlock(tc.input)
+			on, rfkill := parseRadioStatus(block["radio"])
+			if on != tc.wantRadioOn || rfkill != tc.wantRFKill {
+				t.Errorf("parseRadioStatus(%q) = (%v, %v), want (%v, %v)", block["radio"], on, rfkill, tc.wantRadioOn, tc.wantRFKill)
+			}
+		})
+	}
+}
+
+func TestSelectInterfaceBlock(t *testing.T) {
+	twoInterfaces := `
+There are 2 interfaces on the system:
+
+    Name                   : Wi-Fi
+    State                  : disconnected
+
+    Name                   : Wi-Fi 2
+    State                  : connected
+    SSID                   : ExampleNet
+`
+	if got := selectInterfaceBlock(twoInterfaces, ""); got["name"] != "Wi-Fi 2" {
+		t.Errorf("empty device selected %q, want Wi-Fi 2", got["name"])
+	}
+	if got := selectInterfaceBlock(twoInterfaces, "wi-fi"); got["name"] != "Wi-Fi" || got["ssid"] != "" {
+		t.Errorf("explicit device 'wi-fi' got %#v, want Wi-Fi with empty SSID", got)
+	}
+	if got := selectInterfaceBlock(twoInterfaces, "Wi-Fi 2"); got["ssid"] != "ExampleNet" {
+		t.Errorf("explicit device 'Wi-Fi 2' got ssid=%q, want ExampleNet", got["ssid"])
+	}
+	if got := selectInterfaceBlock(twoInterfaces, "NonExistent"); len(got) != 0 {
+		t.Errorf("unknown device got %#v, want empty map", got)
+	}
+}
+
+func TestParseNetshProfiles(t *testing.T) {
+	en := `
+Profiles on interface Wi-Fi:
+
+Group policy profiles (read only)
+---------------------------------
+    <None>
+
+User profiles
+-------------
+    All User Profile     : HomeWiFi
+    All User Profile     : Office-5G
+    All User Profile     : HomeWiFi
+    Current User Profile : CafeNet
+    All User Profile     : <None>
+    Unrelated Header     : ShouldBeIgnored
+`
+	tr := `
+Wi-Fi arabirimindeki profiller:
+
+Grup ilkesi profilleri (salt okunur)
+------------------------------------
+    <Yok>
+
+Kullanıcı profilleri
+--------------------
+    Tüm Kullanıcı Profili : EvAgi
+    Geçerli Kullanıcı Profili : Okul-WiFi
+    Tüm Kullanıcı Profili : <Yok>
+`
+
+	gotEN := parseNetshProfiles(en)
+	wantEN := []string{"HomeWiFi", "Office-5G", "CafeNet"}
+	if len(gotEN) != len(wantEN) {
+		t.Fatalf("english parseNetshProfiles = %#v, want %#v", gotEN, wantEN)
+	}
+	for i := range wantEN {
+		if gotEN[i] != wantEN[i] {
+			t.Errorf("english[%d] = %q, want %q", i, gotEN[i], wantEN[i])
+		}
+	}
+
+	gotTR := parseNetshProfiles(tr)
+	wantTR := []string{"EvAgi", "Okul-WiFi"}
+	if len(gotTR) != len(wantTR) {
+		t.Fatalf("turkish parseNetshProfiles = %#v, want %#v", gotTR, wantTR)
+	}
+	for i := range wantTR {
+		if gotTR[i] != wantTR[i] {
+			t.Errorf("turkish[%d] = %q, want %q", i, gotTR[i], wantTR[i])
+		}
+	}
+}

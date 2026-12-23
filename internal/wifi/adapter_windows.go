@@ -39,13 +39,10 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	if err != nil {
 		return LinkStatus{}, fmt.Errorf("netsh wlan show interfaces: %w", err)
 	}
-	block := firstInterfaceBlock(out)
+	block := selectInterfaceBlock(out, device)
 	status := LinkStatus{Device: device, RadioOn: true}
 	if status.Device == "" {
 		status.Device = block["name"]
-	}
-	if name := block["name"]; name != "" && device == "" {
-		status.Device = name
 	}
 	status.SSID = block["ssid"]
 	status.BSSID = block["bssid"]
@@ -70,6 +67,19 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 		status.PermissionDenied = true
 	}
 	return status, nil
+}
+
+func selectInterfaceBlock(out, device string) map[string]string {
+	device = strings.TrimSpace(device)
+	if device == "" {
+		return firstInterfaceBlock(out)
+	}
+	for _, block := range parseNetshInterfaces(out) {
+		if strings.EqualFold(block["name"], device) {
+			return block
+		}
+	}
+	return map[string]string{}
 }
 
 func firstInterfaceBlock(out string) map[string]string {
@@ -97,37 +107,48 @@ func isConnectedState(state string) bool {
 
 // parseNetshInterfaces parses localized `netsh wlan show interfaces` output.
 // Keys are normalized to English; unknown labels are ignored.
+// Multi-line values such as "Radio status" ("Hardware On" / "Software Off")
+// are joined with a space.
 func parseNetshInterfaces(out string) []map[string]string {
 	var blocks []map[string]string
 	current := map[string]string{}
+	lastKey := ""
 	flush := func() {
 		if len(current) > 0 {
 			blocks = append(blocks, current)
 			current = map[string]string{}
 		}
+		lastKey = ""
 	}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
+			lastKey = ""
 			continue
 		}
 		if !strings.Contains(line, ":") {
+			if lastKey == "radio" {
+				current["radio"] = strings.TrimSpace(current["radio"] + " " + line)
+			}
 			continue
 		}
 		parts := strings.SplitN(line, ":", 2)
 		if len(parts) != 2 {
+			lastKey = ""
 			continue
 		}
 		key := strings.ToLower(strings.TrimSpace(parts[0]))
 		value := strings.TrimSpace(parts[1])
 		normalized := normalizeNetshKey(key)
 		if normalized == "" {
+			lastKey = ""
 			continue
 		}
 		if normalized == "name" && current["name"] != "" {
 			flush()
 		}
 		current[normalized] = value
+		lastKey = normalized
 	}
 	flush()
 	return blocks
@@ -314,22 +335,9 @@ func (a *windowsAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile,
 	if status, err := a.Status(ctx, ""); err == nil {
 		current = status.SSID
 	}
-	seen := map[string]bool{}
-	var profiles []SavedProfile
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.Contains(line, ":") {
-			continue
-		}
-		parts := strings.SplitN(line, ":", 2)
-		name := strings.TrimSpace(parts[1])
-		if name == "" || name == "<None>" || strings.EqualFold(name, "none") {
-			continue
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
+	names := parseNetshProfiles(out)
+	profiles := make([]SavedProfile, 0, len(names))
+	for _, name := range names {
 		profiles = append(profiles, SavedProfile{
 			Name:        name,
 			SSID:        name,
@@ -338,6 +346,48 @@ func (a *windowsAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile,
 		})
 	}
 	return profiles, nil
+}
+
+// parseNetshProfiles extracts profile names from localized `netsh wlan show profiles` output.
+func parseNetshProfiles(out string) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, ":") {
+			continue
+		}
+		parts := strings.SplitN(line, ":", 2)
+		key := strings.ToLower(strings.TrimSpace(parts[0]))
+		if !isNetshProfileKey(key) {
+			continue
+		}
+		name := strings.TrimSpace(parts[1])
+		if name == "" || isEmptyNetshValue(name) {
+			continue
+		}
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	return names
+}
+
+func isNetshProfileKey(key string) bool {
+	if strings.HasPrefix(key, "profiles on ") || strings.Contains(key, "arabirimindeki profiller") {
+		return false
+	}
+	return strings.Contains(key, "profile") || strings.Contains(key, "profil")
+}
+
+func isEmptyNetshValue(val string) bool {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "<none>", "none", "<yok>", "yok":
+		return true
+	}
+	return false
 }
 
 func (a *windowsAdapter) SetProfilePriority(ctx context.Context, ssid string, priority int) error {
@@ -391,7 +441,15 @@ func (a *windowsAdapter) ReconnectDevice(ctx context.Context, device string) err
 }
 
 func (a *windowsAdapter) RenewDHCP(ctx context.Context, device string) error {
-	if out, err := runCmdTimeout(ctx, 60*time.Second, "ipconfig", "/renew", ofDevice("", device)); err != nil {
+	device = strings.TrimSpace(device)
+	args := []any{"/renew"}
+	if device != "" {
+		args = append(args, ofDevice("", device))
+	}
+	if out, err := runCmdTimeout(ctx, 60*time.Second, "ipconfig", args...); err != nil {
+		if device == "" {
+			return fmt.Errorf("renew DHCP: %w: %s", err, tailLine(out))
+		}
 		return fmt.Errorf("renew DHCP on %s: %w: %s", device, err, tailLine(out))
 	}
 	return nil
