@@ -160,23 +160,13 @@ func (e *Executor) Execute(ctx context.Context, action state.Action) error {
 		return nil
 
 	case state.ActionKeepAwake:
-		if err := e.Adapter.DisablePowerSave(ctx, e.Device, ""); err != nil {
-			if errors.Is(err, wifi.ErrNotSupported) {
-				e.log().Warn("disable power save not supported; continuing", "err", err)
-				return nil
-			}
-			e.log().Warn("disable power save failed; continuing", "err", err)
-		}
-		return nil
+		return e.keepAwake(ctx)
 
 	case state.ActionRenewDHCP:
 		return e.guarded(ctx, action, func() error { return e.Adapter.RenewDHCP(ctx, e.Device) })
 
 	case state.ActionConnect:
-		ssid := action.SSID
-		if ssid == "" {
-			ssid = e.Cfg.SSID
-		}
+		ssid := e.fallbackSSID(action.SSID)
 		if ssid == "" {
 			ssid = e.Cfg.Target("")
 		}
@@ -186,57 +176,69 @@ func (e *Executor) Execute(ctx context.Context, action state.Action) error {
 		return e.guarded(ctx, action, func() error { return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout()) })
 
 	case state.ActionFailover:
-		ssid := action.SSID
-		if ssid == "" {
+		if action.SSID == "" {
 			return fmt.Errorf("failover: no backup SSID")
 		}
-		return e.guarded(ctx, action, func() error { return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout()) })
+		return e.guarded(ctx, action, func() error { return e.Adapter.Connect(ctx, e.Device, action.SSID, e.Cfg.ConnectTimeout()) })
 
 	case state.ActionDisconnectConnect:
-		ssid := action.SSID
-		if ssid == "" {
-			ssid = e.Cfg.SSID
-		}
-		return e.guarded(ctx, action, func() error {
-			_ = e.Adapter.Disconnect(ctx, e.Device)
-			if err := sleepCtx(ctx, time.Second); err != nil {
-				return err
-			}
-			if ssid == "" {
-				// Reconnect whatever the OS would normally choose.
-				return e.Adapter.ReconnectDevice(ctx, e.Device)
-			}
-			return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout())
-		})
+		ssid := e.fallbackSSID(action.SSID)
+		return e.guarded(ctx, action, func() error { return e.disconnectAndConnect(ctx, ssid) })
 
 	case state.ActionReconnectDevice:
-		ssid := action.SSID
-		if ssid == "" {
-			ssid = e.Cfg.SSID
-		}
-		return e.guarded(ctx, action, func() error {
-			if err := e.Adapter.ReconnectDevice(ctx, e.Device); err != nil {
-				return err
-			}
-			if ssid == "" {
-				return nil
-			}
-			if err := sleepCtx(ctx, time.Second); err != nil {
-				return err
-			}
-			return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout())
-		})
+		ssid := e.fallbackSSID(action.SSID)
+		return e.guarded(ctx, action, func() error { return e.reconnectAndConnect(ctx, ssid) })
 
 	case state.ActionCycleRadio:
-		ssid := action.SSID
-		if ssid == "" {
-			ssid = e.Cfg.SSID
-		}
+		ssid := e.fallbackSSID(action.SSID)
 		return e.guarded(ctx, action, func() error { return e.cycleRadioAndConnect(ctx, ssid) })
 
 	default:
 		return fmt.Errorf("unknown recovery action %q", action.Kind)
 	}
+}
+
+func (e *Executor) fallbackSSID(actionSSID string) string {
+	if actionSSID != "" {
+		return actionSSID
+	}
+	return e.Cfg.SSID
+}
+
+func (e *Executor) keepAwake(ctx context.Context) error {
+	if err := e.Adapter.DisablePowerSave(ctx, e.Device, ""); err != nil {
+		if errors.Is(err, wifi.ErrNotSupported) {
+			e.log().Warn("disable power save not supported; continuing", "err", err)
+			return nil
+		}
+		e.log().Warn("disable power save failed; continuing", "err", err)
+	}
+	return nil
+}
+
+func (e *Executor) disconnectAndConnect(ctx context.Context, ssid string) error {
+	_ = e.Adapter.Disconnect(ctx, e.Device)
+	if err := sleepCtx(ctx, time.Second); err != nil {
+		return err
+	}
+	if ssid == "" {
+		// Reconnect whatever the OS would normally choose.
+		return e.Adapter.ReconnectDevice(ctx, e.Device)
+	}
+	return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout())
+}
+
+func (e *Executor) reconnectAndConnect(ctx context.Context, ssid string) error {
+	if err := e.Adapter.ReconnectDevice(ctx, e.Device); err != nil {
+		return err
+	}
+	if ssid == "" {
+		return nil
+	}
+	if err := sleepCtx(ctx, time.Second); err != nil {
+		return err
+	}
+	return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout())
 }
 
 func (e *Executor) guarded(ctx context.Context, action state.Action, fn func() error) error {

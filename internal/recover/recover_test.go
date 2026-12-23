@@ -3,7 +3,6 @@ package recover
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/logx"
@@ -117,5 +116,3 @@ func TestDisconnectConnectCancelledStillAttemptsConnectRestore(t *testing.T) {
 	cancel()
 	_ = e.Execute(ctx, state.Action{Kind: state.ActionDisconnectConnect, SSID: "A"})
 }
-
-var _ = time.Second
