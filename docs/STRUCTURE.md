@@ -7,7 +7,6 @@
 - .githooks/             # versioned pre-commit + pre-push; enabled by make install
 - .github/
     - workflows/         # CI: vet/test/race/cross/gitleaks/checks; Release
-- assets/                # (currently empty)
 - cmd/
     - wifisentinel/      # CLI entry point + dispatch (~15 lines)
 - dist/                  # (generated) release artifacts + checksums.txt

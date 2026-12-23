@@ -214,7 +214,6 @@ wifisentinel update [--json]
 
 Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- [`assets/`](./assets/) — Static assets directory (currently empty).
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI entry point.
 - [`docs/`](./docs/) — Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
 - [`internal/`](./internal/) — Core packages (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).

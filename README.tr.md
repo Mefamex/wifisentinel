@@ -200,7 +200,6 @@ wifisentinel update [--json]
 
 Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- [`assets/`](./assets/) — Statik varlıklar klasörü (şu an boş).
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI giriş noktası.
 - [`docs/`](./docs/) — Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
 - [`internal/`](./internal/) — Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
