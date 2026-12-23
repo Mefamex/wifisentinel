@@ -73,6 +73,20 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 
 	name := args[0]
 	rest := args[1:]
+	if name == "daemon" {
+		name = "run"
+	}
+	if _, known := argSpecs[name]; known {
+		if wantsHelp(name, rest) {
+			if name == "help" {
+				return a.cmdHelp("")
+			}
+			return a.cmdHelp(name)
+		}
+		if err := checkArgs(name, rest); err != nil {
+			return a.usageError("%v", err)
+		}
+	}
 
 	switch name {
 	case "help":
@@ -89,7 +103,7 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 		return a.cmdStatus(ctx, rest)
 	case "current":
 		return a.cmdCurrent(ctx, rest)
-	case "run", "daemon":
+	case "run":
 		return a.cmdRun(ctx, rest, false)
 	case "once":
 		return a.cmdRun(ctx, rest, true)

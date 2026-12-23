@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -41,10 +42,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 
 	adapter := wifi.New()
 
-	device, _ := adapter.DetectDevice(ctx)
-	if device == "" {
-		device = cfg.Device
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	// First run: no config file yet; run on safe defaults + tell the user.
 	if !configFileExists() {
@@ -150,12 +148,7 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 	}
 
 	adapter := wifi.New()
-	device := cfg.Device
-	if device == "" {
-		if d, err := adapter.DetectDevice(ctx); err == nil {
-			device = d
-		}
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	result, err := probe.Run(ctx, adapter, device, cfg)
 	if err != nil {
@@ -189,7 +182,8 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 func (a *App) cmdCurrent(ctx context.Context, args []string) int {
 	jsonOut := hasFlag(args, "--json")
 	adapter := wifi.New()
-	status, err := adapter.Status(ctx, "")
+	cfg, _, _ := config.Load() // only for the device; a broken file is not fatal here
+	status, err := adapter.Status(ctx, cfg.Device)
 	if err != nil {
 		return a.failf(ExitError, "status: %v", err)
 	}
@@ -274,12 +268,7 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 	}
 
 	adapter := wifi.New()
-	device := cfg.Device
-	if device == "" {
-		if d, err := adapter.DetectDevice(ctx); err == nil {
-			device = d
-		}
-	}
+	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	target := cfg.SSID
 	if target == "" {
@@ -337,13 +326,16 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 		// sorted display
 		sortProfiles(profiles)
 		if jsonOut {
+			if profiles == nil {
+				profiles = []wifi.SavedProfile{} // [] instead of null
+			}
 			return a.emitJSON(profiles)
 		}
 		if len(profiles) == 0 {
 			a.printf("no saved Wi-Fi profiles")
 			return ExitOK
 		}
-		a.printf("%-4s %-32s %-8s %-8s %s", "", "network", "priority", "active", "note")
+		a.printf("%-4s %-32s %-8s %s", "", "network", "priority", "note")
 		for _, p := range profiles {
 			note := ""
 			if p.Metered {
@@ -358,7 +350,7 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 			if p.Active {
 				active = "*"
 			}
-			a.printf("%-4s %-32s %-8d %-8s %s", active, truncate(logx.SafeSSID(p.SSID), 32), p.Priority, "", note)
+			a.printf("%-4s %-32s %-8d %s", active, truncate(logx.SafeSSID(p.SSID), 32), p.Priority, note)
 		}
 		_ = device
 		return ExitOK
@@ -394,43 +386,34 @@ func sortProfiles(profiles []wifi.SavedProfile) {
 }
 
 func truncate(s string, n int) string {
-	if len(s) <= n {
+	r := []rune(s)
+	if len(r) <= n {
 		return s
 	}
-	return s[:n-1] + "…"
+	return string(r[:n-1]) + "…"
 }
 
 func parseInt(s string) (int, error) {
-	var n int
-	_, err := fmt.Sscanf(strings_TrimSpace(s), "%d", &n)
-	if err != nil {
-		return 0, err
-	}
-	return n, nil
-}
-
-func strings_TrimSpace(s string) string { return trimSpace(s) }
-
-func trimSpace(s string) string {
-	start := 0
-	for start < len(s) && (s[start] == ' ' || s[start] == '\t') {
-		start++
-	}
-	end := len(s)
-	for end > start && (s[end-1] == ' ' || s[end-1] == '\t') {
-		end--
-	}
-	return s[start:end]
+	return strconv.Atoi(strings.TrimSpace(s))
 }
 
 func (a *App) cmdLogs(args []string) int {
 	n := 50
 	if v := flagValue(args, "--tail", ""); v != "" {
-		if num, err := parseInt(v); err == nil {
-			n = num
+		num, err := parseInt(v)
+		if err != nil || num < 1 {
+			return a.usageError("--tail needs a whole number above 0, got %q", v)
 		}
-	} else if len(args) > 0 {
-		if num, err := parseInt(args[len(args)-1]); err == nil {
+		n = num
+	} else {
+		for _, arg := range args { // `logs 20`
+			if arg == "--detail" {
+				continue
+			}
+			num, err := parseInt(arg)
+			if err != nil || num < 1 {
+				return a.usageError("logs: unexpected argument %q. Run \"wifisentinel help logs\".", arg)
+			}
 			n = num
 		}
 	}
@@ -529,6 +512,12 @@ func (a *App) cmdOpen(args []string) int {
 	}
 	if target == "" {
 		return a.failf(ExitError, "cannot resolve path")
+	}
+	if _, err := os.Stat(target); errors.Is(err, os.ErrNotExist) {
+		if what == "config" {
+			return a.failf(ExitError, "no config file yet at %s. Create it with: wifisentinel settings init", target)
+		}
+		return a.failf(ExitError, "%s does not exist yet; it is created by the first \"wifisentinel run\"", target)
 	}
 	if err := openPath(target); err != nil {
 		a.printf("path: %s", target)

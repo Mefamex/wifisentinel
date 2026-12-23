@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"runtime"
@@ -22,7 +23,10 @@ type checkResult struct {
 }
 
 func (a *App) cmdDoctor(ctx context.Context, args []string) int {
-	cfg, cfgPath, _ := config.Load()
+	cfg, cfgPath, cfgErr := config.Load()
+	if cfgErr != nil {
+		cfg = config.Default() // the other checks still make sense
+	}
 	var checks []checkResult
 	add := func(status, name, detail, fix string) {
 		checks = append(checks, checkResult{status, name, detail, fix})
@@ -45,8 +49,8 @@ func (a *App) cmdDoctor(ctx context.Context, args []string) int {
 	}
 
 	// Validate current config.
-	if err := cfg.Validate(); err != nil {
-		add("fail", "config validity", firstLine(err.Error()), "wifisentinel settings init --force  (recreates a valid template; inspect first)")
+	if cfgErr != nil {
+		add("fail", "config validity", configProblem(cfgPath, cfgErr), "wifisentinel settings init --force  (recreates a valid template; inspect first)")
 	} else {
 		add("ok", "config validity", "valid", "")
 	}
@@ -85,8 +89,10 @@ func (a *App) cmdDoctor(ctx context.Context, args []string) int {
 	}
 
 	// Device + link.
-	device, err := adapter.DetectDevice(ctx)
-	if err != nil {
+	device, err := wifi.Device(ctx, adapter, cfg.Device)
+	if _, ifErr := net.InterfaceByName(cfg.Device); cfg.Device != "" && ifErr != nil {
+		add("fail", "wireless device", cfg.Device+" (from the device setting) does not exist", "wifisentinel settings set device \"\"   (auto-detect)")
+	} else if err != nil {
 		add("fail", "wireless device", err.Error(), "ensure Wi-Fi hardware is present and enabled")
 	} else {
 		add("ok", "wireless device", device, "")
@@ -205,11 +211,10 @@ func probeWritable(dir string) error {
 	return nil
 }
 
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
-	}
-	return s
+// configProblem renders a config error on one line, without the hint.
+func configProblem(path string, err error) string {
+	msg, _, _ := strings.Cut(friendlyConfigError(path, err.Error()), "\nhint:")
+	return strings.Join(strings.Fields(strings.TrimPrefix(msg, "error: ")), " ")
 }
 
 func lockPath() string {

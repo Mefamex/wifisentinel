@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -45,8 +46,8 @@ func (a *App) cmdHelp(topic string) int {
 	if topic != "" {
 		topic = strings.TrimLeft(topic, "-")
 		for _, c := range commands {
-			if c.name == topic {
-				a.printf("%s — %s\n", c.name, c.summary)
+			if c.name == topic || slices.Contains(c.aliases, topic) {
+				a.printf("%s - %s\n", c.name, c.summary)
 				if len(c.aliases) > 0 {
 					a.printf("aliases: %s\n", strings.Join(c.aliases, ", "))
 				}
@@ -75,7 +76,7 @@ func (a *App) cmdHelp(topic string) int {
 	}
 
 	w := tabwriter.NewWriter(a.ErrOut, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "WiFi Sentinel — keep Wi-Fi connected with careful, bounded recovery.")
+	fmt.Fprintln(w, "WiFi Sentinel - keep Wi-Fi connected with careful, bounded recovery.")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Quick start:")
 	fmt.Fprintln(w, "  wifisentinel doctor\tcheck what is needed")
@@ -125,7 +126,7 @@ func configPathOrEmpty() string {
 
 // cmdShortSummary prints read-only status + hint; it never touches the network.
 func (a *App) cmdShortSummary(ctx context.Context) int {
-	a.printf("WiFi Sentinel — Wi-Fi connection guard, smart recovery and failover.")
+	a.printf("WiFi Sentinel - Wi-Fi connection guard, smart recovery and failover.")
 	a.printf("version %s\n", version())
 
 	if cfg, _, err := loadConfigTolerant(); err != nil {

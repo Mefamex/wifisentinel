@@ -42,6 +42,8 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 
 ## 4. Backlog
 
+- [ ] **DNS/VPN failure is not a Wi-Fi failure:** when DNS fails but the Wi-Fi works, only log it (`docs/ASKED/dns-failure.md`). Seen live: all 13 DNS failures in the logs of 2026-12-12 to 2026-12-18 named the Tailscale DNS server. Needs a check that does not depend on the system DNS. Planned for v0.4.0.
+- [ ] **IPv6-only networks:** no IPv4 address counts as broken, so a working IPv6-only network is reconnected. Planned for v0.4.0.
 - [ ] **Clearer name for `max_retries`:** the old name must keep working in YAML, env and `settings set`. Scan the whole program first (code, `plugin.yaml`, template, presets, docs). Asked for by Mefamex, not urgent (`docs/ASK.md` V8).
 - [ ] **Failover when the network gives no IPv4 address:** today only a lost link or missing internet starts it. Most useful on portal networks, where only DHCP renewals are allowed.
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
@@ -63,6 +65,7 @@ Nothing in progress. Items 1-15 (v0.1.0 to v0.2.0) and the v0.3.0 work are in [`
 
 ## 6. Rejected / Out of Scope
 
+- ~~service, start at login, install command for it~~ never (`docs/ASKED/no-autostart.md`).
 - ~~`modprobe -r`~~ kernel module removal; safety.
 - ~~`reboot`~~ outside scope.
 - ~~automatic BSSID roaming~~ no.

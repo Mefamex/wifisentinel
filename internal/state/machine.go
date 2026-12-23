@@ -122,6 +122,14 @@ func (m *Machine) observe(obs Observation) Decision {
 		return m.decide(m.State(), "warn", "cannot read Wi-Fi details: grant location permission", 60*time.Second, "")
 	}
 
+	// Without a device every action would fail and use up the hourly limit.
+	if obs.NoDevice {
+		m.linkLostAt = time.Time{} // link grace starts when the device appears
+		m.consecutiveOK = 0
+		m.state = Disconnected
+		return m.decide(Disconnected, "warn", "no wireless device found; waiting for one", m.cfg.Interval(), "")
+	}
+
 	wasObserved := m.observed
 	m.observed = true
 
@@ -231,20 +239,14 @@ func (m *Machine) onGrace(obs Observation, at time.Time) (Decision, bool) {
 const linkGrace = 10 * time.Second
 
 func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, connected bool) (Decision, bool) {
-	target := m.cfg.Target(current)
-	// On a backup network the preferred one is not "lost"; shouldFailback
-	// decides when to return.
-	if connected && m.onBackup(current) {
+	// Being on another network than ssid is a choice (of the user, the OS or
+	// failover), not a lost link.
+	if connected {
 		return Decision{}, false
 	}
-	if connected && (target == "" || strings.EqualFold(current, target)) {
-		return Decision{}, false
-	}
-	// With no configured ssid the target is "the currently connected
-	// network". Once the link drops there is no current network, so fall back
-	// to the last network we were connected to instead of waiting forever.
-	if target == "" && !connected {
-		target = m.lastSSID
+	target := m.LostTarget(obs.Visible)
+	if m.cfg.SSID == "" && current != "" {
+		target = current
 	}
 
 	if target == "" {
@@ -254,7 +256,7 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 
 	// The user or the OS may be switching networks right now; connecting at
 	// once would cancel that.
-	if !connected && !obs.Once {
+	if !obs.Once {
 		if left := linkGrace - at.Sub(m.linkLostAt); left > 0 {
 			m.state = Disconnected
 			return m.decide(Disconnected, "warn", "wireless link lost; giving the system time to reconnect", left, ""), true
@@ -263,7 +265,7 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 
 	// The link is gone, so switching cannot interrupt anything. This comes
 	// before the cooldown check: a backup must not wait for the lost network.
-	if m.cfg.FailoverEnabled && obs.Candidate != nil && !connected && m.connectFails > 0 && m.connectFails >= m.cfg.MaxRetries {
+	if m.cfg.FailoverEnabled && obs.Candidate != nil && m.connectFails > 0 && m.connectFails >= m.cfg.MaxRetries {
 		m.addCooldown(target, at)
 		return m.failover(obs.Candidate.SSID, target, at, m.backupHold(target), "failing over to backup network", "target network unavailable"), true
 	}
@@ -279,15 +281,6 @@ func (m *Machine) onLinkLost(obs Observation, at time.Time, current string, conn
 			wait = time.Second
 		}
 		return m.decide(Disconnected, "info", "target network is cooling down", wait, ""), true
-	}
-
-	// Portal-marked networks are handled conservatively even when link/L7
-	// status cannot confirm a captive portal.
-	if m.isPortalNetwork(target, at) || (current != "" && m.isPortalNetwork(current, at)) {
-		if m.cooldownUntilActive(target, at) {
-			m.state = PortalBlocked
-			return m.decide(PortalBlocked, "warn", "portal-marked network; waiting", m.cooldownWait(), ""), true
-		}
 	}
 
 	m.connectFails++
@@ -314,9 +307,12 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 		return m.decide(NoIP, "warn", "associated but no IPv4 address", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "no IPv4 address"}), true
 	}
-	target := m.cfg.Target(current)
-	if m.cfg.SSID == "" && m.onBackup(current) {
-		target = m.failoverFrom // a backup without an address is useless; go back
+	target := current
+	switch {
+	case m.onBackup(current): // a backup without an address is useless; go back
+		target = m.cfg.Target(m.failoverFrom)
+	case m.preferredInRange(obs, at, current):
+		target = m.cfg.SSID
 	}
 	m.connectFails++
 	m.state = Recovering

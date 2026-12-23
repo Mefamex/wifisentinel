@@ -92,4 +92,5 @@ type Observation struct {
 	RSSIDBM   int      // current RSSI; 0 = unknown
 	Resumed   bool     // first reading after the computer slept
 	Once      bool     // single run: there is no later cycle to wait for
+	NoDevice  bool     // no wireless device exists right now
 }

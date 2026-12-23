@@ -79,7 +79,6 @@
 1. **Windows:** `wifisentinel_*_windows_*.zip`, extract, double-click `wifisentinel.cmd`. SmartScreen: `More info` → `Run anyway`.
 2. **macOS:** `wifisentinel_*_darwin_*.tar.gz`, extract; right-click `wifisentinel.command` → `Open`, or `xattr -d com.apple.quarantine`. `chmod +x`. 
 3. **Linux:** `wifisentinel_*_linux_*.tar.gz`, extract; `chmod +x wifisentinel-launcher.sh wifisentinel`; double-click `wifisentinel.desktop`, or `./wifisentinel-launcher.sh`. `Allow launching`. 
-   Start at login (Linux, no root): copy the binary to `~/.local/bin/` and [`wifisentinel.service`](./packaging/systemd/wifisentinel.service) to `~/.config/systemd/user/`, then run `systemctl --user enable --now wifisentinel`.
 4. No args → read-only summary. `wifisentinel doctor`, `wifisentinel run [--replace]`. Double-click launchers use `run --replace` to gracefully replace any active instance. `settings init`, `settings set`, `settings preset`.
 
 ### 4.2 Developers
@@ -194,7 +193,6 @@ Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 - [`docs/`](./docs/) `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`
 - [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `update`, `buildinfo`
 - [`launchers/`](./launchers/) windows `.cmd`, darwin `.command`, linux `.desktop`+sh
-- [`packaging/`](./packaging/) `packaging/systemd/wifisentinel.service`
 - [`scripts/`](./scripts/) `check.sh`, `check-leaks.sh`
 - [`tools/build/`](./tools/build/)
 - [`plugin.yaml`](./plugin.yaml), [`.goreleaser.yaml`](./.goreleaser.yaml), [`Makefile`](./Makefile)

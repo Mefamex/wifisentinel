@@ -14,7 +14,7 @@ func Render(cfg Config) string {
 	var b strings.Builder
 
 	b.WriteString(`# =============================================================================
-# WiFi Sentinel — configuration
+# WiFi Sentinel - configuration
 #
 # This file is parsed as YAML and is never executed as a shell script.
 # Precedence: environment (WIFISENTINEL_*) > this file > built-in defaults.
@@ -26,13 +26,14 @@ func Render(cfg Config) string {
 #   Travel / multiple     : ssid: "", failover_enabled: true, cooldown_sec: 600
 #   Aggressive recovery   : interval_sec: 5, offline_limit: 2, max_retries: 5
 #
-# Tip: run "wifisentinel settings" for an interactive wizard instead of
+# Tip: "wifisentinel settings set <key> <value>" changes one setting without
 # editing this file by hand.
 # =============================================================================
 
 # --- 1. TARGET NETWORK ---------------------------------------------------
 # Leave ssid empty to stay loyal to whatever network is currently connected.
-# Set it to a network name to make that network the primary target.
+# Set it to a network name to make that network the primary target. Another
+# network you join yourself is kept as long as it has internet.
 # Env: WIFISENTINEL_SSID
 `)
 	fmt.Fprintf(&b, "ssid: %s\n\n", yamlString(cfg.SSID))

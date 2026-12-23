@@ -284,7 +284,7 @@ func (a *windowsAdapter) VisibleSSIDs(ctx context.Context, device string) ([]str
 	if err != nil {
 		return nil, err
 	}
-	var ssids []string
+	ssids := []string{} // not nil: an empty scan is a known result
 	seen := map[string]bool{}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)

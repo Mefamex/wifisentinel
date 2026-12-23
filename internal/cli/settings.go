@@ -16,7 +16,10 @@ func (a *App) cmdSettings(ctx context.Context, args []string) int {
 	if len(args) > 0 {
 		sub = args[0]
 	}
-	rest := args[1:]
+	var rest []string
+	if len(args) > 0 {
+		rest = args[1:]
+	}
 	if len(args) > 0 && strings.HasPrefix(args[0], "--") {
 		// hidden back-compat aliases
 		switch args[0] {
@@ -182,7 +185,7 @@ func (a *App) cmdSettingsSet(args []string) int {
 
 	after := currentValue(cfg, key)
 	if after == "" {
-		after = value
+		after = "(unset)"
 	}
 	a.printf("%s: %s -> %s (saved to %s)", key, prev, after, path)
 	return ExitOK
@@ -282,7 +285,9 @@ func (a *App) cmdSettingsPreset(args []string) int {
 
 	cfg, path, err = config.Load()
 	if err != nil {
-		cfg = config.Default()
+		// Saving now would replace the user's file with defaults.
+		printConfigError(a, path, err)
+		return ExitUsage
 	}
 	if path == "" {
 		if p, pErr := config.DefaultPath(); pErr == nil {

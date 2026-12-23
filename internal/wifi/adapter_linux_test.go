@@ -161,3 +161,31 @@ func TestRenewDHCPLeavesARunningConnectAlone(t *testing.T) {
 		t.Fatalf("interfered with NetworkManager: %s", s)
 	}
 }
+
+// iw prints every byte outside printable ASCII as \xNN.
+func TestParseIWLinkDecodesEscapedNames(t *testing.T) {
+	for printed, want := range map[string]string{
+		`Kafe\xc3\xa7i`:      "Kafeçi",
+		`\xc4\xb0stanbul Ev`: "İstanbul Ev",
+		`\x20padded\x20`:     " padded ",
+		`C:\x5cxc3`:          `C:\xc3`,
+		`half \xc`:           `half \xc`,
+		`not hex \xzz`:       `not hex \xzz`,
+		`old iw: Kafeçi`:     "old iw: Kafeçi",
+	} {
+		var st LinkStatus
+		parseIWLink("Connected to aa:bb:cc:dd:ee:ff (on wlan0)\n\tSSID: "+printed+"\n", &st)
+		if st.SSID != want {
+			t.Errorf("SSID %s = %q, want %q", printed, st.SSID, want)
+		}
+	}
+}
+
+// An empty scan means "nothing in range"; nil would mean "unknown".
+func TestEmptyScanIsNotUnknown(t *testing.T) {
+	fakeTools(t, "30 (disconnected)", "exit 1")
+	got, err := (&linuxAdapter{}).VisibleSSIDs(context.Background(), "wifitest0")
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("got %#v, %v; want an empty, non-nil list", got, err)
+	}
+}
