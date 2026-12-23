@@ -16,8 +16,10 @@ func (m *Machine) onDNSOnly(obs Observation) (Decision, bool) {
 		return Decision{}, false
 	}
 	m.offline = 0
-	m.state = L7Degraded
-	return m.decide(L7Degraded, "warn", "DNS/VPN failure; Wi-Fi is working, skipping recovery", m.cfg.Interval(), ""), true
+	if m.state != PortalBlocked {
+		m.state = L7Degraded
+	}
+	return m.decide(m.state, "warn", "DNS/VPN failure; Wi-Fi is working, skipping recovery", m.cfg.Interval(), ""), true
 }
 
 // onL7Failure handles dead or DNS-broken internet on an otherwise connected,

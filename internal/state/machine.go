@@ -312,6 +312,7 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 	}
 	if m.cfg.FailoverEnabled && obs.Candidate != nil && m.connectFails > 0 && m.connectFails >= m.cfg.MaxRetries {
 		m.connectFails = 0
+		m.l3Fails = 0
 		m.addCooldown(current, at)
 		return m.failover(obs.Candidate.SSID, current, at, m.backupHold(current),
 			"no IP address after recovery; trying backup network", "no IP address"), true

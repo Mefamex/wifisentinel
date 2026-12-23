@@ -140,3 +140,26 @@ func TestDNSOnlyFollowedByRealOutageTriggersRecovery(t *testing.T) {
 		t.Fatalf("second dead poll = %+v, want recovering with renew_dhcp", d)
 	}
 }
+
+func TestDNSOnlyPreservesPortalBlockedState(t *testing.T) {
+	cfg := config.Default()
+	m := New(cfg)
+	at := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+	if d := m.Observe(dnsObs("Cafe", probe.KindPortal, at, nil)); d.State != PortalGrace {
+		t.Fatalf("first portal state = %s, want %s", d.State, PortalGrace)
+	}
+	at = at.Add(cfg.PortalGrace() + time.Second)
+	if d := m.Observe(dnsObs("Cafe", probe.KindPortal, at, nil)); d.State != PortalBlocked {
+		t.Fatalf("portal state after grace = %s, want %s", d.State, PortalBlocked)
+	}
+
+	at = at.Add(cfg.Interval())
+	d := m.Observe(dnsObs("Cafe", probe.KindDNSOnly, at, nil))
+	if d.State != PortalBlocked || m.State() != PortalBlocked {
+		t.Fatalf("after dns_only: decision=%s machine=%s, want %s", d.State, m.State(), PortalBlocked)
+	}
+	if len(d.Actions) != 0 {
+		t.Fatalf("after dns_only: actions = %+v, want none", d.Actions)
+	}
+}

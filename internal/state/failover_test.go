@@ -234,6 +234,9 @@ func TestNoIPSwitchesToBackupAndReturnsHome(t *testing.T) {
 	if d.State != Failover || len(d.Actions) != 1 || d.Actions[0].Kind != ActionFailover || d.Actions[0].SSID != "Backup" {
 		t.Fatalf("want failover to Backup after max_retries, got %+v", d)
 	}
+	if m.l3Fails != 0 {
+		t.Fatalf("l3Fails = %d after failover, want 0", m.l3Fails)
+	}
 	switched := at
 
 	// Restart must keep failoverFrom so failback returns to Home.

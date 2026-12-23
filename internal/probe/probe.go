@@ -34,7 +34,12 @@ const directIPTimeout = 2 * time.Second
 // directIPTargets are two independent public endpoints probed over raw TCP
 // without DNS or HTTP proxies. One reachable target proves the Wi-Fi link and
 // routing work.
-var directIPTargets = []string{"1.1.1.1:443", "8.8.8.8:443"}
+var directIPTargets = []string{
+	"1.1.1.1:443",
+	"8.8.8.8:443",
+	"[2606:4700:4700::1111]:443",
+	"[2001:4860:4860::8888]:443",
+}
 
 // Seams for hermetic unit tests; production uses standard library defaults.
 var (
@@ -219,7 +224,7 @@ func KeepAlive(ctx context.Context, cfg config.Config) error {
 	if len(cfg.Probes) == 0 {
 		return fmt.Errorf("no probes configured")
 	}
-	l7 := ProbeURLs(ctx, cfg.Probes[:1], cfg.HTTPTimeout())
+	l7 := probeURLsFn(ctx, cfg.Probes[:1], cfg.HTTPTimeout())
 	if l7.Kind == KindOK {
 		return nil
 	}
