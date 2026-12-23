@@ -211,7 +211,7 @@ func eventText(msg string, v values) string {
 		return "Wi-Fi connection lost; giving the system time to reconnect"
 	case "connecting to target network":
 		return "Reconnecting"
-	case "associated but no IPv4 address":
+	case "associated but no IP address", "associated but no IPv4 address":
 		return "Connected, but no IP address"
 	case "recovery action done":
 		v.take("reason")

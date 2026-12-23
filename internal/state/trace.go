@@ -10,7 +10,7 @@ import (
 type Trace struct {
 	State         State
 	Offline       int // failed internet checks in a row
-	NoIP          int // checks without an IPv4 address in a row
+	NoIP          int // checks without an IP address in a row
 	L7Recover     int // internet recovery attempts
 	ConnectFails  int
 	ConsecutiveOK int

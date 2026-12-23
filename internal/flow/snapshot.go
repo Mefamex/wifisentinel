@@ -88,6 +88,7 @@ func BuildSnapshot(cfg config.Config, m *state.Machine, at time.Time, status wif
 			CurrentSSID:             logx.SafeSSID(current),
 			RSSIDBM:                 status.RSSIDBM,
 			IPv4:                    status.IPv4,
+			IPv6:                    status.IPv6,
 			Gateway:                 status.Gateway,
 			InterfaceUp:             status.InterfaceUp,
 			RadioOn:                 status.RadioOn,

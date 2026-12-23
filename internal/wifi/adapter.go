@@ -21,6 +21,7 @@ type LinkStatus struct {
 	BSSID            string `json:"bssid"`
 	RSSIDBM          int    `json:"rssi_dbm"`
 	IPv4             string `json:"ipv4"`
+	IPv6             string `json:"ipv6,omitempty"`
 	Gateway          string `json:"gateway"`
 	InterfaceUp      bool   `json:"interface_up"`
 	RadioOn          bool   `json:"radio_on"`
@@ -29,7 +30,12 @@ type LinkStatus struct {
 	PermissionDenied bool   `json:"permission_denied"`
 	Metered          bool   `json:"metered"`
 	L2Link           string `json:"l2_link"` // link-layer status (ok, no_device, permission_denied, error)
-	L3IP             string `json:"l3_ip"`   // IPv4 address availability (ok, no_ip, error)
+	L3IP             string `json:"l3_ip"`   // IP address availability (ok, no_ip, error)
+}
+
+// HasIP reports whether the interface has a usable IPv4 or global IPv6 address.
+func (s LinkStatus) HasIP() bool {
+	return s.IPv4 != "" || s.IPv6 != ""
 }
 
 // SavedProfile is a known Wi-Fi network.

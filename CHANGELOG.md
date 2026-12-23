@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **New (L3) :** IPv6-only Wi-Fi networks are now supported. L3 checks treat either a usable IPv4 address or a global unicast IPv6 address (excluding loopback and link-local `fe80::/10`) as healthy, so working IPv6-only networks are no longer misclassified as `no_ip` and reconnected. `ipv6` is included in status/probe JSON when present while keeping `ipv4` unchanged.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

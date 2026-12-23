@@ -304,8 +304,8 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 	m.l3Fails++
 	if m.l3Fails <= m.cfg.OfflineLimit {
 		m.state = NoIP
-		return m.decide(NoIP, "warn", "associated but no IPv4 address", m.cfg.Interval(), "renew_dhcp",
-			Action{Kind: ActionRenewDHCP, Reason: "no IPv4 address"}), true
+		return m.decide(NoIP, "warn", "associated but no IP address", m.cfg.Interval(), "renew_dhcp",
+			Action{Kind: ActionRenewDHCP, Reason: "no IP address"}), true
 	}
 	target := current
 	switch {

@@ -131,10 +131,15 @@ func (a *App) cmdDoctor(ctx context.Context, args []string) int {
 		add("warn", "associated", "not associated with a Wi-Fi network", "connect once manually, or let wifisentinel connect a saved network")
 	}
 
-	if status.IPv4 != "" {
-		add("ok", "IPv4 address", "present", "")
-	} else {
-		add("warn", "IPv4 address", "no IPv4 address yet", "check DHCP; wait a moment; on a portal, finish login")
+	switch {
+	case status.IPv4 != "" && status.IPv6 != "":
+		add("ok", "IP address", "IPv4 and IPv6 present", "")
+	case status.IPv4 != "":
+		add("ok", "IP address", "IPv4 present", "")
+	case status.IPv6 != "":
+		add("ok", "IP address", "IPv6 present (IPv6-only)", "")
+	default:
+		add("warn", "IP address", "no IPv4 or global IPv6 address yet", "check DHCP/SLAAC; wait a moment; on a portal, finish login")
 	}
 	if status.Gateway != "" {
 		add("ok", "gateway", "present", "")
@@ -143,7 +148,7 @@ func (a *App) cmdDoctor(ctx context.Context, args []string) int {
 	}
 
 	// L7.
-	if status.Connected && status.IPv4 != "" {
+	if status.Connected && status.HasIP() {
 		pres, _ := probe.Run(ctx, adapter, device, cfg)
 		if pres.Layers.L7DNS == "ok" {
 			add("ok", "DNS", "resolution works", "")

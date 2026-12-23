@@ -30,7 +30,7 @@ Only from a backup that failover chose.
 
 Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and doubles the hold time too.
 
-If the backup gives no IPv4 address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.
+If the backup gives no IP address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.
 
 ## Selection order
 `priority` (user order) → OS `autoconnect-priority` → stable name.

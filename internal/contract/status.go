@@ -15,6 +15,7 @@ type Details struct {
 	CurrentSSID             string         `json:"current_ssid"`
 	RSSIDBM                 int            `json:"rssi_dbm"`
 	IPv4                    string         `json:"ipv4"`
+	IPv6                    string         `json:"ipv6,omitempty"`
 	Gateway                 string         `json:"gateway"`
 	InterfaceUp             bool           `json:"interface_up"`
 	RadioOn                 bool           `json:"radio_on"`

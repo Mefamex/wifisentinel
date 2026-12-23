@@ -78,7 +78,7 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 	}
 
 	if res.L2OK {
-		if status.IPv4 != "" {
+		if status.HasIP() {
 			res.Layers.L3IP = "ok"
 			res.L3OK = true
 		} else {
