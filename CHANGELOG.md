@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Changed (important) :** when DNS resolution fails but direct IP reachability (`1.1.1.1:443` / `8.8.8.8:443`) succeeds, WiFi Sentinel now treats it as a DNS/VPN problem (`dns_only`), logs a warning, and skips Wi-Fi recovery and failover instead of cutting a working Wi-Fi connection. When direct IP reachability also fails, full recovery runs as before.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

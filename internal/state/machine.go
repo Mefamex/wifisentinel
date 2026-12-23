@@ -174,6 +174,9 @@ func (m *Machine) observe(obs Observation) Decision {
 	if d, ok := m.onNoIP(obs, at, current); ok {
 		return d
 	}
+	if d, ok := m.onDNSOnly(obs); ok {
+		return d
+	}
 	return m.onL7Failure(obs, at, current)
 }
 

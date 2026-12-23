@@ -4,7 +4,21 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Mefamex/wifisentinel/internal/probe"
 )
+
+// onDNSOnly handles a DNS/VPN failure where direct IP reachability confirms
+// the Wi-Fi link and internet path still work. Log the problem and leave the
+// Wi-Fi untouched (docs/ASKED/dns-failure.md).
+func (m *Machine) onDNSOnly(obs Observation) (Decision, bool) {
+	if obs.L7 != probe.KindDNSOnly {
+		return Decision{}, false
+	}
+	m.offline = 0
+	m.state = L7Degraded
+	return m.decide(L7Degraded, "warn", "DNS/VPN failure; Wi-Fi is working, skipping recovery", m.cfg.Interval(), ""), true
+}
 
 // onL7Failure handles dead or DNS-broken internet on an otherwise connected,
 // IP-bearing, non-portal network.

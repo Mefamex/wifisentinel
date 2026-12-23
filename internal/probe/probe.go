@@ -23,7 +23,28 @@ const (
 	KindPortal  Kind = "portal"
 	KindDead    Kind = "dead"
 	KindDNSDead Kind = "dns_dead"
+	KindDNSOnly Kind = "dns_only"
 	KindSkipped Kind = "skipped"
+)
+
+// directIPTimeout bounds the direct-IP reachability probe run after a DNS
+// failure to distinguish a broken resolver/VPN from a dead Wi-Fi link.
+const directIPTimeout = 2 * time.Second
+
+// directIPTargets are two independent public endpoints probed over raw TCP
+// without DNS or HTTP proxies. One reachable target proves the Wi-Fi link and
+// routing work.
+var directIPTargets = []string{"1.1.1.1:443", "8.8.8.8:443"}
+
+// Seams for hermetic unit tests; production uses standard library defaults.
+var (
+	lookupHostFn = func(ctx context.Context, host string) ([]string, error) {
+		return net.DefaultResolver.LookupHost(ctx, host)
+	}
+	directDialFn = func(ctx context.Context, network, address string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, address)
+	}
+	probeURLsFn = ProbeURLs
 )
 
 // L7Result describes the internet reachability check.
@@ -101,7 +122,11 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 	lookups, err := checkDNS(ctx, cfg.Probes, cfg.DNSTimeout())
 	res.Lookups = lookups
 	if err != nil {
-		res.L7 = L7Result{Kind: KindDNSDead, Err: err.Error(), Detail: "DNS resolution failed"}
+		if checkDirectIP(ctx, directIPBudget(cfg)) {
+			res.L7 = L7Result{Kind: KindDNSOnly, Err: err.Error(), Detail: "DNS resolution failed; direct IP reachable"}
+		} else {
+			res.L7 = L7Result{Kind: KindDNSDead, Err: err.Error(), Detail: "DNS resolution failed"}
+		}
 		res.Layers.L7DNS = "dead"
 		res.Layers.L7HTTP = "skipped"
 		res.DurationMS = time.Since(start).Milliseconds()
@@ -109,7 +134,13 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 	}
 	res.Layers.L7DNS = "ok"
 
-	l7 := ProbeURLs(ctx, cfg.Probes, cfg.HTTPTimeout())
+	l7 := probeURLsFn(ctx, cfg.Probes, cfg.HTTPTimeout())
+	if l7.Kind == KindDead && allAttemptsFailedAtDNS(l7.Attempts) {
+		if checkDirectIP(ctx, directIPBudget(cfg)) {
+			l7.Kind = KindDNSOnly
+			l7.Detail = "DNS resolution failed; direct IP reachable"
+		}
+	}
 	res.L7 = l7
 	switch l7.Kind {
 	case KindOK:
@@ -118,6 +149,9 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 		res.Layers.L7HTTP = "portal"
 	case KindDead:
 		res.Layers.L7HTTP = "dead"
+	case KindDNSOnly:
+		res.Layers.L7DNS = "dead"
+		res.Layers.L7HTTP = "skipped"
 	default:
 		res.Layers.L7HTTP = string(l7.Kind)
 	}
@@ -148,7 +182,7 @@ func checkDNS(ctx context.Context, probes []string, timeout time.Duration) (look
 		}
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		start := time.Now()
-		_, err := net.DefaultResolver.LookupHost(ctx, host)
+		_, err := lookupHostFn(ctx, host)
 		cancel()
 		lookups = append(lookups, Lookup{Host: host, Took: time.Since(start), Error: ErrorCode(err), Server: DNSServer(err)})
 		if err == nil {
@@ -193,4 +227,58 @@ func KeepAlive(ctx context.Context, cfg config.Config) error {
 		return errors.New(l7.Err)
 	}
 	return fmt.Errorf("probe returned %s", l7.Kind)
+}
+
+func directIPBudget(cfg config.Config) time.Duration {
+	d := directIPTimeout
+	if httpTimeout := cfg.HTTPTimeout(); httpTimeout > 0 && httpTimeout < d {
+		d = httpTimeout
+	}
+	return d
+}
+
+// checkDirectIP dials directIPTargets in parallel over raw TCP (no DNS, no
+// proxy) and returns true as soon as any target completes a handshake.
+func checkDirectIP(ctx context.Context, timeout time.Duration) bool {
+	if ctx.Err() != nil || len(directIPTargets) == 0 {
+		return false
+	}
+	if timeout <= 0 {
+		timeout = directIPTimeout
+	}
+	dialCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	dial := directDialFn
+	results := make(chan bool, len(directIPTargets))
+	for _, target := range directIPTargets {
+		go func(addr string) {
+			conn, err := dial(dialCtx, "tcp", addr)
+			if err == nil {
+				_ = conn.Close()
+				results <- true
+				return
+			}
+			results <- false
+		}(target)
+	}
+	for range directIPTargets {
+		if <-results {
+			cancel()
+			return true
+		}
+	}
+	return false
+}
+
+func allAttemptsFailedAtDNS(attempts []Attempt) bool {
+	if len(attempts) == 0 {
+		return false
+	}
+	for _, a := range attempts {
+		if a.Failed != StageDNS {
+			return false
+		}
+	}
+	return true
 }

@@ -3,6 +3,9 @@ package probe
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,5 +66,209 @@ func TestRunPopulatesLinkLayerFields(t *testing.T) {
 	}
 	if res.Link.L3IP != "no_ip" || res.Layers.L3IP != "no_ip" {
 		t.Fatalf("L3IP link=%q layers=%q, want no_ip", res.Link.L3IP, res.Layers.L3IP)
+	}
+}
+
+func stubProbeSeams(t *testing.T,
+	lookup func(context.Context, string) ([]string, error),
+	dial func(context.Context, string, string) (net.Conn, error),
+	urls func(context.Context, []string, time.Duration) L7Result,
+) {
+	t.Helper()
+	origLookup, origDial, origURLs := lookupHostFn, directDialFn, probeURLsFn
+	if lookup != nil {
+		lookupHostFn = lookup
+	}
+	if dial != nil {
+		directDialFn = dial
+	}
+	if urls != nil {
+		probeURLsFn = urls
+	}
+	t.Cleanup(func() {
+		lookupHostFn, directDialFn, probeURLsFn = origLookup, origDial, origURLs
+	})
+}
+
+func fakePipeConn() net.Conn {
+	c1, c2 := net.Pipe()
+	_ = c2.Close()
+	return c1
+}
+
+func TestRunDNSOnlyWhenDirectIPReachable(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", Connected: true, IPv4: "192.168.1.50"})
+
+	var dialCalls atomic.Int32
+	stubProbeSeams(t,
+		func(context.Context, string) ([]string, error) {
+			return nil, &net.DNSError{Err: "i/o timeout", Name: "www.gstatic.com", Server: "100.100.100.100:53", IsTimeout: true}
+		},
+		func(_ context.Context, network, _ string) (net.Conn, error) {
+			if network != "tcp" {
+				t.Errorf("direct dial network = %q, want tcp", network)
+			}
+			dialCalls.Add(1)
+			return fakePipeConn(), nil
+		},
+		nil,
+	)
+
+	cfg := config.Default()
+	cfg.Probes = []string{"https://www.gstatic.com/generate_204"}
+	res, err := Run(context.Background(), mock, "wlan0", cfg)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.L7.Kind != KindDNSOnly {
+		t.Fatalf("L7.Kind = %q, want %q (res=%+v)", res.L7.Kind, KindDNSOnly, res)
+	}
+	if res.Layers.L7DNS != "dead" || res.Layers.L7HTTP != "skipped" {
+		t.Fatalf("layers = %+v, want l7_dns=dead l7_http=skipped", res.Layers)
+	}
+	if dialCalls.Load() == 0 {
+		t.Fatal("expected direct-IP dial check to run after DNS failure")
+	}
+}
+
+func TestRunDNSDeadWhenDirectIPFails(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", Connected: true, IPv4: "192.168.1.50"})
+
+	stubProbeSeams(t,
+		func(context.Context, string) ([]string, error) {
+			return nil, &net.DNSError{Err: "i/o timeout", Name: "www.gstatic.com", IsTimeout: true}
+		},
+		func(context.Context, string, string) (net.Conn, error) {
+			return nil, errors.New("network is unreachable")
+		},
+		nil,
+	)
+
+	cfg := config.Default()
+	cfg.Probes = []string{"https://www.gstatic.com/generate_204"}
+	res, err := Run(context.Background(), mock, "wlan0", cfg)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.L7.Kind != KindDNSDead {
+		t.Fatalf("L7.Kind = %q, want %q (res=%+v)", res.L7.Kind, KindDNSDead, res)
+	}
+	if res.Layers.L7DNS != "dead" || res.Layers.L7HTTP != "skipped" {
+		t.Fatalf("layers = %+v, want l7_dns=dead l7_http=skipped", res.Layers)
+	}
+}
+
+func TestRunProbeURLsAllDNSStageChecksDirectIP(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", Connected: true, IPv4: "192.168.1.50"})
+	cfg := config.Default()
+	cfg.Probes = []string{"https://www.gstatic.com/generate_204"}
+
+	dnsAttempts := L7Result{
+		Kind: KindDead,
+		URL:  "https://www.gstatic.com/generate_204",
+		Err:  "lookup www.gstatic.com: i/o timeout",
+		Attempts: []Attempt{
+			{Host: "www.gstatic.com", Scheme: "https", Kind: KindDead, Failed: StageDNS, Error: "timeout"},
+		},
+	}
+
+	t.Run("direct IP succeeds -> KindDNSOnly", func(t *testing.T) {
+		stubProbeSeams(t,
+			func(context.Context, string) ([]string, error) { return []string{"142.250.0.1"}, nil },
+			func(context.Context, string, string) (net.Conn, error) { return fakePipeConn(), nil },
+			func(context.Context, []string, time.Duration) L7Result { return dnsAttempts },
+		)
+		res, err := Run(context.Background(), mock, "wlan0", cfg)
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if res.L7.Kind != KindDNSOnly {
+			t.Fatalf("L7.Kind = %q, want %q", res.L7.Kind, KindDNSOnly)
+		}
+		if res.Layers.L7DNS != "dead" || res.Layers.L7HTTP != "skipped" {
+			t.Fatalf("layers = %+v, want l7_dns=dead l7_http=skipped", res.Layers)
+		}
+	})
+
+	t.Run("direct IP fails -> KindDead", func(t *testing.T) {
+		stubProbeSeams(t,
+			func(context.Context, string) ([]string, error) { return []string{"142.250.0.1"}, nil },
+			func(context.Context, string, string) (net.Conn, error) { return nil, errors.New("timeout") },
+			func(context.Context, []string, time.Duration) L7Result { return dnsAttempts },
+		)
+		res, err := Run(context.Background(), mock, "wlan0", cfg)
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if res.L7.Kind != KindDead {
+			t.Fatalf("L7.Kind = %q, want %q", res.L7.Kind, KindDead)
+		}
+		if res.Layers.L7HTTP != "dead" {
+			t.Fatalf("layers = %+v, want l7_http=dead", res.Layers)
+		}
+	})
+}
+
+func TestRunNonDNSFailureSkipsDirectIP(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{Device: "wlan0", SSID: "Home", Connected: true, IPv4: "192.168.1.50"})
+	cfg := config.Default()
+	cfg.Probes = []string{"https://www.gstatic.com/generate_204"}
+
+	var dialCalls atomic.Int32
+	stubProbeSeams(t,
+		func(context.Context, string) ([]string, error) { return []string{"142.250.0.1"}, nil },
+		func(context.Context, string, string) (net.Conn, error) {
+			dialCalls.Add(1)
+			return fakePipeConn(), nil
+		},
+		func(context.Context, []string, time.Duration) L7Result {
+			return L7Result{
+				Kind: KindDead,
+				Err:  "connection refused",
+				Attempts: []Attempt{
+					{Host: "www.gstatic.com", Scheme: "https", Kind: KindDead, Failed: StageTCP, Error: "refused"},
+				},
+			}
+		},
+	)
+
+	res, err := Run(context.Background(), mock, "wlan0", cfg)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.L7.Kind != KindDead {
+		t.Fatalf("L7.Kind = %q, want %q", res.L7.Kind, KindDead)
+	}
+	if dialCalls.Load() != 0 {
+		t.Fatalf("directDialFn called %d times on TCP failure, want 0", dialCalls.Load())
+	}
+}
+
+func TestCheckDirectIPFirstSuccessCancelsSlowTarget(t *testing.T) {
+	slowCanceled := make(chan struct{})
+	stubProbeSeams(t, nil, func(ctx context.Context, _, addr string) (net.Conn, error) {
+		if addr == directIPTargets[0] {
+			<-ctx.Done()
+			close(slowCanceled)
+			return nil, ctx.Err()
+		}
+		return fakePipeConn(), nil
+	}, nil)
+
+	start := time.Now()
+	if !checkDirectIP(context.Background(), 2*time.Second) {
+		t.Fatal("checkDirectIP = false, want true when second target succeeds")
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Fatalf("checkDirectIP waited %v instead of returning on first success", elapsed)
+	}
+	select {
+	case <-slowCanceled:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("slow dial was not canceled after first success")
 	}
 }

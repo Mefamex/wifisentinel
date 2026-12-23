@@ -367,7 +367,7 @@ func shortCause(l7, detail string) string {
 			break
 		}
 	}
-	if l7 == "dns_dead" {
+	if l7 == "dns_dead" || l7 == "dns_only" {
 		return "DNS: " + cause
 	}
 	return cause
