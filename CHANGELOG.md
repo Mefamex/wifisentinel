@@ -20,6 +20,9 @@
 - **Fix (Windows diagnostics) :** `probe.ErrorCode` also maps `WSAECONNABORTED` (10053) to `reset` and `WSAETIMEDOUT` (10060) to `timeout`.
 - **New (L3) :** IPv6-only Wi-Fi networks are now supported. L3 checks treat either a usable IPv4 address or a global unicast IPv6 address (excluding loopback and link-local `fe80::/10`) as healthy, so working IPv6-only networks are no longer misclassified as `no_ip` and reconnected. `ipv6` is included in status/probe JSON when present while keeping `ipv4` unchanged.
 - **New (failover) :** failover now also triggers when a connected network fails to obtain an IP address. On normal networks it switches to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts; on portal-marked networks it switches after a DHCP renewal fails to produce an address when `portal_failover_enabled` is enabled, keeping portal safety invariants intact when disabled.
+- **Fix (update) :** `update` / `version --check` no longer follows 3xx captive-portal redirects, excludes pre-release tags from update notifications as intended, and avoids mutating global URL state when `WIFISENTINEL_UPDATE_URL` is set.
+- **Fix (config) :** updating a list setting in a config file that uses block-style YAML lists no longer leaves orphaned list items behind.
+- **Fix (open) :** `open` rejects empty paths and paths with control characters, and neutralizes flag-like target names before invoking the OS file manager.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

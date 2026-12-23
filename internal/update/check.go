@@ -59,8 +59,9 @@ type Result struct {
 // `cacheDir` is typically `<state_dir>`. Errors are returned in Result.Error,
 // not as a Go error, so callers can fail silently.
 func Check(ctx context.Context, current, cacheDir string, force bool, version string) Result {
+	releasesURL := ReleasesURL
 	if env := strings.TrimSpace(os.Getenv("WIFISENTINEL_UPDATE_URL")); env != "" {
-		ReleasesURL = env
+		releasesURL = env
 	}
 
 	result := Result{Current: current}
@@ -83,7 +84,7 @@ func Check(ctx context.Context, current, cacheDir string, force bool, version st
 	fetchCtx, cancel := context.WithTimeout(ctx, httpTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, ReleasesURL, nil)
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, releasesURL, nil)
 	if err != nil {
 		result.Error = err.Error()
 		saveCache(cachePath, cache{CheckedAt: time.Now(), Latest: cached.Latest, URL: cached.URL})
@@ -92,7 +93,12 @@ func Check(ctx context.Context, current, cacheDir string, force bool, version st
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "wifisentinel/"+version)
 
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		result.Error = err.Error()
 		saveCache(cachePath, cache{CheckedAt: time.Now(), Latest: cached.Latest, URL: cached.URL})
@@ -140,7 +146,7 @@ func Check(ctx context.Context, current, cacheDir string, force bool, version st
 	latest := normalizeTag(release.TagName)
 	url := release.HTMLURL
 	if url == "" {
-		url = strings.TrimSuffix(ReleasesURL, "/releases/latest") + "/releases/tag/" + release.TagName
+		url = strings.TrimSuffix(releasesURL, "/releases/latest") + "/releases/tag/" + release.TagName
 	}
 
 	result.Latest = latest
@@ -174,16 +180,16 @@ func normalizeTag(tag string) string {
 func semverLess(current, latest string) bool {
 	curParts, curPre := parseSemver(current)
 	latParts, latPre := parseSemver(latest)
+	if latPre {
+		return false
+	}
 	for i := 0; i < 3; i++ {
 		if curParts[i] != latParts[i] {
 			return curParts[i] < latParts[i]
 		}
 	}
-	// Same numeric version: release > pre-release; pre-releases not reported.
-	if curPre && !latPre {
-		return true
-	}
-	return false
+	// Same numeric version: release > pre-release.
+	return curPre
 }
 
 func parseSemver(v string) ([3]int, bool) {
@@ -209,7 +215,10 @@ func parseSemver(v string) ([3]int, bool) {
 func FetchLatest(ctx context.Context) (Release, error) {
 	fetchCtx, cancel := context.WithTimeout(ctx, httpTimeout)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(fetchCtx, http.MethodGet, ReleasesURL, nil)
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, ReleasesURL, nil)
+	if err != nil {
+		return Release{}, err
+	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "wifisentinel")
 	resp, err := http.DefaultClient.Do(req)
@@ -217,7 +226,10 @@ func FetchLatest(ctx context.Context) (Release, error) {
 		return Release{}, err
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	if err != nil {
+		return Release{}, err
+	}
 	var r Release
 	if err := json.Unmarshal(body, &r); err != nil {
 		return Release{}, err

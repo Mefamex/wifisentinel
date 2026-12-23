@@ -534,7 +534,7 @@ func (a *App) cmdOpen(args []string) int {
 	return ExitOK
 }
 
-func openPath(p string) error { return open.Open(p) }
+var openPath = open.Open
 
 func formatLinkIP(ipv4, ipv6, fallback string) string {
 	switch {

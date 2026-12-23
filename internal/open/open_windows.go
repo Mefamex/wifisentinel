@@ -2,12 +2,11 @@
 
 package open
 
-import (
-	"os/exec"
-)
+import "path/filepath"
 
-// Open opens a file or directory in Explorer without invoking cmd.exe.
-func Open(path string) error {
-	cmd := exec.Command("explorer.exe", path)
-	return cmd.Start()
+// platformCommand builds the Explorer invocation without invoking cmd.exe.
+// Slashes are normalized so a path starting with "/" cannot be parsed as an
+// Explorer command-line switch.
+func platformCommand(path string) (string, []string) {
+	return "explorer.exe", []string{filepath.FromSlash(path)}
 }

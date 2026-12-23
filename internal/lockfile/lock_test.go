@@ -193,3 +193,163 @@ func TestConcurrentReplaceNeverOverlaps(t *testing.T) {
 		t.Fatalf("max concurrent lock holders = %d, want <= 1", got)
 	}
 }
+
+func TestCloseNilAndDoubleClose(t *testing.T) {
+	var nilLock *Lock
+	if err := nilLock.Close(); err != nil {
+		t.Fatalf("nil Close = %v, want nil", err)
+	}
+
+	lockPath := filepath.Join(t.TempDir(), "double.lock")
+	l, err := Acquire(lockPath)
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+}
+
+func TestInvalidPathAcquireAndIsLocked(t *testing.T) {
+	badPath := filepath.Join(t.TempDir(), "bad\x00.lock")
+	if _, err := Acquire(badPath); err == nil {
+		t.Fatal("Acquire with NUL path succeeded, want error")
+	}
+	if IsLocked(badPath) {
+		t.Fatal("IsLocked with NUL path = true, want false")
+	}
+
+	missingParent := filepath.Join(t.TempDir(), "nonexistent", "ws.lock")
+	if _, err := Acquire(missingParent); err == nil || errors.Is(err, ErrLocked) {
+		t.Fatalf("Acquire missing parent = %v, want non-ErrLocked error", err)
+	}
+}
+
+func TestMetaAndStopRequestEdgeCases(t *testing.T) {
+	lockPath := filepath.Join(t.TempDir(), "nested", "ws.lock")
+
+	// Missing files.
+	if _, err := ReadMeta(lockPath); err == nil {
+		t.Fatal("ReadMeta missing file succeeded")
+	}
+	if _, err := ReadStopRequest(lockPath); err == nil {
+		t.Fatal("ReadStopRequest missing file succeeded")
+	}
+
+	// Empty ID guards do not panic or delete.
+	RemoveMetaIfMatch(lockPath, "")
+	RemoveStopRequestIfMatch(lockPath, "")
+
+	// Write creates parent directory atomically.
+	meta := InstanceMeta{InstanceID: "inst-1", PID: 123}
+	if err := WriteMeta(lockPath, meta); err != nil {
+		t.Fatalf("WriteMeta: %v", err)
+	}
+	// Non-matching ID must preserve meta.
+	RemoveMetaIfMatch(lockPath, "inst-other")
+	if got, err := ReadMeta(lockPath); err != nil || got.InstanceID != "inst-1" {
+		t.Fatalf("meta unexpectedly removed or corrupted: %+v, %v", got, err)
+	}
+	RemoveMetaIfMatch(lockPath, "inst-1")
+	if _, err := os.Stat(MetaPath(lockPath)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("meta not removed: %v", err)
+	}
+
+	req := StopRequest{RequestID: "req-1", TargetInstanceID: "inst-1"}
+	if err := WriteStopRequest(lockPath, req); err != nil {
+		t.Fatalf("WriteStopRequest: %v", err)
+	}
+	RemoveStopRequestIfMatch(lockPath, "req-other")
+	if got, err := ReadStopRequest(lockPath); err != nil || got.RequestID != "req-1" {
+		t.Fatalf("stop request unexpectedly removed: %+v, %v", got, err)
+	}
+	RemoveStopRequestIfMatch(lockPath, "req-1")
+	if _, err := os.Stat(StopPath(lockPath)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stop request not removed: %v", err)
+	}
+
+	// Corrupt JSON files return parse error.
+	_ = os.WriteFile(MetaPath(lockPath), []byte("{bad"), 0o600)
+	if _, err := ReadMeta(lockPath); err == nil {
+		t.Fatal("ReadMeta corrupt JSON succeeded")
+	}
+	_ = os.WriteFile(StopPath(lockPath), []byte("{bad"), 0o600)
+	if _, err := ReadStopRequest(lockPath); err == nil {
+		t.Fatal("ReadStopRequest corrupt JSON succeeded")
+	}
+}
+
+func TestWatchStopEdgeCases(t *testing.T) {
+	lockPath := filepath.Join(t.TempDir(), "ws.lock")
+	// Empty instanceID or nil callback returns immediately.
+	WatchStop(context.Background(), lockPath, "", 0, func() { t.Fatal("should not fire") })
+	WatchStop(context.Background(), lockPath, "id", 0, nil)
+
+	// Corrupt stop file and empty request_id are ignored until context cancels.
+	_ = os.WriteFile(StopPath(lockPath), []byte("not json"), 0o600)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Millisecond)
+	defer cancel()
+	fired := false
+	WatchStop(ctx, lockPath, "id-1", 0, func() { fired = true })
+	if fired {
+		t.Fatal("WatchStop fired on corrupt file")
+	}
+}
+
+func TestAcquireWithReplaceEdgeCases(t *testing.T) {
+	// Default timeout (<=0) acquires unlocked file cleanly.
+	lockPath := filepath.Join(t.TempDir(), "default.lock")
+	l, meta, err := AcquireWithReplace(context.Background(), lockPath, 0)
+	if err != nil {
+		t.Fatalf("AcquireWithReplace(0): %v", err)
+	}
+	RemoveMetaIfMatch(lockPath, meta.InstanceID)
+	_ = l.Close()
+
+	// Replace lock held by another replacer -> ErrReplaceTimeout.
+	lockPath2 := filepath.Join(t.TempDir(), "busy-replace.lock")
+	rl, err := Acquire(ReplaceLockPath(lockPath2))
+	if err != nil {
+		t.Fatalf("Acquire replace lock: %v", err)
+	}
+	_, _, err = AcquireWithReplace(context.Background(), lockPath2, 80*time.Millisecond)
+	_ = rl.Close()
+	if !errors.Is(err, ErrReplaceTimeout) {
+		t.Fatalf("busy replace lock err = %v, want ErrReplaceTimeout", err)
+	}
+
+	// Pre-cancelled context while lock is held -> context.Canceled.
+	lockPath3 := filepath.Join(t.TempDir(), "cancel.lock")
+	l3, err := Acquire(lockPath3)
+	if err != nil {
+		t.Fatalf("Acquire l3: %v", err)
+	}
+	defer l3.Close()
+	_ = WriteMeta(lockPath3, NewInstanceMeta())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err = AcquireWithReplace(ctx, lockPath3, time.Second)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled AcquireWithReplace err = %v, want context.Canceled", err)
+	}
+
+	// Lock released during waitForMeta (no meta written) -> re-check acquires cleanly.
+	lockPath4 := filepath.Join(t.TempDir(), "released-during-wait.lock")
+	l4, err := Acquire(lockPath4)
+	if err != nil {
+		t.Fatalf("Acquire l4: %v", err)
+	}
+	go func() {
+		time.Sleep(80 * time.Millisecond)
+		_ = l4.Close()
+	}()
+	l5, meta5, err := AcquireWithReplace(context.Background(), lockPath4, 2*time.Second)
+	if err != nil {
+		t.Fatalf("AcquireWithReplace after release: %v", err)
+	}
+	RemoveMetaIfMatch(lockPath4, meta5.InstanceID)
+	_ = l5.Close()
+}

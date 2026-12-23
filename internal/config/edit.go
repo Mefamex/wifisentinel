@@ -18,9 +18,25 @@ func SetListKey(path, key string, values []string) error {
 	replacement := key + ":" + yamlListInline(values)
 	found := false
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, key+":") {
-			lines[i] = replacement
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			continue
+		}
+		if strings.HasPrefix(line, key+":") {
+			end := i + 1
+			for end < len(lines) {
+				next := lines[end]
+				if (strings.HasPrefix(next, " ") || strings.HasPrefix(next, "\t")) &&
+					strings.HasPrefix(strings.TrimSpace(next), "-") {
+					end++
+					continue
+				}
+				break
+			}
+			updated := make([]string, 0, len(lines)-(end-i)+1)
+			updated = append(updated, lines[:i]...)
+			updated = append(updated, replacement)
+			updated = append(updated, lines[end:]...)
+			lines = updated
 			found = true
 			break
 		}
