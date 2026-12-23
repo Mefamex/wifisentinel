@@ -60,7 +60,7 @@ func Guess(res probe.Result, ev Evidence) Cause {
 	}
 
 	// What the failed check itself has shown.
-	connected, dnsFailed, brokenPage := false, res.L7.Kind == probe.KindDNSDead, false
+	connected, dnsFailed, brokenPage := false, res.L7.Kind == probe.KindDNSDead || res.L7.Kind == probe.KindDNSOnly, false
 	for _, a := range res.L7.Attempts {
 		connected = connected || a.Connected
 		dnsFailed = dnsFailed || a.Failed == probe.StageDNS

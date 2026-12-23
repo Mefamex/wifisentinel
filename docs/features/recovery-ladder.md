@@ -2,12 +2,13 @@
 
 > **What It Does:** Runs bounded, escalating recovery for disconnected or L7-dead networks, protecting portal networks + rate limits.  
 > **Status:** Active  
-> **Last verified:** 2026-12-23  
-> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown|NoDevice' -count=1`
+> **Last verified:** 2026-12-24  
+> **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown|NoDevice|DNS' -count=1`
 
 ## Invariants (DO NOT)
 - Never exceed `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
 - Never run disruptive recovery on portal-marked networks.
+- Never run Wi-Fi recovery or failover on a DNS-only failure (`probe.KindDNSOnly`, where DNS fails but direct IP reachability succeeds): log a DNS/VPN warning and wait (`docs/ASKED/dns-failure.md`). If direct IP reachability also fails (`probe.KindDNSDead`), run the normal L7 ladder.
 - `l7_recover` resets only after L7 OK, not on DHCP/IP alone.
 - Cooldown checked in all action-producing branches except the no-address ladder below (the hourly limit still applies).
 - Never act without a wireless device: each failed step would use up the hourly limit (`Observation.NoDevice`).

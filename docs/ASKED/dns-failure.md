@@ -1,7 +1,7 @@
 # DNS fails but the Wi-Fi works
 
 > **Active Decision (2026-12-23):** When DNS is broken but the Wi-Fi looks fine, log a DNS/VPN problem and do not touch the Wi-Fi.  
-> **Scope / Impact:** `internal/probe`, `internal/state`; not implemented yet (`docs/TODO.md`)
+> **Scope / Impact:** `internal/probe`, `internal/state`, `internal/diag`, `internal/logx`
 
 <!-- Template: https://github.com/Mefamex/mfmx-project-conventions -->
 

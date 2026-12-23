@@ -33,6 +33,9 @@ func TestConsoleLines(t *testing.T) {
 		{"dns", func(l *slog.Logger) {
 			l.Warn("internet check failed (1/3)", "state", "l7_degraded", "l7", "dns_dead", "l7_detail", "lookup a on [::1]:53: i/o timeout")
 		}, "WARN   Internet check failed (1/3)  DNS: timeout"},
+		{"dns_only", func(l *slog.Logger) {
+			l.Warn("DNS/VPN failure; Wi-Fi is working, skipping recovery", "state", "l7_degraded", "network", home, "l7", "dns_only", "l7_detail", "lookup a on 100.100.100.100:53: i/o timeout")
+		}, "WARN   DNS/VPN failure; Wi-Fi is working, skipping recovery  Kafeçi Ev, DNS: timeout"},
 		{"back", func(l *slog.Logger) {
 			l.Info("recovered: internet reachable", "state", "healthy", "network", home, "rssi_dbm", -69, "offline_for", "54s")
 		}, "OK     Internet is back after 54s  Kafeçi Ev, -69 dBm"},
