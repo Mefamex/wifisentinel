@@ -66,8 +66,11 @@ func TestExecuteCycleRadioCancelRestoresRadio(t *testing.T) {
 
 func TestRateLimiterBlocks(t *testing.T) {
 	l := NewRateLimiter(2, 1)
-	if !l.Allow(state.ActionConnect) || !l.Allow(state.ActionConnect) {
-		t.Fatal("first two should pass")
+	if !l.Allow(state.ActionConnect) {
+		t.Fatal("first should pass")
+	}
+	if !l.Allow(state.ActionConnect) {
+		t.Fatal("second should pass")
 	}
 	if l.Allow(state.ActionConnect) {
 		t.Fatal("third should be blocked")
