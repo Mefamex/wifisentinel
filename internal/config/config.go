@@ -232,31 +232,18 @@ func (c Config) Validate() error {
 			add("probes[%d] is not a valid http(s) URL: %q", i, raw)
 		}
 	}
-	for i, item := range c.ExcludeSSIDs {
-		if err := validPlain(item, fmt.Sprintf("exclude_ssids[%d]", i), 64); err != nil {
-			add("%v", err)
+	validateList := func(name string, items []string, maxLen int) {
+		for i, item := range items {
+			if err := validPlain(item, fmt.Sprintf("%s[%d]", name, i), maxLen); err != nil {
+				add("%v", err)
+			}
 		}
 	}
-	for i, item := range c.MeteredSSIDs {
-		if err := validPlain(item, fmt.Sprintf("metered_ssids[%d]", i), 64); err != nil {
-			add("%v", err)
-		}
-	}
-	for i, item := range c.Priority {
-		if err := validPlain(item, fmt.Sprintf("priority[%d]", i), 64); err != nil {
-			add("%v", err)
-		}
-	}
-	for i, arg := range c.PortalHelperStatusCmd {
-		if err := validPlain(arg, fmt.Sprintf("portal_helper_status_cmd[%d]", i), 512); err != nil {
-			add("%v", err)
-		}
-	}
-	for i, item := range c.PortalSSIDs {
-		if err := validPlain(item, fmt.Sprintf("portal_ssids[%d]", i), 64); err != nil {
-			add("%v", err)
-		}
-	}
+	validateList("exclude_ssids", c.ExcludeSSIDs, 64)
+	validateList("metered_ssids", c.MeteredSSIDs, 64)
+	validateList("priority", c.Priority, 64)
+	validateList("portal_helper_status_cmd", c.PortalHelperStatusCmd, 512)
+	validateList("portal_ssids", c.PortalSSIDs, 64)
 	rangeInt("max_actions_per_hour", c.MaxActionsPerHour, 1, 1000)
 	rangeInt("max_radio_cycles_per_hour", c.MaxRadioCyclesPerHour, 1, 100)
 
