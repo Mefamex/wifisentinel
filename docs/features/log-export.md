@@ -9,6 +9,10 @@
 - `standard`: SSID pseudonymized `ssid_<4hex>` with per-export random salt; BSSID/MAC masked; IPv4/IPv6 masked; host/user masked; secrets `***`.
 - `strict`: all network names, interface names, local paths `***`.
 - SSIDs are masked in every form they are logged in: `ssid` / `ssid_safe` / `network` keys (text and JSON) and phrases such as `connect to "X"` or `SSID 'X'`. When you log an SSID in a new form, extend `reSSID` / `reSSIDPhrase` and `TestRedactorHidesSSIDInEveryLogForm` in the same commit.
+- Server names are masked in both levels: the `probe_host` / `redirect_host` fields, web addresses (path and query are dropped), `lookup X`, `redirect to host X` and certificate errors. `standard` writes `host_<4hex>`, `strict` writes `***`.
+- IPv6 addresses are masked in every form, also `fe80::1%wlan0`. MAC addresses are also masked inside interface names (`wlx...`).
+- Commands are logged with placeholders (`<ssid>`, `<profile>`, `<device>`, `***` for a secret). The names are in the fields `ssid_safe`, `profile_safe` and `device`, which the export masks (`device` only in `strict`). In `internal/wifi`, wrap every name with `ofSSID`, `ofProfile` or `ofDevice`; `TestCommandLinesHideNames` refuses a plain variable on every platform.
+- A new diagnostic field that can hold a name or an address needs a line in `TestExportMasksDiagnosticFields` in the same commit.
 - `SafeSSID` for any SSID-originated log/JSON output; invalid UTF-8 + controls escaped; truncation.
 - The bundle is made from the log files. Text copied from the terminal is not redacted.
 - Never put raw SSIDs, passwords, tokens, API keys, `.env`, `config.yaml`, `docs/NOTES.local.md` in output.

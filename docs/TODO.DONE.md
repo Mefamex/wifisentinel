@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-23 21:40 +03:00] - Detailed log explains an outage (not released)
+- **Changes:** stages of each internet check, extra tests and probable cause after a failed check, command records, decisions with counters, incident id and source line, all in the detailed file only; export masking for every new field. Started by a real outage at 21:09 whose cause could only be found in other logs. CLI tests now run in a temporary folder.
+- **Verification:** `go test -race ./...`; a 12-check outage gives the same main log, terminal output and recovery steps as the version before (golden file made by that version); the built program in a network namespace with a silent DNS server reports `cause=network_dns`. Windows and macOS only compiled.
+
 ### [2026-12-23 20:59 +03:00] - Every command checked, argument handling fixed
 - **Changes:** one table of allowed arguments for all commands (`internal/cli/args.go`). Fixed: `--help` ran the command, `settings` crashed, a preset replaced a broken config file with defaults, ignored typos, failed `update --json`, `null` list, `1abc` as a number, `open` on a missing file, wrong tip in the config template. Requested by Mefamex (2026-12-23: "`wifisentinel settings` gibi yazdığımız her şeyi kontrol et. düzelt onları da").
 - **Verification:** nine new tests seen failing first; 117 command lines run with the built program, an isolated home and scripted `nmcli`/`iw`, before and after; `make verify` ok. Windows and macOS only compiled.

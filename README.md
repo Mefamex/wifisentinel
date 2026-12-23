@@ -71,7 +71,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **Cross-platform** Linux `nmcli`+`iw`+`rfkill`; Windows `netsh wlan`+`ipconfig`; macOS `networksetup`+`ipconfig`; experimental except Linux.
 - **Config** `env > YAML > defaults`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`; presets `home`,`office`,`travel`,`aggressive`,`minimal`.
 - **Terminal** short readable lines and a live status line; no colors with `NO_COLOR` or when the output is not a terminal.
-- **Logs** `slog`, RFC3339, `version`,`os`,`arch`, two files per day (short + `--detail`), size and count limits, levels, JSON; `SafeSSID`; `logs`, `logs export [--level standard|strict] [--yes] [--out]`; per-export salt.
+- **Logs** `slog`, RFC3339, `version`,`os`,`arch`, two files per day (short + `--detail`), size and count limits, levels, JSON; `SafeSSID`; `--detail` names the probable cause of an outage; for that, short extra tests contact the gateway, its DNS server, `1.1.1.1` and `8.8.8.8` while a check fails; `logs`, `logs export [--level standard|strict] [--yes] [--out]`; per-export salt.
 - **Contracts** `status --json`, `paths --json`, `schema_version`, `untrusted_fields`, `plugin.yaml`.
 - **Update check** check-only; 24h; only when `healthy`; `update`, `version --check`, `update_check_enabled`. No self-update.
 - **Single instance** + cooperative `run --replace` (last-run-wins, graceful stop, no hard kill); restored `cooldowns`, portal state, slow-retry, and rolling-hour rate limits.
@@ -213,7 +213,7 @@ Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/)
 - [`docs/`](./docs/) `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`
-- [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `update`, `buildinfo`
+- [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `update`, `buildinfo`
 - [`launchers/`](./launchers/) windows `.cmd`, darwin `.command`, linux `.desktop`+sh
 - [`scripts/`](./scripts/) `check.sh`, `check-leaks.sh`
 - [`tools/build/`](./tools/build/)

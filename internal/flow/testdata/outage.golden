@@ -1,0 +1,27 @@
+time=2000-01-01T00:00:00Z level=INFO msg="wifisentinel started" version=9.9.9 os=linux arch=amd64 state=init interval_sec=15
+time=2000-01-01T00:00:00Z level=INFO msg="network in use" version=9.9.9 os=linux arch=amd64 network="\"Kafe Net\""
+time=2000-01-01T00:00:00Z level=INFO msg="internet reachable" version=9.9.9 os=linux arch=amd64 state=healthy network="\"Kafe Net\"" rssi_dbm=-55 check_ms=90
+time=2000-01-01T00:00:47Z level=WARN msg="internet check failed (1/3)" version=9.9.9 os=linux arch=amd64 state=l7_degraded network="\"Kafe Net\"" l2=ok l3=ok l7=dead l7_detail="Get \"https://www.gstatic.com/generate_204\": context deadline exceeded" rssi_dbm=-55 check_ms=12040
+time=2000-01-01T00:01:05Z level=WARN msg="internet check failed (2/3)" version=9.9.9 os=linux arch=amd64 state=l7_degraded network="\"Kafe Net\"" l2=ok l3=ok l7=dead l7_detail="Get \"https://www.gstatic.com/generate_204\": context deadline exceeded" rssi_dbm=-55 check_ms=12040
+time=2000-01-01T00:01:22Z level=WARN msg="internet recovery attempt 1/3" version=9.9.9 os=linux arch=amd64 state=recovering network="\"Kafe Net\"" actions=[renew_dhcp] reason="cheap DHCP renewal" l2=ok l3=ok l7=dead l7_detail="Get \"https://www.gstatic.com/generate_204\": context deadline exceeded" rssi_dbm=-55 check_ms=12040
+time=2000-01-01T00:01:22Z level=INFO msg="recovery action done" version=9.9.9 os=linux arch=amd64 kind=renew_dhcp reason="cheap DHCP renewal" took=0s
+time=2000-01-01T00:01:35Z level=WARN msg="internet recovery attempt 2/3" version=9.9.9 os=linux arch=amd64 state=recovering network="\"Kafe Net\"" actions=[connect] reason="reconnect Wi-Fi" l2=ok l3=ok l7=dead l7_detail="Get \"https://www.gstatic.com/generate_204\": context deadline exceeded" rssi_dbm=-55 check_ms=12040
+time=2000-01-01T00:01:35Z level=INFO msg="recovery action done" version=9.9.9 os=linux arch=amd64 kind=connect reason="reconnect Wi-Fi" took=12ms
+time=2000-01-01T00:01:57Z level=WARN msg="internet recovery attempt 3/3" version=9.9.9 os=linux arch=amd64 state=recovering network="\"Kafe Net\"" actions=[cycle_radio] reason="radio cycle" l2=ok l3=ok l7=dead l7_detail="Get \"https://www.gstatic.com/generate_204\": context deadline exceeded" rssi_dbm=-55 check_ms=12040
+time=2000-01-01T00:01:58Z level=INFO msg="recovery action done" version=9.9.9 os=linux arch=amd64 kind=cycle_radio reason="radio cycle" took=1.012s
+time=2000-01-01T00:02:38Z level=INFO msg="recovered: internet reachable" version=9.9.9 os=linux arch=amd64 state=healthy network="\"Kafe Net\"" rssi_dbm=-55 check_ms=90 offline_for=1m54s
+=====
+WiFi Sentinel 9.9.9 - checking every 15 s - Ctrl+C to stop
+
+00:00:00  INFO   Network in use: Kafe Net
+00:00:00  OK     Internet works  Kafe Net, -55 dBm
+00:00:47  WARN   Internet check failed (1/3)  Kafe Net, -55 dBm, timeout
+00:01:05  WARN   Internet check failed (2/3)  Kafe Net, -55 dBm, timeout
+00:01:22  WARN   Internet recovery attempt 1/3  Kafe Net, -55 dBm, cheap DHCP renewal, timeout
+00:01:22  INFO   Step finished: ask for a new IP address (0s)
+00:01:35  WARN   Internet recovery attempt 2/3  Kafe Net, -55 dBm, reconnect Wi-Fi, timeout
+00:01:35  INFO   Step finished: connect (12ms)
+00:01:57  WARN   Internet recovery attempt 3/3  Kafe Net, -55 dBm, radio cycle, timeout
+00:01:58  INFO   Step finished: turn Wi-Fi off and on (1.012s)
+00:02:38  OK     Internet is back after 1m54s  Kafe Net, -55 dBm
+=====

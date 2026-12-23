@@ -9,6 +9,7 @@ import (
 
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/diag"
 	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/probe"
@@ -41,6 +42,10 @@ type Options struct {
 	// UpdateCheck, when non-nil, is called at most once per 24h while the
 	// state is Healthy and Cfg.UpdateCheckEnabled is true. nil disables it.
 	UpdateCheck func(ctx context.Context) update.Result
+
+	// Diagnose collects the extra evidence after a failed check. nil runs the
+	// real tests. It is not called when nothing records the result.
+	Diagnose func(ctx context.Context, link wifi.LinkStatus) diag.Evidence
 }
 
 // RunDaemon runs the protection loop. With Once it performs a single cycle.
@@ -51,7 +56,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	if opts.Logger == nil {
 		opts.Logger = logx.Discard()
 	}
-	logger := opts.Logger
+	incident := &logx.Incident{}
+	logger := incident.Attach(opts.Logger)
+	detail := newDetailLog(logger, incident)
 
 	device, err := resolveDevice(ctx, opts.Adapter, opts.Cfg.Device, opts.Device)
 	if err != nil {
@@ -85,7 +92,8 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		_ = lock.Close()
 	}()
 
-	daemonCtx, cancelDaemon := context.WithCancel(ctx)
+	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
+	defer detail.flush()
 	watchDone := make(chan struct{})
 	if !opts.Once {
 		go func() {
@@ -120,7 +128,8 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 	// Best-effort: keep Wi-Fi power saving off. Never blocks recovery.
 	disablePowerSave := func() {
-		if err := opts.Adapter.DisablePowerSave(daemonCtx, device, ""); err != nil {
+		err := detail.action(func() error { return opts.Adapter.DisablePowerSave(daemonCtx, device, "") })
+		if err != nil {
 			if errors.Is(err, wifi.ErrNotSupported) {
 				logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
 			} else {
@@ -152,6 +161,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 	}
 	refreshProfiles(time.Now())
+	detail.flush()
 
 	// Portal reminders + keep-alive scheduling.
 	var lastPortalReminder time.Time
@@ -186,6 +196,10 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 		status, statusErr := opts.Adapter.Status(daemonCtx, device)
 		noDevice := device == "" && !status.Connected
+		if (statusErr != nil || !status.Connected || status.IPv4 == "") && daemonCtx.Err() == nil {
+			detail.checkFailed(at)
+			detail.flush()
+		}
 		if noDevice {
 			// The state machine reports it; do not repeat it on every check.
 			logger.Debug("no wireless device", "err", statusErr)
@@ -200,6 +214,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 				!errors.Is(statusErr, wifi.ErrNoDevice) && !errors.Is(statusErr, wifi.ErrLocationPermission) {
 				statusFailures++
 				if statusFailures < opts.Cfg.OfflineLimit && (opts.MaxLoops <= 0 || cycles < opts.MaxLoops) {
+					detail.failure(probe.Result{Layers: probeLayers(probe.Result{}, status, statusErr)}, nil, status)
 					if !waitOrDone(daemonCtx, opts.Cfg.Interval()) {
 						saveStopped()
 						logger.Info("stopped by signal")
@@ -224,6 +239,21 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			if pres.Link.SSID != "" {
 				status = pres.Link
 			}
+		}
+
+		layers := probeLayers(pres, status, statusErr)
+		checkOK := l2ok && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
+		if checkOK {
+			detail.flush()
+			decisions.extra = detail.healthy(pres)
+		} else if daemonCtx.Err() == nil {
+			detail.checkFailed(at)
+			detail.flush()
+			evidence := diagnose(daemonCtx, opts, detail, layers, status)
+			detail.flush()
+			seen := pres
+			seen.Layers = layers
+			detail.failure(seen, evidence, status)
 		}
 
 		// A stop request kills the OS commands above, which then look like a
@@ -278,9 +308,18 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			NoDevice:  noDevice,
 		}
 
+		detail.flush()
+		before := m.Trace(at)
 		decision := m.Observe(obs)
-		layers := probeLayers(pres, status, statusErr)
+		detail.decision(before, m.Trace(at), decision, obs)
 		decisions.log(at, decision, layers, obs, pres.DurationMS)
+		if len(decisions.extra) > 0 { // that record also went to the main log
+			detail.write("check details", decisions.extra...)
+			decisions.extra = nil
+		}
+		if checkOK {
+			detail.recovered(at)
+		}
 		saveStopped = func() {
 			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, layers, pres.L7.URL, false, "")
 		}
@@ -297,7 +336,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 				return nil
 			}
 			started := time.Now()
-			err := executor.Execute(daemonCtx, action)
+			err := detail.action(func() error { return executor.Execute(daemonCtx, action) })
 			took := time.Since(started).Round(time.Millisecond).String()
 			if err == nil {
 				logger.Info("recovery action done", "kind", action.Kind, "reason", action.Reason, "took", took)
@@ -364,6 +403,22 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			logger.Info("the computer was asleep", "slept_for", slept.Round(time.Second).String())
 		}
 	}
+}
+
+// diagnose runs the extra tests on a connection that has an address. nil means
+// that there was nothing to test or nobody records the result.
+func diagnose(ctx context.Context, opts Options, detail *detailLog, layers contract.Layers, link wifi.LinkStatus) *diag.Evidence {
+	if !detail.enabled || layers.L2Link != "ok" || layers.L3IP != "ok" {
+		return nil
+	}
+	run := opts.Diagnose
+	if run == nil {
+		run = func(ctx context.Context, link wifi.LinkStatus) diag.Evidence {
+			return diag.Tester{}.Run(ctx, opts.Adapter, link, probe.FirstHost(opts.Cfg.Probes))
+		}
+	}
+	evidence := run(ctx, link)
+	return &evidence
 }
 
 // stopPollInterval is how often a running daemon looks for a replace request.

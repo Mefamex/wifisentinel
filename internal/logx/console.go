@@ -72,9 +72,9 @@ func isTerminal(out io.Writer) bool {
 }
 
 // Enabled accepts every record on a live terminal: the debug records of quiet
-// checks keep the status line fresh.
+// checks keep the status line fresh. Diagnostic records are for the file only.
 func (h *ConsoleHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= h.level || h.screen.live
+	return level > LevelDetail && (level >= h.level || h.screen.live)
 }
 
 // WithAttrs implements slog.Handler.

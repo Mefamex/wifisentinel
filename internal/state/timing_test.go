@@ -1,8 +1,13 @@
 package state
 
 import (
+	"reflect"
 	"testing"
 	"time"
+
+	"github.com/Mefamex/wifisentinel/internal/config"
+	"github.com/Mefamex/wifisentinel/internal/probe"
+	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
 const poll = 15 * time.Second
@@ -133,5 +138,25 @@ func TestLastRecoveryHasKindAndTime(t *testing.T) {
 	r.Restore(m.Snapshot(at.Add(2 * poll)))
 	if !r.LastRecoveryAt().Equal(want) {
 		t.Fatalf("time lost after restart: %s", r.LastRecoveryAt())
+	}
+}
+
+// The log reads the counters between two decisions; that must change nothing.
+func TestTraceChangesNothing(t *testing.T) {
+	cfg := config.Default()
+	plain, traced := New(cfg), New(cfg)
+	at := time.Date(2026, 12, 23, 21, 0, 0, 0, time.UTC)
+	for i := range 200 {
+		kind := probe.KindDead
+		if i < 2 || i%40 == 0 {
+			kind = probe.KindOK
+		}
+		obs := Observation{At: at, Link: wifi.LinkStatus{SSID: "Home"}, L2OK: true, L3OK: i%7 != 0, L7: kind}
+		traced.Trace(at)
+		a, b := plain.Observe(obs), traced.Observe(obs)
+		if got := traced.Trace(at); !reflect.DeepEqual(a, b) || got.State != b.State {
+			t.Fatalf("step %d: %+v / %+v / %+v", i, a, b, got)
+		}
+		at = at.Add(15 * time.Second)
 	}
 }

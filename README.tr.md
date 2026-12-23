@@ -62,7 +62,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - `env > YAML > varsayılan`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`. 
 - Hazır ayarlar `home`,`office`,`travel`,`aggressive`,`minimal`. 
 - Terminalde kısa, okunur satırlar ve canlı durum satırı; `NO_COLOR` ayarlıysa veya çıktı terminal değilse renk yok. 
-- Log `slog`, günde iki dosya (kısa + `--detail`), boyut ve adet sınırı, `SafeSSID`; `logs export --level standard|strict --yes`. 
+- Log `slog`, günde iki dosya (kısa + `--detail`), boyut ve adet sınırı, `SafeSSID`; `--detail` kesintinin olası nedenini yazar, bunun için kontrol başarısızken ağ geçidine, onun DNS sunucusuna, `1.1.1.1` ve `8.8.8.8` adreslerine kısa testler yapılır; `logs export --level standard|strict --yes`. 
 - `status --json`, `paths --json`, `schema_version`, `untrusted_fields`. 
 - `update`, `version --check`, `update_check_enabled`; kendini güncellemez. 
 - Tek örnek kilidi + işbirlikçi `run --replace` (son çalışan kazanır, zarif kapanış, zorla sonlandırma yok); `cooldowns`, portal ve saatlik hız sınırları kalıcı. 

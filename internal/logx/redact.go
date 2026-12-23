@@ -61,6 +61,8 @@ func (r *Redactor) Line(line string) string {
 		line = reMAC.ReplaceAllString(line, "[REDACTED_MAC]")
 		line = reIPv4.ReplaceAllString(line, "[REDACTED_IP]")
 		line = reIPv6.ReplaceAllString(line, "[REDACTED_IP]")
+		line = r.redactHosts(line)
+		line = reDevice.ReplaceAllString(line, `${1}${2}"***"`)
 		line = reHost.ReplaceAllString(line, "${1}=***")
 		line = reUser.ReplaceAllString(line, "${1}=***")
 		line = reIface.ReplaceAllString(line, "if***")
@@ -68,7 +70,7 @@ func (r *Redactor) Line(line string) string {
 	}
 
 	line = reMAC.ReplaceAllStringFunc(line, func(string) string {
-		return "00:00:00:xx:xx:xx"
+		return "xx:xx:xx:xx:xx:xx" // no digits, or the IPv6 rule would match it again
 	})
 	line = reIPv4.ReplaceAllString(line, "[REDACTED_IP]")
 	line = reIPv6.ReplaceAllString(line, "[REDACTED_IP]")
@@ -86,19 +88,55 @@ func (r *Redactor) Line(line string) string {
 		}
 		return sub[1] + sub[2] + r.pseudonym(strings.Trim(sub[3], `\"'`))
 	})
+	line = r.redactHosts(line)
+	line = reIfaceMAC.ReplaceAllString(line, "${1}xxxxxxxxxxxx")
 	line = reHost.ReplaceAllString(line, "${1}=[REDACTED_HOST]")
 	line = reUser.ReplaceAllString(line, "${1}=[REDACTED_USER]")
 	return r.redactPaths(line, false)
 }
 
+// redactHosts masks host names of servers: in their own fields, in URLs and in
+// the error texts of the Go network library.
+func (r *Redactor) redactHosts(line string) string {
+	replace := func(re *regexp.Regexp, line string) string {
+		return re.ReplaceAllStringFunc(line, func(m string) string {
+			sub := re.FindStringSubmatch(m)
+			return sub[1] + r.host(sub[2]) + sub[3]
+		})
+	}
+	line = replace(reURL, line)
+	for _, re := range []*regexp.Regexp{reHostField, reHostPhrase, reCertWanted, reCertName} {
+		line = replace(re, line)
+	}
+	return line
+}
+
+// host returns the pseudonym of a host name, *** in strict mode. Values without
+// a name in them stay readable.
+func (r *Redactor) host(raw string) string {
+	value := strings.ToLower(strings.Trim(raw, `\"`))
+	if value == "" || value == "(none)" || strings.Contains(value, "[redacted") || strings.HasPrefix(value, "host_") {
+		return raw
+	}
+	if r.Level == LevelStrict {
+		return "***"
+	}
+	if name, port, ok := strings.Cut(value, ":"); ok && strings.Trim(port, "0123456789") == "" {
+		value = name // the same server on another port
+	}
+	return "host_" + r.digest(value)
+}
+
+func (r *Redactor) digest(value string) string {
+	mac := hmac.New(sha256.New, r.Salt)
+	mac.Write([]byte(value))
+	return hex.EncodeToString(mac.Sum(nil))[:4]
+}
+
 func (r *Redactor) pseudonym(raw string) string {
 	quoted := strings.HasPrefix(raw, `"`) && strings.HasSuffix(raw, `"`)
 	// Trim escapes too, so one network keeps one pseudonym in every log format.
-	value := strings.Trim(raw, `\"`)
-	mac := hmac.New(sha256.New, r.Salt)
-	mac.Write([]byte(value))
-	sum := hex.EncodeToString(mac.Sum(nil))
-	name := "ssid_" + sum[:4]
+	name := "ssid_" + r.digest(strings.Trim(raw, `\"`))
 	if quoted {
 		return `"` + name + `"`
 	}
@@ -155,23 +193,45 @@ func RedactionSummary(level string) string {
 var reSecret = regexp.MustCompile(`(?i)\b(password|passwd|token|api[_-]?key|secret|private[_-]?key)=("[^"]*"|[^\s,}]+)`)
 
 // reMAC matches MAC addresses.
-var reMAC = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b`)
+var reMAC = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\b`)
 
 // reIPv4 matches IPv4 addresses.
 var reIPv4 = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 
-// reIPv6 matches IPv6 addresses.
-var reIPv6 = regexp.MustCompile(`(?i)(?:\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\b|\b::1\b)`)
+// reIPv6 matches IPv6 addresses, also shortened ones and those with a zone.
+var reIPv6 = regexp.MustCompile(`(?i)(?:\b(?:[0-9a-f]{1,4}:){1,7}(?::[0-9a-f]{1,4}){1,7}\b|\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,7}:|::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4}\b)(?:%\w+)?`)
 
 // reSSID matches SSID and related fields in text (key=value) and JSON
 // ("key":"value") logs. Quoted values may contain escaped quotes, because
 // SafeSSID quotes the name and slog quotes it again.
-var reSSID = regexp.MustCompile(`(?i)\b(ssid_safe|ssid|target_ssid|current_ssid|previous_network|network)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
+var reSSID = regexp.MustCompile(`(?i)\b((?:[a-z]+_)?(?:ssid|network|profile)(?:_safe)?)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
 
 // reSSIDPhrase matches network names inside messages, e.g.
 // `connect to "Home"` from an adapter or `SSID 'Home'` from nmcli. The name
 // may be quoted plainly or escaped once by slog.
 var reSSIDPhrase = regexp.MustCompile(`(?i)\b(connect to|priority for|network|ssid|connection|profile)(\s+)(\\"(?:[^"\\]|\\\\(?:\\"|\\\\|[^"\\]))*\\"|"(?:[^"\\]|\\.)*"|'[^']*')`)
+
+// reHostField matches the fields that name a server.
+var reHostField = regexp.MustCompile(`(?i)(\b(?:probe_host|redirect_host)"?[=:]"?)([^\s,"}]+)()`)
+
+// reURL matches web addresses. Path and query are dropped with the host.
+var reURL = regexp.MustCompile(`(?i)(\bhttps?://)([^\s/?#"'\\,}<>]+)()[^\s"'\\,}<>]*`)
+
+// reHostPhrase matches host names inside messages: `lookup example.com on ...`,
+// `redirect to host example.com` and certificate errors.
+var reHostPhrase = regexp.MustCompile(`(?i)(\blookup |\bredirect to host |\bwanted to match )([^\s:"\\]+)()`)
+
+// reCertWanted matches the host a foreign certificate was not made for.
+var reCertWanted = regexp.MustCompile(`(\bis valid for [^"\\]+?, not )([^\s:"\\]+)()`)
+
+// reCertName matches the names of a foreign certificate.
+var reCertName = regexp.MustCompile(`(\bis valid for |\bauthority certificate \\?")([^"\\]+?)(, not |\\?")`)
+
+// reDevice matches the interface name field; on Windows it can be any text.
+var reDevice = regexp.MustCompile(`(?i)\b(device)("?[=:])("(?:[^"\\]|\\.)*"|[^\s,}]+)`)
+
+// reIfaceMAC matches Linux interface names made from the MAC address.
+var reIfaceMAC = regexp.MustCompile(`(?i)\b(wlx|enx)[0-9a-f]{12}\b`)
 
 // reHost matches hostname fields.
 var reHost = regexp.MustCompile(`(?i)\b(hostname)=("[^"]*"|[^\s,}]+)`)
