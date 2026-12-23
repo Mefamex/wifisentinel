@@ -62,6 +62,7 @@
 - **GitHub Actions YAML:** a plain scalar containing `: ` (`echo "...; fallback: make"`) is parsed as a mapping and the whole workflow fails to load; use a block scalar (`run: |`). Local check: `python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' file`.
 - **GoReleaser config:** v2 rejects unknown top-level keys; a YAML anchor holder like `common_env:` breaks `goreleaser release`. Keep `.goreleaser.yaml` to known keys only. With that removed, the tag-triggered `release.yml` published v0.1.2 on its first real run (2026-12-11).
 - **Fork PR CI:** first-time contributor runs stay `action_required` until approved (`gh api -X POST repos/Mefamex/wifisentinel/actions/runs/<id>/approve`).
+- **CLI arguments:** a new command or option must be added to `argSpecs` (`internal/cli/args.go`), otherwise it is refused. Never act before the arguments are checked: `reconnect --help` once cut the Wi-Fi.
 - **CLI output streams:** `App.printf` writes human output to **stderr** (`ErrOut`); JSON goes to stdout. Tests for human text must read `ErrOut`.
 
 ## 5. Lessons Learned and Heuristics

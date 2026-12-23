@@ -43,6 +43,7 @@
 ```text
 - cmd/wifisentinel/main.go           # os.Exit(cli.Main(...))
 - internal/cli/cli.go                # dispatcher, exit codes, aliases
+- internal/cli/args.go               # allowed arguments per command, --help
 - internal/cli/help.go               # aligned help + per-command + no-args
 - internal/cli/settings.go           # show/set/preset/init/keys
 - internal/cli/run.go                # run/once/probe/current/status/reconnect/priority/logs/open

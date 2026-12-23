@@ -46,7 +46,6 @@
 
 ## 4. Backlog
 
-- [ ] **Bug: `wifisentinel settings` without arguments crashes** (`internal/cli/settings.go:19`, `args[1:]` on an empty list). It should show the settings. `internal/config/template.go:29` and the config file it writes also promise an "interactive wizard" that does not exist. Found 2026-12-23 while comparing the docs with the program.
 - [ ] **DNS/VPN failure is not a Wi-Fi failure:** when DNS fails but the Wi-Fi works, only log it (`docs/ASKED/dns-failure.md`). Seen live: all 13 DNS failures in the logs of 2026-12-12 to 2026-12-18 named the Tailscale DNS server. Needs a check that does not depend on the system DNS. Planned for v0.4.0.
 - [ ] **IPv6-only networks:** no IPv4 address counts as broken, so a working IPv6-only network is reconnected. Planned for v0.4.0.
 - [ ] **Clearer name for `max_retries`:** the old name must keep working in YAML, env and `settings set`. Scan the whole program first (code, `plugin.yaml`, template, presets, docs). Asked for by Mefamex, not urgent (`docs/ASK.md` V8).

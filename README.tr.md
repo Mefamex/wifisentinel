@@ -166,6 +166,8 @@ wifisentinel update [--json]
 
 **Gizli aliaslar:** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
 
+**Yardım:** Her komuttan sonra `--help`, `-h` veya `help` yalnız yardımı gösterir, komutu çalıştırmaz. Bilinmeyen seçenek reddedilir (çıkış `2`). `wifisentinel settings` = `settings show`. 
+
 **Argümansız:** salt okunur; `run`; çift tıklamada `Press Enter to close` bekler (program dili şimdilik İngilizce). 
 
 **Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok. 

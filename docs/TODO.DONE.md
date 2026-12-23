@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-23 20:59 +03:00] - Every command checked, argument handling fixed
+- **Changes:** one table of allowed arguments for all commands (`internal/cli/args.go`). Fixed: `--help` ran the command, `settings` crashed, a preset replaced a broken config file with defaults, ignored typos, failed `update --json`, `null` list, `1abc` as a number, `open` on a missing file, wrong tip in the config template. Requested by Mefamex (2026-12-23: "`wifisentinel settings` gibi yazdığımız her şeyi kontrol et. düzelt onları da").
+- **Verification:** nine new tests seen failing first; 117 command lines run with the built program, an isolated home and scripted `nmcli`/`iw`, before and after; `make verify` ok. Windows and macOS only compiled.
+
 ### [2026-12-23 20:50 +03:00] - v0.3.4-dev installed for a trial in real use
 - **Changes:** built from the fix branch (20:37), then from `feat/readable-console` (20:50), and started by hand in a terminal; the previous binary is kept as `wifisentinel.bak-0.3.3`. Install and watch requested by Mefamex (2026-12-23: "tamam kur çalıştır ve takibini de yap").
 - **Verification:** `doctor` all checks ok on the real network; first check online; the live line is rewritten in a real terminal. The result of the watch is still open (`TODO.md`).

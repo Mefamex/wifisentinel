@@ -180,6 +180,8 @@ wifisentinel update [--json]
 
 **Aliases (hidden):** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
 
+**Help:** `--help`, `-h` or `help` after any command shows its help and runs nothing. Unknown options are refused (exit `2`). `wifisentinel settings` = `settings show`. 
+
 **No args:** read-only; `wifisentinel run` hint; double-click pause. 
 
 **Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission. 
