@@ -31,7 +31,7 @@ const (
 // failure to distinguish a broken resolver/VPN from a dead Wi-Fi link.
 const directIPTimeout = 2 * time.Second
 
-// directIPTargets are two independent public endpoints probed over raw TCP
+// directIPTargets are four independent public endpoints (two IPv4 and two IPv6) probed over raw TCP
 // without DNS or HTTP proxies. One reachable target proves the Wi-Fi link and
 // routing work.
 var directIPTargets = []string{
