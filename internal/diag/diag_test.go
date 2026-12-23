@@ -217,3 +217,27 @@ func TestDNSQuestion(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsSocketErrorsInDiag(t *testing.T) {
+	wrap := func(code uintptr) error {
+		return &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", syscall.Errno(code))}
+	}
+	for _, tc := range []struct {
+		name string
+		code uintptr
+		want Answer
+	}{
+		{"WSAECONNREFUSED", 10061, Refused},
+		{"WSAECONNRESET", 10054, Refused},
+		{"WSAECONNABORTED", 10053, Refused},
+		{"WSAEHOSTUNREACH", 10065, Unreachable},
+		{"WSAENETUNREACH", 10051, Unreachable},
+		{"WSAETIMEDOUT", 10060, Timeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := dialAnswer(wrap(tc.code)); got != tc.want {
+				t.Errorf("dialAnswer(%s) = %q, want %q", tc.name, got, tc.want)
+			}
+		})
+	}
+}

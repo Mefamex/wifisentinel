@@ -8,7 +8,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -161,6 +163,33 @@ func TestErrorCodeHoldsNoNames(t *testing.T) {
 		if got := ErrorCode(err); got != want {
 			t.Errorf("ErrorCode(%v) = %q, want %q", err, got, want)
 		}
+	}
+}
+
+func TestErrorCodeWindowsSocketErrors(t *testing.T) {
+	wrapConnectEx := func(errno syscall.Errno) error {
+		return &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", errno)}
+	}
+	for _, tc := range []struct {
+		name  string
+		errno syscall.Errno
+		want  string
+	}{
+		{"WSAENETUNREACH", wsaNetUnreachable, "network_unreachable"},
+		{"WSAECONNABORTED", wsaConnAborted, "reset"},
+		{"WSAECONNRESET", wsaConnReset, "reset"},
+		{"WSAETIMEDOUT", wsaTimedOut, "timeout"},
+		{"WSAECONNREFUSED", wsaConnRefused, "refused"},
+		{"WSAEHOSTUNREACH", wsaHostUnreachable, "host_unreachable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ErrorCode(tc.errno); got != tc.want {
+				t.Errorf("ErrorCode(raw %s) = %q, want %q", tc.name, got, tc.want)
+			}
+			if got := ErrorCode(wrapConnectEx(tc.errno)); got != tc.want {
+				t.Errorf("ErrorCode(connectex %s) = %q, want %q", tc.name, got, tc.want)
+			}
+		})
 	}
 }
 

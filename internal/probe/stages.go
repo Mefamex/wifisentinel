@@ -168,7 +168,9 @@ func DNSServer(err error) string {
 // constants do not match.
 const (
 	wsaNetUnreachable  = syscall.Errno(10051)
+	wsaConnAborted     = syscall.Errno(10053)
 	wsaConnReset       = syscall.Errno(10054)
+	wsaTimedOut        = syscall.Errno(10060)
 	wsaConnRefused     = syscall.Errno(10061)
 	wsaHostUnreachable = syscall.Errno(10065)
 )
@@ -210,12 +212,14 @@ func ErrorCode(err error) string {
 		switch errno {
 		case syscall.ECONNREFUSED, wsaConnRefused:
 			return "refused"
-		case syscall.ECONNRESET, wsaConnReset:
+		case syscall.ECONNRESET, wsaConnReset, syscall.ECONNABORTED, wsaConnAborted:
 			return "reset"
 		case syscall.EHOSTUNREACH, wsaHostUnreachable:
 			return "host_unreachable"
 		case syscall.ENETUNREACH, wsaNetUnreachable:
 			return "network_unreachable"
+		case syscall.ETIMEDOUT, wsaTimedOut:
+			return "timeout"
 		}
 	}
 	switch {

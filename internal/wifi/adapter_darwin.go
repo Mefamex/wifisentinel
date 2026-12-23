@@ -16,24 +16,9 @@ type darwinAdapter struct{}
 func newPlatformAdapter() Adapter { return &darwinAdapter{} }
 
 func (a *darwinAdapter) DetectDevice(ctx context.Context) (string, error) {
-	out, err := runCmd(ctx, "networksetup", "-listallhardwareports")
-	if err == nil {
-		lines := strings.Split(out, "\n")
-		for i, line := range lines {
-			line = strings.TrimSpace(line)
-			if !strings.HasPrefix(line, "Hardware Port:") {
-				continue
-			}
-			port := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "Hardware Port:")))
-			if !strings.Contains(port, "wi-fi") && !strings.Contains(port, "airport") {
-				continue
-			}
-			for j := i + 1; j < len(lines) && j <= i+3; j++ {
-				next := strings.TrimSpace(lines[j])
-				if strings.HasPrefix(next, "Device:") {
-					return strings.TrimSpace(strings.TrimPrefix(next, "Device:")), nil
-				}
-			}
+	if out, err := runCmd(ctx, "networksetup", "-listallhardwareports"); err == nil {
+		if dev := parseDarwinHardwarePorts(out); dev != "" {
+			return dev, nil
 		}
 	}
 	if iface, err := net.InterfaceByName("en0"); err == nil {
@@ -53,23 +38,11 @@ func (a *darwinAdapter) Status(ctx context.Context, device string) (LinkStatus, 
 	status := LinkStatus{Device: device, RadioOn: true}
 
 	if out, err := runCmd(ctx, "networksetup", "-getairportpower", ofDevice("", device)); err == nil {
-		lower := strings.ToLower(out)
-		status.RadioOn = !strings.Contains(lower, "off")
+		status.RadioOn = parseDarwinAirportPower(out)
 	}
 
 	if out, err := runCmd(ctx, "networksetup", "-getairportnetwork", ofDevice("", device)); err == nil {
-		line := strings.TrimSpace(out)
-		if strings.Contains(strings.ToLower(line), "not associated") {
-			status.Connected = false
-		} else if idx := strings.Index(line, ":"); idx >= 0 {
-			ssid := strings.TrimSpace(line[idx+1:])
-			if strings.Contains(strings.ToLower(ssid), "<redacted>") {
-				status.PermissionDenied = true
-			} else if ssid != "" {
-				status.SSID = ssid
-				status.Connected = true
-			}
-		}
+		parseDarwinAirportNetwork(out, &status)
 	}
 
 	if status.SSID != "" {
@@ -84,24 +57,6 @@ func (a *darwinAdapter) Status(ctx context.Context, device string) (LinkStatus, 
 	}
 	status.Gateway = defaultGateway(ctx)
 	return status, nil
-}
-
-func parseDarwinAirport(out string, status *LinkStatus) {
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		switch {
-		case strings.HasPrefix(line, "BSSID:"):
-			status.BSSID = strings.TrimSpace(strings.TrimPrefix(line, "BSSID:"))
-		case strings.HasPrefix(line, "Signal / Noise:"):
-			value := strings.TrimSpace(strings.TrimPrefix(line, "Signal / Noise:"))
-			parts := strings.SplitN(value, "dBm", 2)
-			if len(parts) > 0 {
-				if dbm, err := strconv.Atoi(strings.TrimSpace(parts[0])); err == nil {
-					status.RSSIDBM = dbm
-				}
-			}
-		}
-	}
 }
 
 func (a *darwinAdapter) VisibleSSIDs(ctx context.Context, device string) ([]string, error) {
@@ -121,14 +76,7 @@ func (a *darwinAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, 
 	if status, err := a.Status(ctx, device); err == nil {
 		current = status.SSID
 	}
-	var names []string
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "Preferred networks") {
-			continue
-		}
-		names = append(names, line)
-	}
+	names := parseDarwinPreferredNetworks(out)
 	profiles := make([]SavedProfile, 0, len(names))
 	for i, name := range names {
 		profiles = append(profiles, SavedProfile{
