@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.3.4** - merged with PR #17, #18 and #19. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.4.0** - released with PR #21–#28 and hardening fixes. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 

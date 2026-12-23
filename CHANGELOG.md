@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-24 | v0.4.0 | IPv6-only support, DNS/VPN guard, no-IP failover, Windows/macOS fixes
+
 - **Fix (Windows) :** `config.PermissionWarning` no longer prints a false `mode 0666; run: chmod 600` warning on Windows (NTFS does not use POSIX permission bits).
 - **Fix (Windows) :** `netsh wlan show interfaces` now joins multi-line `Radio status` / `Radyo durumu` values so a software-disabled radio is detected instead of ignored; `Status` honors an explicit `device` setting on multi-adapter systems; `ListSavedProfiles` filters for profile keys and ignores `<Yok>` / non-profile headers; `RenewDHCP` no longer passes an empty argument when `device` is unset.
 - **Fix (Windows) :** default gateway parsing from `route print -4` now selects the lowest-metric active default route and skips `On-link` (and localized) routes and persistent-only entries; `netsh` DNS parsing ignores interface header lines so names containing `DHCP` or IP-like tokens cannot corrupt the result.

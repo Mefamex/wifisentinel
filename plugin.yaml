@@ -5,7 +5,7 @@
 schema_version: 1
 id: wifisentinel
 name: WiFi Sentinel
-version: 0.3.4
+version: 0.4.0
 description: "Universal Wi-Fi connection guard: captive portal aware recovery, failover and priorities."
 platforms: [linux] # windows and darwin are experimental; only a verified GOOS is listed
 
