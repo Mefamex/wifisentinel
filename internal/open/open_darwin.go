@@ -2,10 +2,13 @@
 
 package open
 
-import "os/exec"
+import "strings"
 
-// Open opens a file or directory in Finder.
-func Open(path string) error {
-	cmd := exec.Command("open", path)
-	return cmd.Start()
+// platformCommand builds the Finder `open` invocation. Leading dashes are
+// prefixed with "./" so they cannot be parsed as options.
+func platformCommand(path string) (string, []string) {
+	if strings.HasPrefix(path, "-") {
+		path = "./" + path
+	}
+	return "open", []string{path}
 }
