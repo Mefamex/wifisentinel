@@ -35,8 +35,6 @@
     - windows/wifisentinel.cmd
     - darwin/wifisentinel.command
     - linux/wifisentinel-launcher.sh + wifisentinel.desktop
-- packaging/
-    - systemd/wifisentinel.service   # user unit
 - scripts/               # check.sh, check-leaks.sh
 - tools/build/           # cross-platform release builder
 ```
