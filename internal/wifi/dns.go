@@ -51,10 +51,25 @@ func parseNetshDNS(out string) (NetworkDNS, error) {
 	var servers []string
 	source := "settings"
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "DHCP") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		// Continuation lines list additional DNS servers as bare IP addresses.
+		if ip, err := netip.ParseAddr(trimmed); err == nil {
+			servers = append(servers, ip.String())
+			continue
+		}
+		// Skip header/error lines without ":" so an interface name containing
+		// "DHCP" or an IP-like token cannot corrupt the source or server list.
+		key, val, ok := strings.Cut(trimmed, ":")
+		if !ok {
+			continue
+		}
+		if strings.Contains(strings.ToUpper(key), "DHCP") {
 			source = "dhcp"
 		}
-		servers = append(servers, addresses(line)...)
+		servers = append(servers, addresses(val)...)
 	}
 	if source == "dhcp" {
 		return pickDNS(servers, nil)
@@ -66,8 +81,14 @@ func parseNetshDNS(out string) (NetworkDNS, error) {
 // "domain_name_server (ip_mult): {192.0.2.1, 192.0.2.2}".
 func parsePacketDNS(out string) (NetworkDNS, error) {
 	for _, line := range strings.Split(out, "\n") {
-		if line = strings.TrimSpace(line); strings.HasPrefix(line, "domain_name_server ") {
-			return pickDNS(addresses(line), nil)
+		line = strings.TrimSpace(line)
+		key, val, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		if key == "domain_name_server" || strings.HasPrefix(key, "domain_name_server ") || strings.HasPrefix(key, "domain_name_server(") {
+			return pickDNS(addresses(val), nil)
 		}
 	}
 	return NetworkDNS{}, ErrNoNetworkDNS
