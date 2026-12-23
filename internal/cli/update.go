@@ -26,12 +26,17 @@ func (a *App) cmdUpdateCheck(ctx context.Context, args []string, force bool) int
 	result := update.Check(ctx, version(), cacheDir, force, version())
 
 	if jsonOut {
-		return a.emitJSON(map[string]any{
+		code := a.emitJSON(map[string]any{
 			"current":          result.Current,
 			"latest":           result.Latest,
 			"update_available": result.UpdateAvailable,
 			"url":              result.URL,
+			"error":            result.Error,
 		})
+		if code == ExitOK && result.Error != "" {
+			return ExitError
+		}
+		return code
 	}
 
 	if result.Error != "" {

@@ -21,6 +21,11 @@
 - **Fix :** `doctor` called a config file valid although it could not be read. It now shows the problem.
 - **Removed :** the systemd user unit and the start-at-login instructions. WiFi Sentinel is started by hand.
 - **Fix :** when a scan finds no network at all, failover no longer tries saved networks that are out of range.
+- **Fix (important) :** asking for help no longer runs the command. `run --help` started the protection and `reconnect --help` cut the Wi-Fi; every command now answers `--help`, `-h` and `help`.
+- **Fix :** `wifisentinel settings` without arguments crashed. It shows your settings.
+- **Fix (important) :** `settings preset` on a config file with a mistake in it replaced the whole file with defaults, so `ssid`, `priority` and the rest were lost. It now shows the mistake and leaves the file alone.
+- **Changed :** unknown options and extra arguments are refused with exit code `2` instead of being ignored. This matters most for `logs export`: `--levl strict` or `--level` without a value silently made a `standard` bundle. Check your scripts for options that never existed.
+- **Fix :** `update --json` has an `error` field and exit code `1` when the check failed; before, it looked like "no update". `priority list --json` prints `[]` instead of `null`. `logs --tail` refuses values that are not a number above 0.
 
 ## 2026-12-17 | v0.3.3 | stays out of your way, logs that explain more
 
