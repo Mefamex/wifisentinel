@@ -218,7 +218,10 @@ func TestStatusWithRuntimeSnapshotAndCorruptFileAndLock(t *testing.T) {
 			IPv4:        "192.0.2.10",
 		},
 	}
-	raw, _ := json.Marshal(snap)
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
 	if err := os.WriteFile(paths.RuntimeFile(), raw, 0o600); err != nil {
 		t.Fatalf("write runtime: %v", err)
 	}
@@ -235,15 +238,22 @@ func TestStatusWithRuntimeSnapshotAndCorruptFileAndLock(t *testing.T) {
 
 	// Non-RFC3339 last_check_at still prints verbatim.
 	snap.LastCheckAt = "custom-time"
-	raw, _ = json.Marshal(snap)
-	_ = os.WriteFile(paths.RuntimeFile(), raw, 0o600)
+	raw, err = json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("json.Marshal non-RFC3339: %v", err)
+	}
+	if err := os.WriteFile(paths.RuntimeFile(), raw, 0o600); err != nil {
+		t.Fatalf("write runtime non-RFC3339: %v", err)
+	}
 	code, _, errOut = run("status")
 	if code != ExitOK || !strings.Contains(errOut, "custom-time") {
 		t.Fatalf("status non-RFC3339 code=%d err=%q", code, errOut)
 	}
 
 	// Invalid config makes status fail with ExitUsage.
-	_ = os.WriteFile(os.Getenv("WIFISENTINEL_CONFIG"), []byte("unknown_setting: 1\n"), 0o600)
+	if err := os.WriteFile(os.Getenv("WIFISENTINEL_CONFIG"), []byte("unknown_setting: 1\n"), 0o600); err != nil {
+		t.Fatalf("write bad config: %v", err)
+	}
 	if code, _, _ = run("status"); code != ExitUsage {
 		t.Fatalf("status bad config code=%d, want ExitUsage", code)
 	}
@@ -333,8 +343,13 @@ func TestOpenCommandHermetic(t *testing.T) {
 	if code, _, errOut = run("settings", "init"); code != ExitOK {
 		t.Fatalf("settings init code=%d err=%q", code, errOut)
 	}
-	paths, _ := contract.Resolve(version())
-	_ = paths.EnsureDirs()
+	paths, err := contract.Resolve(version())
+	if err != nil {
+		t.Fatalf("contract.Resolve: %v", err)
+	}
+	if err := paths.EnsureDirs(); err != nil {
+		t.Fatalf("EnsureDirs: %v", err)
+	}
 
 	for _, target := range []string{"config", "logs", "state", "export"} {
 		code, _, errOut = run("open", target)
@@ -382,7 +397,9 @@ func TestHelpersSortProfilesTruncateProbeWritableSleepShort(t *testing.T) {
 		t.Fatalf("probeWritable valid dir: %v", err)
 	}
 	regFile := filepath.Join(dir, "not-a-dir")
-	_ = os.WriteFile(regFile, []byte("x"), 0o600)
+	if err := os.WriteFile(regFile, []byte("x"), 0o600); err != nil {
+		t.Fatalf("write regFile: %v", err)
+	}
 	if err := probeWritable(regFile); err == nil {
 		t.Fatal("probeWritable on regular file should fail")
 	}
@@ -396,11 +413,15 @@ func TestHelpersSortProfilesTruncateProbeWritableSleepShort(t *testing.T) {
 	if configFileExists() {
 		t.Fatal("missing config file reported existing")
 	}
-	_ = os.WriteFile(os.Getenv("WIFISENTINEL_CONFIG"), []byte("interval_sec: 15\n"), 0o600)
+	if err := os.WriteFile(os.Getenv("WIFISENTINEL_CONFIG"), []byte("interval_sec: 15\n"), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
 	if !configFileExists() {
 		t.Fatal("existing config file reported missing")
 	}
-	_ = configFilePermissionWarning()
+	if warn := configFilePermissionWarning(); warn != "" {
+		t.Fatalf("configFilePermissionWarning(0600) = %q, want empty", warn)
+	}
 
 	// sleepShort normal completion and cancelled context.
 	if err := sleepShort(context.Background(), time.Millisecond); err != nil {
@@ -418,11 +439,16 @@ func TestHelpersSortProfilesTruncateProbeWritableSleepShort(t *testing.T) {
 	}
 	// settings preset on invalid config fails without overwriting.
 	badCfg := filepath.Join(dir, "config.yaml")
-	_ = os.WriteFile(badCfg, []byte("bogus_key: 1\n"), 0o600)
+	if err := os.WriteFile(badCfg, []byte("bogus_key: 1\n"), 0o600); err != nil {
+		t.Fatalf("write badCfg: %v", err)
+	}
 	if code, _, _ := run("settings", "preset", "home"); code != ExitUsage {
 		t.Fatalf("settings preset invalid config code=%d, want ExitUsage", code)
 	}
-	data, _ := os.ReadFile(badCfg)
+	data, err := os.ReadFile(badCfg)
+	if err != nil {
+		t.Fatalf("read badCfg: %v", err)
+	}
 	if string(data) != "bogus_key: 1\n" {
 		t.Fatalf("invalid config was overwritten: %q", string(data))
 	}

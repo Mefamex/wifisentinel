@@ -122,7 +122,11 @@ func checkDoctorNetwork(ctx context.Context, adapter wifi.Adapter, cfg config.Co
 		add("ok", "wireless device", device, "")
 	}
 
-	status, _ := adapter.Status(ctx, device)
+	status, err := adapter.Status(ctx, device)
+	if err != nil {
+		add("fail", "link status", err.Error(), "check Wi-Fi permissions and that system wireless tools are working")
+		return
+	}
 	checkDoctorRadioAndPermissions(status, add)
 
 	if status.SSID != "" {

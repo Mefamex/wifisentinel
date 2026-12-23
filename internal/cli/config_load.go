@@ -36,9 +36,6 @@ func printConfigError(a *App, path string, err error) {
 func friendlyConfigError(path, errMsg string) string {
 	// Convert Go/yaml internals into actionable user messages.
 	out := errMsg
-	if i := strings.Index(out, "parse config "); i >= 0 {
-		// strip Go package paths
-	}
 	out = strings.Replace(out, "yaml: unmarshal errors:\n  ", "", 1)
 	out = strings.Replace(out, "yaml: unmarshal errors:", "", 1)
 	reLineField := regexp.MustCompile(`line (\d+): field (\w+) not found in type config\.Config`)
@@ -49,6 +46,10 @@ func friendlyConfigError(path, errMsg string) string {
 	if m := reLineField2.FindStringSubmatch(out); len(m) == 3 {
 		out = reLineField2.ReplaceAllString(out, `line `+m[1]+`: unknown setting "`+m[2]+`".`)
 	}
+	// Strip the known path first so paths containing spaces are not half-trimmed.
+	if path != "" {
+		out = strings.ReplaceAll(out, "parse config "+path, "parse config")
+	}
 	reParsePrefix := regexp.MustCompile(`parse config [^\s:]+`)
 	out = reParsePrefix.ReplaceAllString(out, "parse config")
 
@@ -56,11 +57,6 @@ func friendlyConfigError(path, errMsg string) string {
 	if location == "" {
 		location = "(unknown path)"
 	}
-	// Strip a duplicated path inside the message body.
-	if path != "" {
-		out = strings.ReplaceAll(out, "parse config "+path, "parse config")
-	}
-	out = strings.Replace(out, "parse config", "parse config", 1)
 
 	// Final rendering: `error: config file X ...` + hint.
 	body := strings.TrimPrefix(out, "error: ")

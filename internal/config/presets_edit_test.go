@@ -1,7 +1,9 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -88,5 +90,52 @@ func TestSaveLoadAndEditRoundtrip(t *testing.T) {
 	}
 	if len(reloaded.Priority) != 3 || reloaded.Priority[0] != "NetC" {
 		t.Fatalf("Priority after MovePriority = %v, want NetC first", reloaded.Priority)
+	}
+}
+
+func TestSetListKeyZeroIndentAndComments(t *testing.T) {
+	cases := []struct {
+		name    string
+		initial string
+		want    string
+	}{
+		{
+			name:    "zero-indent block list",
+			initial: "priority:\n- OldA\n- OldB\ninterval_sec: 20\n",
+			want:    "priority: [\"NewX\", \"NewY\"]\ninterval_sec: 20\n",
+		},
+		{
+			name:    "blank lines and comments inside block list",
+			initial: "priority:\n  - OldA\n\n  # inside comment\n- OldB\n\n# next section\ninterval_sec: 20\n",
+			want:    "priority: [\"NewX\", \"NewY\"]\n\n# next section\ninterval_sec: 20\n",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(tc.initial), 0o600); err != nil {
+				t.Fatalf("WriteFile: %v", err)
+			}
+			if err := SetListKey(path, "priority", []string{"NewX", "NewY"}); err != nil {
+				t.Fatalf("SetListKey: %v", err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf("file content:\n%q\nwant:\n%q", string(got), tc.want)
+			}
+			if strings.Contains(string(got), "OldA") || strings.Contains(string(got), "OldB") {
+				t.Fatalf("old list items remained: %q", string(got))
+			}
+			cfg, _, err := LoadFile(path)
+			if err != nil {
+				t.Fatalf("LoadFile: %v", err)
+			}
+			if len(cfg.Priority) != 2 || cfg.Priority[0] != "NewX" || cfg.Priority[1] != "NewY" {
+				t.Fatalf("Priority = %v, want [NewX NewY]", cfg.Priority)
+			}
+		})
 	}
 }

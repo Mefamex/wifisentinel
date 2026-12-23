@@ -24,11 +24,25 @@ func SetListKey(path, key string, values []string) error {
 		if strings.HasPrefix(line, key+":") {
 			end := i + 1
 			for end < len(lines) {
-				next := lines[end]
-				if (strings.HasPrefix(next, " ") || strings.HasPrefix(next, "\t")) &&
-					strings.HasPrefix(strings.TrimSpace(next), "-") {
+				trimmed := strings.TrimSpace(lines[end])
+				if strings.HasPrefix(trimmed, "-") {
 					end++
 					continue
+				}
+				if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+					j := end + 1
+					for j < len(lines) {
+						jt := strings.TrimSpace(lines[j])
+						if jt == "" || strings.HasPrefix(jt, "#") {
+							j++
+							continue
+						}
+						break
+					}
+					if j < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[j]), "-") {
+						end = j + 1
+						continue
+					}
 				}
 				break
 			}
