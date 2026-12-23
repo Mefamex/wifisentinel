@@ -127,7 +127,7 @@ func TestPortalEvidence(t *testing.T) {
 		{"/", "login_word", "", "", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "please login") }},
 		{"/success.txt", "unexpected_text", "", "closed", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")
-			fmt.Fprint(w, "succ")
+			fmt.Fprint(w, "<h1>Please log in")
 		}},
 	} {
 		srv := httptest.NewServer(c.handler)
@@ -160,6 +160,22 @@ func TestErrorCodeHoldsNoNames(t *testing.T) {
 	} {
 		if got := ErrorCode(err); got != want {
 			t.Errorf("ErrorCode(%v) = %q, want %q", err, got, want)
+		}
+	}
+}
+
+// A page that breaks off on a bad connection proves no login page: waiting for
+// a login would hold back the recovery.
+func TestCutOffPageIsNotALoginPage(t *testing.T) {
+	for path, text := range map[string]string{"/success.txt": "succ", "/connecttest.txt": "Microsoft Con"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			fmt.Fprint(w, text)
+		}))
+		res := probeOne(context.Background(), testClient(), srv.URL+path, time.Second)
+		srv.Close()
+		if a := res.Attempts[0]; res.Kind != KindDead || a.Rule != "cut_off" || a.BodyError != "closed" || a.Failed != StageResponse {
+			t.Errorf("%s: kind=%s %+v", path, res.Kind, a)
 		}
 	}
 }

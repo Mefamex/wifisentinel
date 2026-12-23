@@ -47,7 +47,6 @@
 ## 4. Backlog
 
 - [ ] **DNS/VPN failure is not a Wi-Fi failure:** when DNS fails but the Wi-Fi works, only log it (`docs/ASKED/dns-failure.md`). Seen live: all 13 DNS failures in the logs of 2026-12-12 to 2026-12-18 named the Tailscale DNS server. The evidence is in the detailed log since 2026-12-23 (`internal/diag`, `cause=network_dns` / `system_dns`); recovery does not use it yet. Planned for v0.4.0.
-- [ ] **A cut-off page counts as a login page:** when the text of `success.txt` or `connecttest.txt` breaks off, the check says `portal`. The detailed log shows it as `body_error`; the rule itself is unchanged.
 - [ ] **Diagnostic log on Windows and macOS:** network DNS parsing, socket error codes and command records are only compiled and tested with sample text.
 - [ ] **IPv6-only networks:** no IPv4 address counts as broken, so a working IPv6-only network is reconnected. Planned for v0.4.0.
 - [ ] **Clearer name for `max_retries`:** the old name must keep working in YAML, env and `settings set`. Scan the whole program first (code, `plugin.yaml`, template, presets, docs). Asked for by Mefamex, not urgent (`docs/ASK.md` V8).

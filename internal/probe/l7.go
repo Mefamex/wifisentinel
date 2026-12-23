@@ -158,6 +158,12 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 				evidence.Rule = "expected_text"
 				return result
 			}
+			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
+				// The connection broke: no proof of a login page.
+				result.Detail = "check page was cut off"
+				evidence.Rule = "cut_off"
+				return result
+			}
 			result.Kind = KindPortal
 			result.Detail = "unexpected success.txt body"
 			evidence.Rule = "unexpected_text"
@@ -167,6 +173,12 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 				result.Kind = KindOK
 				result.Detail = "200 microsoft connect test"
 				evidence.Rule = "expected_text"
+				return result
+			}
+			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
+				// The connection broke: no proof of a login page.
+				result.Detail = "check page was cut off"
+				evidence.Rule = "cut_off"
 				return result
 			}
 			result.Kind = KindPortal
