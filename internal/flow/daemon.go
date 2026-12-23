@@ -129,7 +129,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 
 		l2ok := status.Connected
-		pres, status, layers, checkOK := r.runProbeAndDiagnose(daemonCtx, at, status, statusErr)
+		pres, status, layers, checkOK := r.runProbeAndDiagnose(daemonCtx, at, status, statusErr, l2ok)
 
 		// A stop request kills the OS commands above, which then look like a
 		// lost link. Never decide or recover on such a reading.
@@ -333,9 +333,9 @@ func (r *daemonRunner) shouldRetryTransientStatusError(ctx context.Context, stat
 	return r.statusFailures < r.opts.Cfg.OfflineLimit && (r.opts.MaxLoops <= 0 || r.cycles < r.opts.MaxLoops)
 }
 
-func (r *daemonRunner) runProbeAndDiagnose(ctx context.Context, at time.Time, status wifi.LinkStatus, statusErr error) (probe.Result, wifi.LinkStatus, contract.Layers, bool) {
+func (r *daemonRunner) runProbeAndDiagnose(ctx context.Context, at time.Time, status wifi.LinkStatus, statusErr error, l2ok bool) (probe.Result, wifi.LinkStatus, contract.Layers, bool) {
 	var pres probe.Result
-	if status.Connected && status.IPv4 != "" {
+	if l2ok && status.IPv4 != "" {
 		probeFn := r.opts.Probe
 		if probeFn == nil {
 			probeFn = probe.Run
@@ -348,7 +348,7 @@ func (r *daemonRunner) runProbeAndDiagnose(ctx context.Context, at time.Time, st
 	}
 
 	layers := probeLayers(pres, status, statusErr)
-	checkOK := status.Connected && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
+	checkOK := l2ok && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
 	if checkOK {
 		r.detail.flush()
 		r.decisions.extra = r.detail.healthy(pres)
