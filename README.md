@@ -8,7 +8,7 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-23                                                                      |
+| **Updated**  | 2026-12-24                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development (v0.x); see [CHANGELOG](./CHANGELOG.md)                        |
@@ -65,6 +65,9 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
 - **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
 - **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
+- **No-IP failover** if a network still has no IP after DHCP renewals and reconnect attempts (or after a failed renewal on a portal network with `portal_failover_enabled`), failover tries another saved network.
+- **IPv6-only support** L3 checks accept either an IPv4 or a global unicast IPv6 address.
+- **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443` / `8.8.8.8:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
 - **Your choice wins** a network you join yourself is kept, also when `ssid` is set. WiFi Sentinel goes back to `ssid` only after `offline_limit` failed checks in a row and only if `ssid` is in range; never away from a login page.
 - **Failback** leaves a backup that failover chose and returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
 - **Priority** `priority list`, `priority set`; `settings priority`. 
@@ -174,7 +177,7 @@ wifisentinel settings init [--force]
 wifisentinel settings keys
 wifisentinel logs [--tail N] [--detail]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
-wifisentinel open [config|logs|state]
+wifisentinel open [config|logs|state|export]
 wifisentinel update [--json]
 ```
 
@@ -213,7 +216,7 @@ Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/)
 - [`docs/`](./docs/) `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`
-- [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `update`, `buildinfo`
+- [`internal/`](./internal/) `cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`
 - [`launchers/`](./launchers/) windows `.cmd`, darwin `.command`, linux `.desktop`+sh
 - [`scripts/`](./scripts/) `check.sh`, `check-leaks.sh`
 - [`tools/build/`](./tools/build/)

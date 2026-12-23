@@ -8,7 +8,7 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-23                                                                      |
+| **Güncel**   | 2026-12-24                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
@@ -54,7 +54,10 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - Katmanlı L2/L3/L7; URL başına katı kontrol; `HTTP_PROXY` kullanılmaz, hep doğrudan; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
-- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır. 
+- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır.
+- IP alınamıyorsa failover: DHCP yenilemeleri ve yeniden bağlanma denemelerinden sonra (veya `portal_failover_enabled` açıkken portal ağında başarısız yenileme sonrası) başka bir kayıtlı ağa geçer.
+- IPv6-only desteği: L3 kontrolü IPv4 veya genel unicast IPv6 adresini kabul eder.
+- DNS-only atlama: DNS başarısız olup doğrudan IP erişimi (`1.1.1.1:443` / `8.8.8.8:443`) çalışıyorsa DNS/VPN uyarısı yazar, Wi-Fi kurtarma ve failover çalıştırmaz. 
 - Senin seçimin önce gelir: kendin bağlandığın ağda kalınır, `ssid` ayarlı olsa bile. `ssid` ağına yalnız üst üste `offline_limit` başarısız kontrolden sonra ve o ağ menzildeyse dönülür; giriş sayfalı ağdan onun için hiç ayrılmaz. 
 - `failback`: yalnız programın geçtiği yedek ağdan `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
 - `priority list`, `priority set`. 
@@ -160,7 +163,7 @@ wifisentinel settings init [--force]
 wifisentinel settings keys
 wifisentinel logs [--tail N] [--detail]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
-wifisentinel open [config|logs|state]
+wifisentinel open [config|logs|state|export]
 wifisentinel update [--json]
 ```
 

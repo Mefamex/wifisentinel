@@ -136,5 +136,5 @@
 - **terminal-output (2026-12-23):** short lines for people and a live status line; the log files stay complete → `docs/ASKED/terminal-output.md`
 - **no-autostart (2026-12-23):** never a service, never started at login, no command for it → `docs/ASKED/no-autostart.md`
 - **chosen-network (2026-12-23):** with `ssid` set, a network the user joined is kept → `docs/ASKED/chosen-network.md`
-- **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; planned → `docs/ASKED/dns-failure.md`
+- **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; implemented (PR #26) → `docs/ASKED/dns-failure.md`
 - **update-check:** check-only; 24h; checksum rule before any self-update (J1 above, `docs/NOTES.md`)

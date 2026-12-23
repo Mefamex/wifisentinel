@@ -8,8 +8,8 @@
 # =============================================================================
 
 .DEFAULT_GOAL := help
-.PHONY: help install reinstall update run dev lint test verify build clean remove \
-        fmt vet test verify cross-vet leak-check check dist release hooks
+.PHONY: help install reinstall update run dev lint test verify build build-release clean remove \
+        fmt vet cross-vet leak-check check dist release hooks
 
 BIN        := wifisentinel
 MODULE     := github.com/Mefamex/wifisentinel

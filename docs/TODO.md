@@ -31,7 +31,7 @@
 
 **v0.3.4** - merged with PR #17, #18 and #19. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
-- [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS rule for v0.4.0 (Backlog) needs this.
+- [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 
 ---
 
@@ -50,7 +50,7 @@
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
 - [ ] `goreleaser check` + `goreleaser release --snapshot` on machine with goreleaser. (The tag-triggered CI GoReleaser run works since v0.1.2; a local check is still missing.)
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
-- [ ] `gocyclo` scan. (`staticcheck` done on 2026-12-17; one false positive left in `recover_test.go`.)
+- [ ] `gocyclo` scan. (`staticcheck` done on 2026-12-17; re-run after recent PRs if needed.)
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.
 

@@ -28,7 +28,7 @@ The first 10 seconds belong to the user and the operating system (state `disconn
 - Windows: `ipconfig /renew`. macOS: `ipconfig set <device> DHCP`.
 
 ## No IP address
-`renew_dhcp` up to `offline_limit` times, then the connection ladder. On a backup network the ladder targets the network failover came from. Portal-marked networks only get `renew_dhcp`, see [portal-grace](./portal-grace.md).
+`renew_dhcp` up to `offline_limit` times, then the connection ladder. On a backup network the ladder targets the network failover came from. Portal-marked networks only get `renew_dhcp`, see [portal-grace](./portal-grace.md). When no IP is assigned after exhausting these steps (or after a failed DHCP renewal on a portal network with `portal_failover_enabled`), failover tries another saved network; see [failover](./failover.md) and [portal-grace](./portal-grace.md).
 
 ## L7 ladder
 Starts after `offline_limit` failed checks in a row, on every kind of network. Portal-marked networks then get one `renew_dhcp` only.
