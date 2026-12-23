@@ -299,7 +299,7 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 	// Portal-marked networks are never cut. A backup chosen by failover may be
 	// left: nobody is logging in on a network without an address.
 	if m.isPortalNetwork(current, at) && !m.onBackup(current) {
-		return m.waitPortalNoIP(at, current), true
+		return m.waitPortalNoIP(obs, at, current), true
 	}
 	m.l3Fails++
 	if m.l3Fails <= m.cfg.OfflineLimit {
@@ -307,12 +307,32 @@ func (m *Machine) onNoIP(obs Observation, at time.Time, current string) (Decisio
 		return m.decide(NoIP, "warn", "associated but no IPv4 address", m.cfg.Interval(), "renew_dhcp",
 			Action{Kind: ActionRenewDHCP, Reason: "no IPv4 address"}), true
 	}
+	if m.cfg.FailoverEnabled && obs.Candidate != nil && m.connectFails > 0 && m.connectFails >= m.cfg.MaxRetries {
+		m.connectFails = 0
+		m.addCooldown(current, at)
+		return m.failover(obs.Candidate.SSID, current, at, m.backupHold(current),
+			"no IPv4 address after recovery; trying backup network", "no IPv4 address"), true
+	}
 	target := current
 	switch {
 	case m.onBackup(current): // a backup without an address is useless; go back
 		target = m.cfg.Target(m.failoverFrom)
 	case m.preferredInRange(obs, at, current):
 		target = m.cfg.SSID
+	}
+	if !m.onBackup(current) {
+		if until, cooling := m.cooldownUntil(target, at); cooling {
+			m.state = NoIP
+			remaining := until.Sub(at)
+			wait := m.cfg.Interval()
+			if remaining < wait {
+				wait = remaining
+			}
+			if wait < time.Second {
+				wait = time.Second
+			}
+			return m.decide(NoIP, "info", "target network is cooling down", wait, ""), true
+		}
 	}
 	m.connectFails++
 	m.state = Recovering

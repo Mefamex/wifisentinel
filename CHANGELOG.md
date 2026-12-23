@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **New (failover) :** failover now also triggers when a connected network fails to obtain an IPv4 address. On normal networks it switches to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts; on portal-marked networks it switches after a DHCP renewal fails to produce an address when `portal_failover_enabled` is enabled, keeping portal safety invariants intact when disabled.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 

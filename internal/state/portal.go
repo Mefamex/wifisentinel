@@ -112,11 +112,22 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 
 // waitPortalNoIP handles a portal-marked network that gave no IPv4 address.
 // Without an address the user cannot log in either, so keep asking for one:
-// one renew_dhcp per cooldown period, for as long as it takes.
-func (m *Machine) waitPortalNoIP(at time.Time, current string) Decision {
-	m.state = PortalBlocked
+// one renew_dhcp per cooldown period. When portal_failover_enabled is on and a
+// backup is available, fail over after DHCP renewal fails to produce an address
+// instead of staying blocked.
+func (m *Machine) waitPortalNoIP(obs Observation, at time.Time, current string) Decision {
+	m.l3Fails++
 	last := m.lastRenewPortal[current]
-	if !last.IsZero() && at.Sub(last) < m.cfg.Cooldown() {
+	inRenewCooldown := !last.IsZero() && at.Sub(last) < m.cfg.Cooldown()
+	if (m.l3Fails > 1 || inRenewCooldown) && m.mayLeavePortal(obs, current) && !m.cooldownUntilActive(current, at) {
+		m.l3Fails = 0
+		m.addCooldown(current, at)
+		return m.failover(obs.Candidate.SSID, current, at, m.backupHold(current),
+			"portal-marked network without IPv4; trying backup network",
+			"no IPv4 address on portal-marked network")
+	}
+	m.state = PortalBlocked
+	if inRenewCooldown {
 		return m.decide(PortalBlocked, "warn", "portal-marked network without IPv4; waiting before the next DHCP renewal", m.cooldownWait(), "")
 	}
 	m.lastRenewPortal[current] = at
