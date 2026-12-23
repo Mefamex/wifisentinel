@@ -69,23 +69,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		device = opts.Cfg.Device
 	}
 
-	var lock *lockfile.Lock
-	var meta lockfile.InstanceMeta
-	if opts.Replace && !opts.Once {
-		lock, meta, err = lockfile.AcquireWithReplace(ctx, opts.Paths.LockFile, opts.ReplaceTimeout)
-		if err != nil {
-			return err
-		}
-	} else {
-		lock, err = lockfile.Acquire(opts.Paths.LockFile)
-		if err != nil {
-			if errors.Is(err, lockfile.ErrLocked) {
-				return ErrAlreadyRunning
-			}
-			return fmt.Errorf("acquire lock %s: %w", opts.Paths.LockFile, err)
-		}
-		meta = lockfile.NewInstanceMeta()
-		_ = lockfile.WriteMeta(opts.Paths.LockFile, meta)
+	lock, meta, err := acquireDaemonLock(ctx, opts)
+	if err != nil {
+		return err
 	}
 	defer func() {
 		lockfile.RemoveMetaIfMatch(opts.Paths.LockFile, meta.InstanceID)
@@ -94,23 +80,162 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
 	defer detail.flush()
-	watchDone := make(chan struct{})
-	if !opts.Once {
-		go func() {
-			defer close(watchDone)
-			lockfile.WatchStop(daemonCtx, opts.Paths.LockFile, meta.InstanceID, stopPollInterval, func() {
-				logger.Info("replacement stop request received; shutting down gracefully")
-				cancelDaemon()
-			})
-		}()
-	} else {
-		close(watchDone)
-	}
+	watchDone := startStopWatcher(daemonCtx, opts, meta, logger, cancelDaemon)
 	defer func() {
 		cancelDaemon()
 		<-watchDone
 	}()
 
+	m, executor := initDaemonState(opts, device, logger)
+	r := &daemonRunner{
+		opts:        opts,
+		logger:      logger,
+		detail:      detail,
+		device:      device,
+		m:           m,
+		executor:    executor,
+		decisions:   decisionLogger{logger: logger, rssiWarn: opts.Cfg.RSSIWarnDBM},
+		saveStopped: func() {},
+	}
+
+	if r.device != "" {
+		r.disablePowerSave(daemonCtx)
+	}
+	if !opts.Once {
+		reportUncleanStop(opts.Paths, logger)
+	}
+	logger.Info("wifisentinel started", "state", string(m.State()), "interval_sec", opts.Cfg.IntervalSec)
+
+	r.refreshProfiles(daemonCtx)
+	detail.flush()
+
+	resumed := false // the computer slept during the last pause
+	for {
+		if daemonCtx.Err() != nil {
+			r.stopAndLog()
+			return nil
+		}
+		r.cycles++
+		at := time.Now()
+
+		r.detectLateDevice(daemonCtx)
+		status, statusErr, noDevice, retry := r.readStatus(daemonCtx, at)
+		if retry {
+			if !waitOrDone(daemonCtx, opts.Cfg.Interval()) {
+				r.stopAndLog()
+				return nil
+			}
+			continue
+		}
+
+		l2ok := status.Connected
+		pres, status, layers, checkOK := r.runProbeAndDiagnose(daemonCtx, at, status, statusErr)
+
+		// A stop request kills the OS commands above, which then look like a
+		// lost link. Never decide or recover on such a reading.
+		if daemonCtx.Err() != nil {
+			r.stopAndLog()
+			return nil
+		}
+
+		obs := r.buildObservation(daemonCtx, at, status, pres, l2ok, noDevice, resumed)
+
+		detail.flush()
+		before := m.Trace(at)
+		decision := m.Observe(obs)
+		detail.decision(before, m.Trace(at), decision, obs)
+		r.decisions.log(at, decision, layers, obs, pres.DurationMS)
+		if len(r.decisions.extra) > 0 { // that record also went to the main log
+			detail.write("check details", r.decisions.extra...)
+			r.decisions.extra = nil
+		}
+		if checkOK {
+			detail.recovered(at)
+		}
+		r.saveStopped = func() {
+			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, layers, pres.L7.URL, false, "")
+		}
+
+		if r.executeActions(daemonCtx, at, decision) {
+			return nil
+		}
+		r.runPeriodicTasks(daemonCtx, at, status, obs.L7)
+
+		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, !opts.Once, probeErr(pres))
+
+		if opts.Once || (opts.MaxLoops > 0 && r.cycles >= opts.MaxLoops) {
+			return nil
+		}
+
+		pause, pauseStart := sleepFor(decision, opts.Cfg.Interval()), time.Now()
+		if !waitOrDone(daemonCtx, pause) {
+			r.stopAndLog()
+			return nil
+		}
+		slept := sleptFor(pauseStart, time.Now(), pause)
+		resumed = slept > 0
+		if resumed {
+			logger.Info("the computer was asleep", "slept_for", slept.Round(time.Second).String())
+		}
+	}
+}
+
+type daemonRunner struct {
+	opts     Options
+	logger   *slog.Logger
+	detail   *detailLog
+	device   string
+	m        *state.Machine
+	executor *rec.Executor
+
+	profiles  []wifi.SavedProfile
+	visible   []string
+	decisions decisionLogger
+
+	statusFailures int
+	cycles         int
+	// saveStopped rewrites the last snapshot with running=false. It stays a
+	// no-op until the first complete cycle.
+	saveStopped func()
+
+	lastPortalReminder time.Time
+	lastKeepalive      time.Time
+	lastUpdateCheck    time.Time
+}
+
+func acquireDaemonLock(ctx context.Context, opts Options) (*lockfile.Lock, lockfile.InstanceMeta, error) {
+	if opts.Replace && !opts.Once {
+		return lockfile.AcquireWithReplace(ctx, opts.Paths.LockFile, opts.ReplaceTimeout)
+	}
+	lock, err := lockfile.Acquire(opts.Paths.LockFile)
+	if err != nil {
+		if errors.Is(err, lockfile.ErrLocked) {
+			return nil, lockfile.InstanceMeta{}, ErrAlreadyRunning
+		}
+		return nil, lockfile.InstanceMeta{}, fmt.Errorf("acquire lock %s: %w", opts.Paths.LockFile, err)
+	}
+	meta := lockfile.NewInstanceMeta()
+	_ = lockfile.WriteMeta(opts.Paths.LockFile, meta)
+	return lock, meta, nil
+}
+
+func startStopWatcher(ctx context.Context, opts Options, meta lockfile.InstanceMeta, logger *slog.Logger, cancel context.CancelFunc) <-chan struct{} {
+	watchDone := make(chan struct{})
+	if opts.Once {
+		close(watchDone)
+		return watchDone
+	}
+	go func() {
+		defer close(watchDone)
+		lockfile.WatchStop(ctx, opts.Paths.LockFile, meta.InstanceID, stopPollInterval, func() {
+			logger.Info("replacement stop request received; shutting down gracefully")
+			cancel()
+		})
+	}()
+	return watchDone
+}
+
+func initDaemonState(opts Options, device string, logger *slog.Logger) (*state.Machine, *rec.Executor) {
 	m := state.New(opts.Cfg)
 	var restoredRateActions, restoredRateRadio []time.Time
 	if persisted, err := state.LoadPersisted(MachineStateFile(opts.Paths)); err == nil {
@@ -120,287 +245,230 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	} else {
 		logger.Warn("could not restore runtime state; starting fresh", "err", err)
 	}
-
 	executor := rec.New(opts.Adapter, device, opts.Cfg, logger, opts.Rate)
 	if len(restoredRateActions) > 0 || len(restoredRateRadio) > 0 {
 		executor.Limiter.Restore(restoredRateActions, restoredRateRadio)
 	}
+	return m, executor
+}
 
-	// Best-effort: keep Wi-Fi power saving off. Never blocks recovery.
-	disablePowerSave := func() {
-		err := detail.action(func() error { return opts.Adapter.DisablePowerSave(daemonCtx, device, "") })
-		if err != nil {
-			if errors.Is(err, wifi.ErrNotSupported) {
-				logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
-			} else {
-				logger.Warn("disable power save not available; continuing", "err", err)
-			}
+func (r *daemonRunner) stopAndLog() {
+	r.saveStopped()
+	r.logger.Info("stopped by signal")
+}
+
+// disablePowerSave keeps Wi-Fi power saving off on a best-effort basis. Never blocks recovery.
+func (r *daemonRunner) disablePowerSave(ctx context.Context) {
+	err := r.detail.action(func() error { return r.opts.Adapter.DisablePowerSave(ctx, r.device, "") })
+	if err == nil {
+		return
+	}
+	if errors.Is(err, wifi.ErrNotSupported) {
+		r.logger.Debug("disable power save not supported on this adapter; continuing", "err", err)
+	} else {
+		r.logger.Warn("disable power save not available; continuing", "err", err)
+	}
+}
+
+func (r *daemonRunner) refreshProfiles(ctx context.Context) {
+	if p, err := r.opts.Adapter.ListSavedProfiles(ctx); err == nil {
+		r.profiles = p
+	} else {
+		r.logger.Debug("list saved profiles failed", "err", err)
+	}
+	if v, err := r.opts.Adapter.VisibleSSIDs(ctx, r.device); err == nil {
+		r.visible = v
+	} else {
+		r.visible = nil
+	}
+}
+
+// detectLateDevice handles adapters that appear after start (USB adapter, slow driver).
+func (r *daemonRunner) detectLateDevice(ctx context.Context) {
+	if r.device != "" {
+		return
+	}
+	if found, err := r.opts.Adapter.DetectDevice(ctx); err == nil && found != "" {
+		r.device, r.executor.Device = found, found
+		r.logger.Info("wireless device found", "device", r.device)
+		r.disablePowerSave(ctx)
+	}
+}
+
+func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wifi.LinkStatus, statusErr error, noDevice bool, retry bool) {
+	status, statusErr = r.opts.Adapter.Status(ctx, r.device)
+	noDevice = r.device == "" && !status.Connected
+	if (statusErr != nil || !status.Connected || status.IPv4 == "") && ctx.Err() == nil {
+		r.detail.checkFailed(at)
+		r.detail.flush()
+	}
+	if noDevice {
+		// The state machine reports it; do not repeat it on every check.
+		r.logger.Debug("no wireless device", "err", statusErr)
+		return status, statusErr, noDevice, false
+	}
+	if statusErr == nil {
+		r.statusFailures = 0
+		return status, nil, false, false
+	}
+	// Status problems are observations, not reasons to stop the
+	// protection loop; permission problems are reported.
+	r.logger.Warn("status read failed", "err", statusErr)
+	// One failed OS call does not mean the link is down. Wait for
+	// offline_limit failures in a row before treating it as a
+	// disconnect, so a healthy connection is never torn down.
+	if r.shouldRetryTransientStatusError(ctx, status, statusErr) {
+		r.detail.failure(probe.Result{Layers: probeLayers(probe.Result{}, status, statusErr)}, nil, status)
+		return status, statusErr, false, true
+	}
+	return status, statusErr, false, false
+}
+
+func (r *daemonRunner) shouldRetryTransientStatusError(ctx context.Context, status wifi.LinkStatus, statusErr error) bool {
+	if r.opts.Once || ctx.Err() != nil || status.PermissionDenied ||
+		errors.Is(statusErr, wifi.ErrNoDevice) || errors.Is(statusErr, wifi.ErrLocationPermission) {
+		return false
+	}
+	r.statusFailures++
+	return r.statusFailures < r.opts.Cfg.OfflineLimit && (r.opts.MaxLoops <= 0 || r.cycles < r.opts.MaxLoops)
+}
+
+func (r *daemonRunner) runProbeAndDiagnose(ctx context.Context, at time.Time, status wifi.LinkStatus, statusErr error) (probe.Result, wifi.LinkStatus, contract.Layers, bool) {
+	var pres probe.Result
+	if status.Connected && status.IPv4 != "" {
+		probeFn := r.opts.Probe
+		if probeFn == nil {
+			probeFn = probe.Run
+		}
+		pres, _ = probeFn(ctx, r.opts.Adapter, r.device, r.opts.Cfg)
+		// probe.Run re-reads status; prefer its view when complete.
+		if pres.Link.SSID != "" {
+			status = pres.Link
 		}
 	}
-	if device != "" {
-		disablePowerSave()
+
+	layers := probeLayers(pres, status, statusErr)
+	checkOK := status.Connected && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
+	if checkOK {
+		r.detail.flush()
+		r.decisions.extra = r.detail.healthy(pres)
+	} else if ctx.Err() == nil {
+		r.detail.checkFailed(at)
+		r.detail.flush()
+		evidence := diagnose(ctx, r.opts, r.detail, layers, status)
+		r.detail.flush()
+		seen := pres
+		seen.Layers = layers
+		r.detail.failure(seen, evidence, status)
+	}
+	return pres, status, layers, checkOK
+}
+
+func (r *daemonRunner) buildObservation(ctx context.Context, at time.Time, status wifi.LinkStatus, pres probe.Result, l2ok, noDevice, resumed bool) state.Observation {
+	l7kind, l7err := extractL7Summary(pres.L7)
+
+	helper := state.HelperUnknown
+	if !r.opts.Cfg.PortalHelperStatusCmd.Empty() &&
+		(r.m.State() == state.PortalGrace || r.m.State() == state.PortalBlocked) {
+		helper = RunPortalHelper(ctx, r.opts.Cfg.PortalHelperStatusCmd)
 	}
 
-	if !opts.Once {
-		reportUncleanStop(opts.Paths, logger)
+	if r.cycles%10 == 1 || !l2ok { // a lost link needs a fresh scan
+		r.refreshProfiles(ctx)
 	}
-	logger.Info("wifisentinel started", "state", string(m.State()), "interval_sec", opts.Cfg.IntervalSec)
+	current := status.SSID
+	if current == "" {
+		current = r.m.LostTarget(r.visible) // never offer the lost network as its own backup
+	}
+	candidate := SelectCandidate(markMetered(r.profiles, r.m.MeteredNetworks()), r.opts.Cfg, r.m.Cooldowns(at), current, at, r.visible)
 
-	var profiles []wifi.SavedProfile
-	var visible []string
-	refreshProfiles := func(at time.Time) {
-		if p, err := opts.Adapter.ListSavedProfiles(daemonCtx); err == nil {
-			profiles = p
+	return state.Observation{
+		At:        at,
+		Link:      status,
+		L2OK:      l2ok,
+		L3OK:      status.IPv4 != "",
+		L7:        l7kind,
+		L7Err:     l7err,
+		Helper:    helper,
+		Candidate: candidate,
+		Visible:   r.visible,
+		RSSIDBM:   status.RSSIDBM,
+		Resumed:   resumed,
+		Once:      r.opts.Once,
+		NoDevice:  noDevice,
+	}
+}
+
+func extractL7Summary(l7 probe.L7Result) (probe.Kind, string) {
+	if l7.Kind == "" {
+		return probe.KindSkipped, ""
+	}
+	if l7.Err != "" {
+		return l7.Kind, l7.Err
+	}
+	return l7.Kind, l7.Detail
+}
+
+// executeActions runs recovery actions in order and reports whether the daemon
+// was stopped by cancellation. Recovery errors are logged; the state machine
+// retries on later cycles; they are not fatal.
+func (r *daemonRunner) executeActions(ctx context.Context, at time.Time, decision state.Decision) (stopped bool) {
+	for _, action := range decision.Actions {
+		if action.Kind == state.ActionNone || action.Kind == state.ActionWait {
+			continue
+		}
+		if ctx.Err() != nil {
+			r.stopAndLog()
+			return true
+		}
+		started := time.Now()
+		err := r.detail.action(func() error { return r.executor.Execute(ctx, action) })
+		took := time.Since(started).Round(time.Millisecond).String()
+		if err == nil {
+			r.logger.Info("recovery action done", "kind", action.Kind, "reason", action.Reason, "took", took)
+			continue
+		}
+		if ctx.Err() != nil {
+			r.saveStopped()
+			r.logger.Info("stopped by signal", "interrupted", action.Kind)
+			return true
+		}
+		if errors.Is(err, rec.ErrRateLimit) {
+			// The executor has already warned about the limit.
+			r.logger.Debug("recovery action skipped", "kind", action.Kind, "reason", action.Reason, "err", err)
 		} else {
-			logger.Debug("list saved profiles failed", "err", err)
+			r.logger.Warn("recovery action failed", "kind", action.Kind, "reason", action.Reason, "took", took, "err", err)
 		}
-		if v, err := opts.Adapter.VisibleSSIDs(daemonCtx, device); err == nil {
-			visible = v
-		} else {
-			visible = nil
-		}
+		r.m.NoteRecoverFailure(action, decision.Recovery, errors.Is(err, rec.ErrRateLimit), at)
 	}
-	refreshProfiles(time.Now())
-	detail.flush()
+	return false
+}
 
-	// Portal reminders + keep-alive scheduling.
-	var lastPortalReminder time.Time
-	var lastKeepalive time.Time
-	var lastUpdateCheck time.Time
+func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, status wifi.LinkStatus, l7kind probe.Kind) {
+	// Portal reminder every 10 minutes while a login page blocks the way.
+	if r.m.State() == state.PortalBlocked && l7kind == probe.KindPortal && at.Sub(r.lastPortalReminder) >= 10*time.Minute {
+		r.logger.Info("portal login still required", "network", logx.SafeSSID(status.SSID))
+		r.lastPortalReminder = at
+	}
 
-	decisions := decisionLogger{logger: logger, rssiWarn: opts.Cfg.RSSIWarnDBM}
-	statusFailures := 0
-	// saveStopped rewrites the last snapshot with running=false. It stays a
-	// no-op until the first complete cycle.
-	saveStopped := func() {}
+	// Keep-alive.
+	if r.opts.Cfg.KeepAliveSec > 0 && r.m.State() == state.Healthy && at.Sub(r.lastKeepalive) >= time.Duration(r.opts.Cfg.KeepAliveSec)*time.Second {
+		if err := probe.KeepAlive(ctx, r.opts.Cfg); err != nil {
+			r.logger.Debug("keepalive failed", "err", err)
+		}
+		r.lastKeepalive = at
+	}
 
-	cycles := 0
-	resumed := false // the computer slept during the last pause
-	for {
-		if daemonCtx.Err() != nil {
-			saveStopped()
-			logger.Info("stopped by signal")
-			return nil
-		}
-		cycles++
-		at := time.Now()
-
-		// The device can appear after the start (USB adapter, slow driver).
-		if device == "" {
-			if found, err := opts.Adapter.DetectDevice(daemonCtx); err == nil && found != "" {
-				device, executor.Device = found, found
-				logger.Info("wireless device found", "device", device)
-				disablePowerSave()
-			}
-		}
-
-		status, statusErr := opts.Adapter.Status(daemonCtx, device)
-		noDevice := device == "" && !status.Connected
-		if (statusErr != nil || !status.Connected || status.IPv4 == "") && daemonCtx.Err() == nil {
-			detail.checkFailed(at)
-			detail.flush()
-		}
-		if noDevice {
-			// The state machine reports it; do not repeat it on every check.
-			logger.Debug("no wireless device", "err", statusErr)
-		} else if statusErr != nil {
-			// Status problems are observations, not reasons to stop the
-			// protection loop; permission problems are reported.
-			logger.Warn("status read failed", "err", statusErr)
-			// One failed OS call does not mean the link is down. Wait for
-			// offline_limit failures in a row before treating it as a
-			// disconnect, so a healthy connection is never torn down.
-			if !opts.Once && daemonCtx.Err() == nil && !status.PermissionDenied &&
-				!errors.Is(statusErr, wifi.ErrNoDevice) && !errors.Is(statusErr, wifi.ErrLocationPermission) {
-				statusFailures++
-				if statusFailures < opts.Cfg.OfflineLimit && (opts.MaxLoops <= 0 || cycles < opts.MaxLoops) {
-					detail.failure(probe.Result{Layers: probeLayers(probe.Result{}, status, statusErr)}, nil, status)
-					if !waitOrDone(daemonCtx, opts.Cfg.Interval()) {
-						saveStopped()
-						logger.Info("stopped by signal")
-						return nil
-					}
-					continue
-				}
-			}
-		} else {
-			statusFailures = 0
-		}
-		l2ok := status.Connected
-
-		var pres probe.Result
-		if l2ok && status.IPv4 != "" {
-			probeFn := opts.Probe
-			if probeFn == nil {
-				probeFn = probe.Run
-			}
-			pres, _ = probeFn(daemonCtx, opts.Adapter, device, opts.Cfg)
-			// probe.Run re-reads status; prefer its view when complete.
-			if pres.Link.SSID != "" {
-				status = pres.Link
-			}
-		}
-
-		layers := probeLayers(pres, status, statusErr)
-		checkOK := l2ok && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
-		if checkOK {
-			detail.flush()
-			decisions.extra = detail.healthy(pres)
-		} else if daemonCtx.Err() == nil {
-			detail.checkFailed(at)
-			detail.flush()
-			evidence := diagnose(daemonCtx, opts, detail, layers, status)
-			detail.flush()
-			seen := pres
-			seen.Layers = layers
-			detail.failure(seen, evidence, status)
-		}
-
-		// A stop request kills the OS commands above, which then look like a
-		// lost link. Never decide or recover on such a reading.
-		if daemonCtx.Err() != nil {
-			saveStopped()
-			logger.Info("stopped by signal")
-			return nil
-		}
-
-		l7kind := probe.KindSkipped
-		l7err := ""
-		if pres.L7.Kind != "" {
-			l7kind = pres.L7.Kind
-			if pres.L7.Err != "" {
-				l7err = pres.L7.Err
-			} else if pres.L7.Detail != "" {
-				l7err = pres.L7.Detail
-			}
-		}
-
-		helper := state.HelperUnknown
-		if !opts.Cfg.PortalHelperStatusCmd.Empty() &&
-			(m.State() == state.PortalGrace || m.State() == state.PortalBlocked) {
-			helper = RunPortalHelper(daemonCtx, opts.Cfg.PortalHelperStatusCmd)
-		}
-
-		// Candidate selection for failover/failback.
-		var candidate *wifi.SavedProfile
-		if cycles%10 == 1 || !l2ok { // a lost link needs a fresh scan
-			refreshProfiles(at)
-		}
-		current := status.SSID
-		if current == "" {
-			current = m.LostTarget(visible) // never offer the lost network as its own backup
-		}
-		candidate = SelectCandidate(markMetered(profiles, m.MeteredNetworks()), opts.Cfg, m.Cooldowns(at), current, at, visible)
-
-		obs := state.Observation{
-			At:        at,
-			Link:      status,
-			L2OK:      l2ok,
-			L3OK:      status.IPv4 != "",
-			L7:        l7kind,
-			L7Err:     l7err,
-			Helper:    helper,
-			Candidate: candidate,
-			Visible:   visible,
-			RSSIDBM:   status.RSSIDBM,
-			Resumed:   resumed,
-			Once:      opts.Once,
-			NoDevice:  noDevice,
-		}
-
-		detail.flush()
-		before := m.Trace(at)
-		decision := m.Observe(obs)
-		detail.decision(before, m.Trace(at), decision, obs)
-		decisions.log(at, decision, layers, obs, pres.DurationMS)
-		if len(decisions.extra) > 0 { // that record also went to the main log
-			detail.write("check details", decisions.extra...)
-			decisions.extra = nil
-		}
-		if checkOK {
-			detail.recovered(at)
-		}
-		saveStopped = func() {
-			saveRuntime(opts, m, executor.Limiter, logger, time.Now(), status, obs, decision, layers, pres.L7.URL, false, "")
-		}
-
-		// Execute actions in order. Recovery errors are logged; the state
-		// machine retries on later cycles; they are not fatal.
-		for _, action := range decision.Actions {
-			if action.Kind == state.ActionNone || action.Kind == state.ActionWait {
-				continue
-			}
-			if daemonCtx.Err() != nil {
-				saveStopped()
-				logger.Info("stopped by signal")
-				return nil
-			}
-			started := time.Now()
-			err := detail.action(func() error { return executor.Execute(daemonCtx, action) })
-			took := time.Since(started).Round(time.Millisecond).String()
-			if err == nil {
-				logger.Info("recovery action done", "kind", action.Kind, "reason", action.Reason, "took", took)
-			} else if daemonCtx.Err() != nil {
-				saveStopped()
-				logger.Info("stopped by signal", "interrupted", action.Kind)
-				return nil
-			} else {
-				if errors.Is(err, rec.ErrRateLimit) {
-					// The executor has already warned about the limit.
-					logger.Debug("recovery action skipped", "kind", action.Kind, "reason", action.Reason, "err", err)
-				} else {
-					logger.Warn("recovery action failed", "kind", action.Kind, "reason", action.Reason, "took", took, "err", err)
-				}
-				m.NoteRecoverFailure(action, decision.Recovery, errors.Is(err, rec.ErrRateLimit), at)
-			}
-		}
-
-		// Portal reminder every 10 minutes while a login page blocks the way.
-		if m.State() == state.PortalBlocked && l7kind == probe.KindPortal && at.Sub(lastPortalReminder) >= 10*time.Minute {
-			logger.Info("portal login still required", "network", logx.SafeSSID(status.SSID))
-			lastPortalReminder = at
-		}
-
-		// Keep-alive.
-		if opts.Cfg.KeepAliveSec > 0 && m.State() == state.Healthy && at.Sub(lastKeepalive) >= time.Duration(opts.Cfg.KeepAliveSec)*time.Second {
-			if err := probe.KeepAlive(daemonCtx, opts.Cfg); err != nil {
-				logger.Debug("keepalive failed", "err", err)
-			}
-			lastKeepalive = at
-		}
-
-		// Update check: healthy only, at most once per 24h, never in --once.
-		if opts.UpdateCheck != nil && opts.Cfg.UpdateCheckEnabled && !opts.Once &&
-			m.State() == state.Healthy && (lastUpdateCheck.IsZero() || at.Sub(lastUpdateCheck) >= 24*time.Hour) {
-			lastUpdateCheck = at
-			res := opts.UpdateCheck(daemonCtx)
-			switch {
-			case res.Error != "":
-				logger.Debug("update check failed", "err", res.Error)
-			case res.UpdateAvailable:
-				logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
-			}
-		}
-
-		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, !opts.Once, probeErr(pres))
-
-		if opts.Once {
-			return nil
-		}
-		if opts.MaxLoops > 0 && cycles >= opts.MaxLoops {
-			return nil
-		}
-
-		pause, pauseStart := sleepFor(decision, opts.Cfg.Interval()), time.Now()
-		if !waitOrDone(daemonCtx, pause) {
-			saveStopped()
-			logger.Info("stopped by signal")
-			return nil
-		}
-		slept := sleptFor(pauseStart, time.Now(), pause)
-		resumed = slept > 0
-		if resumed {
-			logger.Info("the computer was asleep", "slept_for", slept.Round(time.Second).String())
+	// Update check: healthy only, at most once per 24h, never in --once.
+	if r.opts.UpdateCheck != nil && r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
+		r.m.State() == state.Healthy && (r.lastUpdateCheck.IsZero() || at.Sub(r.lastUpdateCheck) >= 24*time.Hour) {
+		r.lastUpdateCheck = at
+		res := r.opts.UpdateCheck(ctx)
+		switch {
+		case res.Error != "":
+			r.logger.Debug("update check failed", "err", res.Error)
+		case res.UpdateAvailable:
+			r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
 		}
 	}
 }

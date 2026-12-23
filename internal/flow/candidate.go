@@ -30,39 +30,17 @@ func markMetered(profiles []wifi.SavedProfile, names []string) []wifi.SavedProfi
 // name order. Among visible networks an unknown scan result does not remove a
 // candidate.
 func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns map[string]time.Time, current string, at time.Time, visible []string) *wifi.SavedProfile {
-	excluded := map[string]bool{}
-	for _, s := range cfg.ExcludeSSIDs {
-		excluded[strings.ToLower(strings.TrimSpace(s))] = true
-	}
-	metered := map[string]bool{}
-	for _, s := range cfg.MeteredSSIDs {
-		metered[strings.ToLower(strings.TrimSpace(s))] = true
-	}
-	priorityRank := map[string]int{}
-	for i, s := range cfg.Priority {
-		key := strings.ToLower(strings.TrimSpace(s))
-		if key != "" {
-			if _, exists := priorityRank[key]; !exists {
-				priorityRank[key] = i
-			}
-		}
-	}
-
-	cooling := map[string]bool{}
-	for ssid, until := range cooldowns {
-		if at.Before(until) {
-			cooling[strings.ToLower(ssid)] = true
-		}
-	}
+	excluded := lowercaseSet(cfg.ExcludeSSIDs)
+	metered := lowercaseSet(cfg.MeteredSSIDs)
+	priorityRank := buildPriorityRank(cfg.Priority)
+	cooling := activeCooldowns(cooldowns, at)
 
 	var visibleSet map[string]bool
 	if visible != nil {
-		visibleSet = map[string]bool{}
-		for _, s := range visible {
-			visibleSet[strings.ToLower(strings.TrimSpace(s))] = true
-		}
+		visibleSet = lowercaseSet(visible)
 	}
 
+	currentKey := strings.ToLower(current)
 	var candidates []wifi.SavedProfile
 	for _, p := range profiles {
 		ssid := strings.TrimSpace(p.SSID)
@@ -70,21 +48,15 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 			continue
 		}
 		key := strings.ToLower(ssid)
-		if current != "" && key == strings.ToLower(current) {
+		if currentKey != "" && key == currentKey {
 			continue
 		}
-		if excluded[key] {
-			continue
-		}
-		if metered[key] {
+		if excluded[key] || metered[key] || cooling[key] {
 			continue
 		}
 		// A metered network, or one with auto-connect turned off, is used only
 		// if the user listed it in priority.
 		if _, listed := priorityRank[key]; (p.Metered || !p.Autoconnect) && !listed {
-			continue
-		}
-		if cooling[key] {
 			continue
 		}
 		if visibleSet != nil && !visibleSet[key] {
@@ -96,8 +68,45 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 		return nil
 	}
 
-	// Rank: configured priority (lower index wins); then OS priority (higher
-	// wins); then autoconnect; then stable alphabetical order.
+	sortCandidates(candidates, priorityRank)
+	out := candidates[0]
+	return &out
+}
+
+func lowercaseSet(items []string) map[string]bool {
+	out := make(map[string]bool, len(items))
+	for _, s := range items {
+		out[strings.ToLower(strings.TrimSpace(s))] = true
+	}
+	return out
+}
+
+func buildPriorityRank(priority []string) map[string]int {
+	rank := make(map[string]int, len(priority))
+	for i, s := range priority {
+		key := strings.ToLower(strings.TrimSpace(s))
+		if key != "" {
+			if _, exists := rank[key]; !exists {
+				rank[key] = i
+			}
+		}
+	}
+	return rank
+}
+
+func activeCooldowns(cooldowns map[string]time.Time, at time.Time) map[string]bool {
+	cooling := make(map[string]bool, len(cooldowns))
+	for ssid, until := range cooldowns {
+		if at.Before(until) {
+			cooling[strings.ToLower(ssid)] = true
+		}
+	}
+	return cooling
+}
+
+// sortCandidates ranks by configured priority (lower index wins), then OS
+// priority (higher wins), then autoconnect, then stable alphabetical order.
+func sortCandidates(candidates []wifi.SavedProfile, priorityRank map[string]int) {
 	rank := func(p wifi.SavedProfile) (int, int, bool, string) {
 		key := strings.ToLower(strings.TrimSpace(p.SSID))
 		r, ok := priorityRank[key]
@@ -121,7 +130,4 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 		}
 		return ki < kj
 	})
-
-	out := candidates[0]
-	return &out
 }
