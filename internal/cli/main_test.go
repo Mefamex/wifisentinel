@@ -31,7 +31,18 @@ func TestMain(m *testing.M) {
 		os.Setenv(name, dir)
 	}
 
+	// Commands such as `logs export` write to the current folder by default.
+	work := dir + "/work"
+	if err = os.Mkdir(work, 0o700); err == nil {
+		err = os.Chdir(work)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "enter test folder:", err)
+		os.Exit(1)
+	}
+
 	code := m.Run()
+	_ = os.Chdir(os.TempDir()) // Windows cannot delete the current folder
 	os.RemoveAll(dir)
 	os.Exit(code)
 }

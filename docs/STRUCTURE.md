@@ -21,6 +21,7 @@
     - cli/               # command table, help, settings, run, logs, doctor, update
     - config/            # schema, env > file > defaults, Secret, presets, template
     - contract/          # `paths --json`, `status --json`, shared types
+    - diag/              # extra tests after a failed check + probable cause; reads only
     - flow/              # daemon, once, candidate, decision log, portal helper, snapshot
     - lockfile/          # cross-platform single-instance lock + cooperative replace
     - logx/              # slog setup, terminal output, daily files, SafeSSID, redaction, export
@@ -52,6 +53,9 @@
 - internal/flow/daemon.go            # protection loop
 - internal/flow/candidate.go         # choice of the backup network
 - internal/flow/decisionlog.go       # what is logged and how often
+- internal/flow/detail.go            # diagnostic records of the detailed log, incident
+- internal/diag/diag.go, dnsquery.go # gateway, network DNS, system DNS, direct IP tests
+- internal/diag/cause.go             # evidence -> probable cause
 - internal/lockfile/replace.go       # cooperative run --replace primitives
 - internal/recover/recover.go        # action executor + rate limiter
 - internal/state/machine.go          # observe dispatcher
@@ -59,13 +63,17 @@
 - internal/state/ladder.go           # recovery ladders + backoff
 - internal/state/failback.go         # failback hysteresis
 - internal/state/cooldown.go         # per-SSID cooldowns
+- internal/state/trace.go            # counters for the log
 - internal/state/persist.go          # atomic snapshot + restore
 - internal/wifi/adapter_linux.go     # NetworkManager (nmcli) + iw + rfkill
 - internal/wifi/adapter_windows.go   # netsh wlan + ipconfig + location check
 - internal/wifi/adapter_darwin.go    # networksetup + ipconfig + reduced mode
+- internal/wifi/cmdlog.go            # command records without names or secrets
+- internal/wifi/dns.go, dns_*.go     # DNS server of the Wi-Fi connection itself
 - internal/wifi/mock.go              # in-memory adapter for tests
 - internal/probe/probe.go            # layered probe
 - internal/probe/l7.go               # per-URL expectations + sanitization
+- internal/probe/stages.go           # duration and failure of DNS, TCP, TLS, first byte
 - internal/config/config.go          # schema + validate + load
 - internal/config/template.go        # commented template
 - internal/config/presets.go         # home/office/travel/aggressive/minimal
@@ -73,6 +81,7 @@
 - internal/contract/status.go        # stable JSON
 - internal/logx/logger.go            # slog + file and terminal wiring
 - internal/logx/console.go           # terminal lines + live status line (ansi_*.go: colors per OS)
+- internal/logx/detail.go            # detail level, incident id, short source
 - internal/logx/daily.go             # daily files, size and count limits
 - internal/logx/redact.go            # masking + pseudonymization
 - internal/logx/safe.go              # SafeSSID + SSID type

@@ -42,6 +42,10 @@ type decisionLogger struct {
 	rssiWarn int // rssi_warn_dbm; 0 = off
 	weak     bool
 	weakAt   time.Time // last weak signal warning
+
+	// extra is added to the next record when that one goes to the detailed file
+	// only. It is empty afterwards when it was used.
+	extra []any
 }
 
 func (l *decisionLogger) log(at time.Time, d state.Decision, layers contract.Layers, obs state.Observation, checkMS int64) {
@@ -127,6 +131,10 @@ func (l *decisionLogger) log(at time.Time, d state.Decision, layers contract.Lay
 	}
 	if repeated > 0 {
 		attrs = append(attrs, "repeated", repeated)
+	}
+	if level == slog.LevelDebug {
+		attrs = append(attrs, l.extra...)
+		l.extra = nil
 	}
 	l.logger.Log(context.Background(), level, msg, attrs...)
 	l.heartbeat(at, d)

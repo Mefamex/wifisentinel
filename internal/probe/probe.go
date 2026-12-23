@@ -33,6 +33,8 @@ type L7Result struct {
 	Status int    `json:"status"`
 	Detail string `json:"detail"`
 	Err    string `json:"err"`
+
+	Attempts []Attempt `json:"-"` // evidence for the detailed log, one per URL tried
 }
 
 // Result is a complete layered measurement.
@@ -45,6 +47,8 @@ type Result struct {
 	At         time.Time       `json:"at"`
 	DurationMS int64           `json:"duration_ms"`
 	Err        string          `json:"err"`
+
+	Lookups []Lookup `json:"-"` // evidence for the detailed log
 }
 
 // Run measures L2, L3 and L7 in order. It never modifies the network.
@@ -94,7 +98,9 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 		return res, nil
 	}
 
-	if err := CheckDNS(ctx, cfg.Probes, cfg.DNSTimeout()); err != nil {
+	lookups, err := checkDNS(ctx, cfg.Probes, cfg.DNSTimeout())
+	res.Lookups = lookups
+	if err != nil {
 		res.L7 = L7Result{Kind: KindDNSDead, Err: err.Error(), Detail: "DNS resolution failed"}
 		res.Layers.L7DNS = "dead"
 		res.Layers.L7HTTP = "skipped"
@@ -122,8 +128,13 @@ func Run(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Co
 
 // CheckDNS resolves the host of the first probe URL.
 func CheckDNS(ctx context.Context, probes []string, timeout time.Duration) error {
+	_, err := checkDNS(ctx, probes, timeout)
+	return err
+}
+
+func checkDNS(ctx context.Context, probes []string, timeout time.Duration) (lookups []Lookup, err error) {
 	if len(probes) == 0 {
-		return fmt.Errorf("no probes configured")
+		return nil, fmt.Errorf("no probes configured")
 	}
 	// DNS is tried on all probe hosts in order; one resolvable host is enough.
 	var lastErr error
@@ -133,20 +144,32 @@ func CheckDNS(ctx context.Context, probes []string, timeout time.Duration) error
 			continue
 		}
 		if ip := net.ParseIP(host); ip != nil {
-			return nil
+			return lookups, nil
 		}
 		ctx, cancel := context.WithTimeout(ctx, timeout)
+		start := time.Now()
 		_, err := net.DefaultResolver.LookupHost(ctx, host)
 		cancel()
+		lookups = append(lookups, Lookup{Host: host, Took: time.Since(start), Error: ErrorCode(err), Server: DNSServer(err)})
 		if err == nil {
-			return nil
+			return lookups, nil
 		}
 		lastErr = err
 	}
 	if lastErr == nil {
-		return fmt.Errorf("no resolvable probe hosts")
+		return lookups, fmt.Errorf("no resolvable probe hosts")
 	}
-	return lastErr
+	return lookups, lastErr
+}
+
+// FirstHost returns the first probe host that needs DNS, "" when there is none.
+func FirstHost(probes []string) string {
+	for _, raw := range probes {
+		if host := probeHost(raw); host != "" && net.ParseIP(host) == nil {
+			return host
+		}
+	}
+	return ""
 }
 
 func probeHost(raw string) string {

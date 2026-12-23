@@ -52,12 +52,12 @@ func (a *darwinAdapter) Status(ctx context.Context, device string) (LinkStatus, 
 	}
 	status := LinkStatus{Device: device, RadioOn: true}
 
-	if out, err := runCmd(ctx, "networksetup", "-getairportpower", device); err == nil {
+	if out, err := runCmd(ctx, "networksetup", "-getairportpower", ofDevice("", device)); err == nil {
 		lower := strings.ToLower(out)
 		status.RadioOn = !strings.Contains(lower, "off")
 	}
 
-	if out, err := runCmd(ctx, "networksetup", "-getairportnetwork", device); err == nil {
+	if out, err := runCmd(ctx, "networksetup", "-getairportnetwork", ofDevice("", device)); err == nil {
 		line := strings.TrimSpace(out)
 		if strings.Contains(strings.ToLower(line), "not associated") {
 			status.Connected = false
@@ -82,7 +82,7 @@ func (a *darwinAdapter) Status(ctx context.Context, device string) (LinkStatus, 
 		status.IPv4 = ip
 		status.InterfaceUp = up
 	}
-	status.Gateway = defaultGateway()
+	status.Gateway = defaultGateway(ctx)
 	return status, nil
 }
 
@@ -113,7 +113,7 @@ func (a *darwinAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, 
 	if err != nil {
 		return nil, err
 	}
-	out, err := runCmd(ctx, "networksetup", "-listpreferredwirelessnetworks", device)
+	out, err := runCmd(ctx, "networksetup", "-listpreferredwirelessnetworks", ofDevice("", device))
 	if err != nil {
 		return nil, fmt.Errorf("list preferred networks: %w", err)
 	}
@@ -151,17 +151,17 @@ func (a *darwinAdapter) SetProfilePriority(ctx context.Context, ssid string, pri
 	if index < 0 {
 		index = 0
 	}
-	if _, err := runCmd(ctx, "networksetup", "-removepreferredwirelessnetwork", device, ssid); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-removepreferredwirelessnetwork", ofDevice("", device), ofSSID("", ssid)); err != nil {
 		return fmt.Errorf("remove preferred network %q: %w", ssid, err)
 	}
-	if _, err := runCmd(ctx, "networksetup", "-addpreferredwirelessnetworkatindex", device, ssid, strconv.Itoa(index)); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-addpreferredwirelessnetworkatindex", ofDevice("", device), ofSSID("", ssid), strconv.Itoa(index)); err != nil {
 		return fmt.Errorf("add preferred network %q at %d: %w", ssid, index, err)
 	}
 	return nil
 }
 
 func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {
-	if _, err := runCmdTimeout(ctx, timeout+5*time.Second, "networksetup", "-setairportnetwork", device, ssid); err != nil {
+	if _, err := runCmdTimeout(ctx, timeout+5*time.Second, "networksetup", "-setairportnetwork", ofDevice("", device), ofSSID("", ssid)); err != nil {
 		return fmt.Errorf("connect to %q: %w", ssid, err)
 	}
 	deadline := time.Now().Add(timeout)
@@ -178,21 +178,21 @@ func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeou
 
 func (a *darwinAdapter) Disconnect(ctx context.Context, device string) error {
 	// macOS exposes no non-root way to disassociate without toggling power.
-	if _, err := runCmd(ctx, "networksetup", "-setairportpower", device, "off"); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "off"); err != nil {
 		return fmt.Errorf("disconnect %s: %w", device, err)
 	}
 	return nil
 }
 
 func (a *darwinAdapter) ReconnectDevice(ctx context.Context, device string) error {
-	if _, err := runCmd(ctx, "networksetup", "-setairportpower", device, "on"); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "on"); err != nil {
 		return fmt.Errorf("enable radio %s: %w", device, err)
 	}
 	return nil
 }
 
 func (a *darwinAdapter) RenewDHCP(ctx context.Context, device string) error {
-	if out, err := runCmdTimeout(ctx, 30*time.Second, "ipconfig", "set", device, "DHCP"); err != nil {
+	if out, err := runCmdTimeout(ctx, 30*time.Second, "ipconfig", "set", ofDevice("", device), "DHCP"); err != nil {
 		return fmt.Errorf("renew DHCP on %s: %w: %s", device, err, tailLine(out))
 	}
 	return nil
@@ -203,7 +203,7 @@ func (a *darwinAdapter) EnsureRadioOn(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := runCmd(ctx, "networksetup", "-setairportpower", device, "on"); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "on"); err != nil {
 		return fmt.Errorf("enable radio: %w", err)
 	}
 	return nil
@@ -217,13 +217,13 @@ func (a *darwinAdapter) CycleRadio(ctx context.Context, device string) error {
 			return err
 		}
 	}
-	if _, err := runCmd(ctx, "networksetup", "-setairportpower", device, "off"); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "off"); err != nil {
 		return fmt.Errorf("disable radio: %w", err)
 	}
 	if err := sleepCtx(ctx, 2*time.Second); err != nil {
 		return err
 	}
-	if _, err := runCmd(ctx, "networksetup", "-setairportpower", device, "on"); err != nil {
+	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "on"); err != nil {
 		return fmt.Errorf("enable radio: %w", err)
 	}
 	return sleepCtx(ctx, 2*time.Second)

@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-func defaultGateway() string {
-	out, err := runCmd(context.Background(), "route", "-n", "get", "default")
+func defaultGateway(ctx context.Context) string {
+	out, err := runCmd(context.WithoutCancel(ctx), "route", "-n", "get", "default")
 	if err != nil {
 		return ""
 	}

@@ -92,6 +92,9 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 	}
 	files := closers{main}
 	handlers := []slog.Handler{newHandler(main, slogLevel(level), opts.JSON)}
+	if level == LevelDebug {
+		handlers[0] = newDetailHandler(main, opts.JSON)
+	}
 
 	// The detailed file records every check. At log_level debug the main file
 	// already does, so a second copy would only waste space.
@@ -102,7 +105,7 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 			return nil, nil, err
 		}
 		files = append(files, detail)
-		handlers = append(handlers, newHandler(detail, slog.LevelDebug, opts.JSON))
+		handlers = append(handlers, newDetailHandler(detail, opts.JSON))
 	}
 
 	if opts.Console {
@@ -128,16 +131,44 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 	return logger, files, nil
 }
 
+// newHandler writes short records: no source and no incident id.
 func newHandler(out io.Writer, level slog.Level, json bool) slog.Handler {
-	opts := &slog.HandlerOptions{
-		Level: level,
-		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
-			if len(groups) == 0 && a.Key == slog.TimeKey {
-				a.Value = slog.StringValue(a.Value.Time().Format("2006-01-02T15:04:05Z07:00"))
+	return fileHandler(out, json, &slog.HandlerOptions{Level: level, ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+		if len(groups) == 0 && a.Key == incidentKey {
+			return slog.Attr{}
+		}
+		return formatTime(groups, a)
+	}})
+}
+
+// newDetailHandler writes everything, with the place in the source code.
+func newDetailHandler(out io.Writer, json bool) slog.Handler {
+	return fileHandler(out, json, &slog.HandlerOptions{Level: LevelDetail, AddSource: true, ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+		if len(groups) == 0 {
+			switch v := a.Value.Any().(type) {
+			case slog.Level:
+				if a.Key == slog.LevelKey && v < slog.LevelDebug {
+					return slog.String(slog.LevelKey, slog.LevelDebug.String())
+				}
+			case *slog.Source:
+				if text := shortSource(v); text != "" {
+					return slog.String(slog.SourceKey, text)
+				}
+				return slog.Attr{}
 			}
-			return a
-		},
+		}
+		return formatTime(groups, a)
+	}})
+}
+
+func formatTime(groups []string, a slog.Attr) slog.Attr {
+	if len(groups) == 0 && a.Key == slog.TimeKey {
+		a.Value = slog.StringValue(a.Value.Time().Format("2006-01-02T15:04:05Z07:00"))
 	}
+	return a
+}
+
+func fileHandler(out io.Writer, json bool, opts *slog.HandlerOptions) slog.Handler {
 	if json {
 		return slog.NewJSONHandler(out, opts)
 	}

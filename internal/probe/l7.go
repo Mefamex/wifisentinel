@@ -47,12 +47,15 @@ func ProbeURLs(ctx context.Context, urls []string, timeout time.Duration) L7Resu
 	defer transport.CloseIdleConnections()
 
 	last := L7Result{Kind: KindDead, Detail: "no probe URL configured"}
+	var attempts []Attempt
 	for _, raw := range urls {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
 			continue
 		}
 		result := probeOne(ctx, client, raw, timeout)
+		attempts = append(attempts, result.Attempts...)
+		result.Attempts = attempts
 		switch result.Kind {
 		case KindOK, KindPortal:
 			return result
@@ -72,14 +75,28 @@ func ProbeURLs(ctx context.Context, urls []string, timeout time.Duration) L7Resu
 	return last
 }
 
-func probeOne(ctx context.Context, client *http.Client, raw string, timeout time.Duration) L7Result {
-	result := L7Result{URL: raw, Kind: KindDead}
-	reqCtx, cancel := context.WithTimeout(ctx, timeout)
+// probeOne tries one URL. The result carries exactly one Attempt.
+func probeOne(ctx context.Context, client *http.Client, raw string, timeout time.Duration) (result L7Result) {
+	start := time.Now()
+	result = L7Result{URL: raw, Kind: KindDead}
+	var evidence Attempt
+	evidence.Scheme, evidence.Host = hostLabel(raw)
+	timer := &stageTimer{}
+	var failure error
+	defer func() {
+		timer.finish(&evidence, failure)
+		evidence.Kind, evidence.Status, evidence.Total = result.Kind, result.Status, time.Since(start)
+		if failure == nil && result.Kind != KindOK {
+			evidence.Failed = StageResponse
+		}
+		result.Attempts = []Attempt{evidence}
+	}()
+	reqCtx, cancel := context.WithTimeout(timer.trace(ctx), timeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, raw, nil)
 	if err != nil {
-		result.Err = err.Error()
+		result.Err, failure = err.Error(), err
 		return result
 	}
 	req.Header.Set("User-Agent", "wifisentinel/"+buildinfo.Version+" (+connectivity-check)")
@@ -88,24 +105,27 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 
 	resp, err := client.Do(req)
 	if err != nil {
-		result.Err = err.Error()
+		result.Err, failure = err.Error(), err
 		return result
 	}
 	defer resp.Body.Close()
 	result.Status = resp.StatusCode
 
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	body, bodyErr := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	evidence.BodyError = ErrorCode(bodyErr)
 	lowerBody := strings.ToLower(string(body))
 	expect := expectationFor(raw)
 
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		result.Kind = KindPortal
-		result.Detail = "redirect to host " + sanitizeLocation(resp.Header.Get("Location"))
+		evidence.Rule, evidence.Redirect = "redirect", sanitizeLocation(resp.Header.Get("Location"))
+		result.Detail = "redirect to host " + evidence.Redirect
 		return result
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusProxyAuthRequired || resp.StatusCode == 511 {
 		result.Kind = KindPortal
 		result.Detail = "authentication required"
+		evidence.Rule = "auth_status"
 		return result
 	}
 
@@ -114,11 +134,13 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 		if expect == expect204 || expect == expectGeneric {
 			result.Kind = KindOK
 			result.Detail = "204 no content"
+			evidence.Rule = "status_204"
 			return result
 		}
 		// 204 on an endpoint that requires a body is suspicious.
 		result.Kind = KindPortal
 		result.Detail = "unexpected 204 on content endpoint"
+		evidence.Rule = "unexpected_204"
 		return result
 
 	case http.StatusOK:
@@ -127,33 +149,52 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 			// generate_204 must return 204; any other 200 is a portal.
 			result.Kind = KindPortal
 			result.Detail = "unexpected 200 instead of 204"
+			evidence.Rule = "unexpected_200"
 			return result
 		case expectSuccessTxt:
 			if strings.TrimSpace(lowerBody) == "success" {
 				result.Kind = KindOK
 				result.Detail = "200 success"
+				evidence.Rule = "expected_text"
+				return result
+			}
+			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
+				// The connection broke: no proof of a login page.
+				result.Detail = "check page was cut off"
+				evidence.Rule = "cut_off"
 				return result
 			}
 			result.Kind = KindPortal
 			result.Detail = "unexpected success.txt body"
+			evidence.Rule = "unexpected_text"
 			return result
 		case expectConnectTest:
 			if strings.Contains(lowerBody, "microsoft connect test") {
 				result.Kind = KindOK
 				result.Detail = "200 microsoft connect test"
+				evidence.Rule = "expected_text"
+				return result
+			}
+			if bodyErr != nil && findPortalMarker(lowerBody) == "" {
+				// The connection broke: no proof of a login page.
+				result.Detail = "check page was cut off"
+				evidence.Rule = "cut_off"
 				return result
 			}
 			result.Kind = KindPortal
 			result.Detail = "unexpected connecttest.txt body"
+			evidence.Rule = "unexpected_text"
 			return result
 		default:
 			if marker := findPortalMarker(lowerBody); marker != "" {
 				result.Kind = KindPortal
 				result.Detail = "portal marker: " + marker
+				evidence.Rule = "login_word"
 				return result
 			}
 			result.Kind = KindOK
 			result.Detail = "200 ok"
+			evidence.Rule = "status_2xx"
 			return result
 		}
 	}
@@ -161,10 +202,12 @@ func probeOne(ctx context.Context, client *http.Client, raw string, timeout time
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		result.Kind = KindOK
 		result.Detail = fmt.Sprintf("%d ok", resp.StatusCode)
+		evidence.Rule = "status_2xx"
 		return result
 	}
 
 	result.Detail = fmt.Sprintf("unexpected status %d", resp.StatusCode)
+	evidence.Rule = "unexpected_status"
 	return result
 }
 
