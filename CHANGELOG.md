@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (update) :** `update` / `version --check` no longer follows 3xx captive-portal redirects, excludes pre-release tags from update notifications as intended, and avoids mutating global URL state when `WIFISENTINEL_UPDATE_URL` is set.
+- **Fix (config) :** updating a list setting in a config file that uses block-style YAML lists no longer leaves orphaned list items behind.
+- **Fix (open) :** `open` rejects empty paths and paths with control characters, and neutralizes flag-like target names before invoking the OS file manager.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 
