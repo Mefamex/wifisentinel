@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (Windows) :** default gateway parsing from `route print -4` now selects the lowest-metric active default route and skips `On-link` (and localized) routes and persistent-only entries; `netsh` DNS parsing ignores interface header lines so names containing `DHCP` or IP-like tokens cannot corrupt the result.
+- **Fix (macOS) :** `system_profiler SPAirPortDataType` parsing now stops before `Other Local Wi-Fi Networks:` so neighboring access points do not overwrite the current network's BSSID and signal strength, and ignores `<redacted>` BSSIDs; `route -n get default` skips non-IP gateways such as `link#...`.
+- **Fix (Windows diagnostics) :** `probe.ErrorCode` also maps `WSAECONNABORTED` (10053) to `reset` and `WSAETIMEDOUT` (10060) to `timeout`.
 
 ## 2026-12-23 | v0.3.4 | readable terminal, logs that name the cause, safer commands
 
