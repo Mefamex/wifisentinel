@@ -37,7 +37,7 @@
 
 ## 3. High Priority
 
-- [ ] **Real-device verification:** Linux verified; Windows/macOS stay "experimental" until run on real machines. Follow issues and PRs (`docs/ASK.md` S4). Open: Windows with v0.2.0+, `wifisentinel open` through `explorer.exe`, elevated actions, any macOS run.
+- [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs (`docs/ASK.md` S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.
 - [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.
 
 ---
