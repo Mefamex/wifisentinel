@@ -363,8 +363,12 @@ func (c Config) Render() string {
 }
 
 // PermissionWarning returns a warning when the config file is group/world
-// readable on Unix-like systems.
+// readable on Unix-like systems. Windows NTFS does not use POSIX permission
+// bits (os.Stat reports 0666), so no Unix chmod warning is emitted there.
 func PermissionWarning(path string) string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() {
 		return ""

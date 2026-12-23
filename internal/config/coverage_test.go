@@ -336,7 +336,11 @@ func TestLoadAndWriteTemplateAndPermissionWarning(t *testing.T) {
 	if warn := PermissionWarning(tmp); warn != "" {
 		t.Fatalf("unexpected warn for dir: %q", warn)
 	}
-	if runtime.GOOS != "windows" {
+	if runtime.GOOS == "windows" {
+		if warn := PermissionWarning(cfgPath); warn != "" {
+			t.Fatalf("unexpected permission warning on Windows: %q", warn)
+		}
+	} else {
 		_ = os.Chmod(cfgPath, 0o644)
 		if warn := PermissionWarning(cfgPath); warn == "" {
 			t.Fatal("expected permission warning for 0644 on Unix")
