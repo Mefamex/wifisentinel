@@ -291,3 +291,78 @@ func TestDaemonCleanShutdownWritesRunningFalseAndEmptyLastError(t *testing.T) {
 		t.Fatalf("snap.LastError = %q after clean shutdown, want empty", snap.LastError)
 	}
 }
+
+func TestDaemonIPv6OnlyStaysHealthyAndWritesSnapshot(t *testing.T) {
+	mock := wifi.NewMockAdapter()
+	mock.SetStatus(wifi.LinkStatus{
+		Device:      "wlan0",
+		SSID:        "IPv6Net",
+		IPv4:        "",
+		IPv6:        "2001:db8::10",
+		Connected:   true,
+		InterfaceUp: true,
+		RadioOn:     true,
+	})
+	cfg := config.Default()
+	paths := testPaths(t)
+	if err := paths.EnsureDirs(); err != nil {
+		t.Fatal(err)
+	}
+
+	probed := false
+	err := RunDaemon(context.Background(), Options{
+		Cfg: cfg, Paths: paths, Adapter: mock, Logger: logx.Discard(), Device: "wlan0", Once: true,
+		Probe: func(context.Context, wifi.Adapter, string, config.Config) (probe.Result, error) {
+			probed = true
+			return probe.Result{
+				Link: wifi.LinkStatus{
+					Device:      "wlan0",
+					SSID:        "IPv6Net",
+					IPv4:        "",
+					IPv6:        "2001:db8::10",
+					Connected:   true,
+					InterfaceUp: true,
+					RadioOn:     true,
+					L2Link:      "ok",
+					L3IP:        "ok",
+				},
+				L2OK:   true,
+				L3OK:   true,
+				L7:     probe.L7Result{Kind: probe.KindOK, URL: "http://example.invalid/generate_204"},
+				Layers: contract.Layers{L2Link: "ok", L3IP: "ok", L7DNS: "ok", L7HTTP: "ok"},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunDaemon once: %v", err)
+	}
+	if !probed {
+		t.Fatal("expected L7 probe to run on IPv6-only network")
+	}
+	for _, action := range mock.TakeActions() {
+		if action != "disable-power-save" {
+			t.Fatalf("unexpected recovery action on healthy IPv6-only network: %q", action)
+		}
+	}
+
+	raw, err := os.ReadFile(paths.RuntimeFile())
+	if err != nil {
+		t.Fatalf("read runtime: %v", err)
+	}
+	var snap contract.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatalf("unmarshal runtime: %v", err)
+	}
+	if snap.State != "healthy" {
+		t.Fatalf("state = %q, want healthy", snap.State)
+	}
+	if snap.Details.Layers.L3IP != "ok" {
+		t.Fatalf("layers.l3_ip = %q, want ok", snap.Details.Layers.L3IP)
+	}
+	if snap.Details.IPv6 != "2001:db8::10" {
+		t.Fatalf("details.ipv6 = %q, want 2001:db8::10", snap.Details.IPv6)
+	}
+	if snap.Details.IPv4 != "" {
+		t.Fatalf("details.ipv4 = %q, want empty", snap.Details.IPv4)
+	}
+}

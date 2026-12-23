@@ -30,7 +30,7 @@ var causeText = map[Cause]string{
 	CauseUnknown:     "the tests do not show the cause",
 	CauseNoDevice:    "no Wi-Fi device",
 	CauseNoLink:      "not connected to a Wi-Fi network",
-	CauseNoAddress:   "connected, but the network gave no IPv4 address",
+	CauseNoAddress:   "connected, but the network gave no IP address",
 	CauseLoginPage:   "the network shows a login page",
 	CauseNetworkDNS:  "the internet works without names; the DNS server of this network does not give answers",
 	CauseSystemDNS:   "the DNS server of this network works, but the system DNS (VPN or own setting) does not",

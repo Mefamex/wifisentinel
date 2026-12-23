@@ -166,7 +166,7 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 	} else {
 		a.printf("  network : not connected")
 	}
-	a.printf("  L3 ip   : %s", orDefault(result.Link.IPv4, "no IPv4"))
+	a.printf("  L3 ip   : %s", formatLinkIP(result.Link.IPv4, result.Link.IPv6, "no IP"))
 	a.printf("  gateway : %s", orDefault(result.Link.Gateway, "unknown"))
 	a.printf("  L7 dns  : %s", result.Layers.L7DNS)
 	a.printf("  L7 http : %s", result.Layers.L7HTTP)
@@ -201,6 +201,9 @@ func (a *App) cmdCurrent(ctx context.Context, args []string) int {
 		a.printf("bssid     : [mac]")
 	}
 	a.printf("ipv4      : %s", status.IPv4)
+	if status.IPv6 != "" {
+		a.printf("ipv6      : %s", status.IPv6)
+	}
 	a.printf("gateway   : %s", status.Gateway)
 	a.printf("rssi_dbm  : %d", status.RSSIDBM)
 	return ExitOK
@@ -249,6 +252,9 @@ func (a *App) cmdStatus(ctx context.Context, args []string) int {
 	a.printf("network   : %s", orDefault(snap.Details.CurrentSSID, "(none)"))
 	a.printf("target    : %s", orDefault(snap.Details.TargetSSID, "(current)"))
 	a.printf("ipv4      : %s", orDefault(snap.Details.IPv4, "(none)"))
+	if snap.Details.IPv6 != "" {
+		a.printf("ipv6      : %s", snap.Details.IPv6)
+	}
 	if snap.LastCheckAt != "" {
 		if t, err := time.Parse(time.RFC3339, snap.LastCheckAt); err == nil {
 			a.printf("last check: %s", t.Format(time.RFC3339))
@@ -529,6 +535,19 @@ func (a *App) cmdOpen(args []string) int {
 }
 
 func openPath(p string) error { return open.Open(p) }
+
+func formatLinkIP(ipv4, ipv6, fallback string) string {
+	switch {
+	case ipv4 != "" && ipv6 != "":
+		return ipv4 + ", " + ipv6
+	case ipv4 != "":
+		return ipv4
+	case ipv6 != "":
+		return ipv6
+	default:
+		return fallback
+	}
+}
 
 func jsonUnmarshal(data []byte, v any) error { return json.Unmarshal(data, v) }
 

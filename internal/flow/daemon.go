@@ -196,7 +196,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 		status, statusErr := opts.Adapter.Status(daemonCtx, device)
 		noDevice := device == "" && !status.Connected
-		if (statusErr != nil || !status.Connected || status.IPv4 == "") && daemonCtx.Err() == nil {
+		if (statusErr != nil || !status.Connected || !status.HasIP()) && daemonCtx.Err() == nil {
 			detail.checkFailed(at)
 			detail.flush()
 		}
@@ -229,7 +229,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		l2ok := status.Connected
 
 		var pres probe.Result
-		if l2ok && status.IPv4 != "" {
+		if l2ok && status.HasIP() {
 			probeFn := opts.Probe
 			if probeFn == nil {
 				probeFn = probe.Run
@@ -242,7 +242,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		}
 
 		layers := probeLayers(pres, status, statusErr)
-		checkOK := l2ok && status.IPv4 != "" && pres.L7.Kind == probe.KindOK
+		checkOK := l2ok && status.HasIP() && pres.L7.Kind == probe.KindOK
 		if checkOK {
 			detail.flush()
 			decisions.extra = detail.healthy(pres)
@@ -296,7 +296,7 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			At:        at,
 			Link:      status,
 			L2OK:      l2ok,
-			L3OK:      status.IPv4 != "",
+			L3OK:      status.HasIP(),
 			L7:        l7kind,
 			L7Err:     l7err,
 			Helper:    helper,
@@ -514,7 +514,7 @@ func probeLayers(p probe.Result, status wifi.LinkStatus, statusErr error) contra
 		layers.L2Link = "disconnected"
 	}
 	if layers.L2Link == "ok" {
-		if status.IPv4 != "" {
+		if status.HasIP() {
 			layers.L3IP = "ok"
 		} else {
 			layers.L3IP = "no_ip"

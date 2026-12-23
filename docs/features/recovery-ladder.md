@@ -26,7 +26,7 @@ The first 10 seconds belong to the user and the operating system (state `disconn
 - Linux: restarts DHCP through a runtime-only `nmcli device modify` (a plain `reapply` renews nothing); does nothing while NetworkManager is still connecting; falls back to `nmcli connection up`.
 - Windows: `ipconfig /renew`. macOS: `ipconfig set <device> DHCP`.
 
-## No IPv4 address
+## No IP address
 `renew_dhcp` up to `offline_limit` times, then the connection ladder. On a backup network the ladder targets the network failover came from. Portal-marked networks only get `renew_dhcp`, see [portal-grace](./portal-grace.md).
 
 ## L7 ladder

@@ -304,6 +304,38 @@ func TestNoIPRenewDHCP(t *testing.T) {
 	}
 }
 
+func TestIPv6OnlyStaysHealthyWithoutRecovery(t *testing.T) {
+	m := New(testCfg())
+	at := time.Unix(0, 0)
+	obs := Observation{
+		At: at,
+		Link: wifi.LinkStatus{
+			Device:    "wlan0",
+			SSID:      "IPv6Net",
+			Connected: true,
+			IPv4:      "",
+			IPv6:      "2001:db8::10",
+		},
+		L2OK: true,
+		L3OK: true,
+		L7:   probe.KindOK,
+	}
+
+	d := m.Observe(obs)
+	if d.State != Healthy {
+		t.Fatalf("state = %s, want %s", d.State, Healthy)
+	}
+	if len(d.Actions) != 0 {
+		t.Fatalf("unexpected recovery actions on IPv6-only healthy network: %+v", d.Actions)
+	}
+
+	obs.At = at.Add(time.Minute)
+	d2 := m.Observe(obs)
+	if d2.State != Healthy || len(d2.Actions) != 0 {
+		t.Fatalf("second cycle state=%s actions=%+v, want healthy with no actions", d2.State, d2.Actions)
+	}
+}
+
 func TestFailbackConditions(t *testing.T) {
 	cfg := testCfg()
 	cfg.SSID = "Primary"

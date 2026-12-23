@@ -54,8 +54,9 @@ func (a *windowsAdapter) Status(ctx context.Context, device string) (LinkStatus,
 	}
 	status.RadioOn, status.RFKillBlocked = parseRadioStatus(block["radio"])
 
-	if ip, up, err := InterfaceIPv4(status.Device); err == nil {
-		status.IPv4 = ip
+	if ipv4, ipv6, up, err := InterfaceIPs(status.Device); err == nil {
+		status.IPv4 = ipv4
+		status.IPv6 = ipv6
 		status.InterfaceUp = up
 	}
 	status.Gateway = defaultGateway(ctx)

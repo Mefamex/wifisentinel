@@ -61,8 +61,9 @@ func (a *linuxAdapter) Status(ctx context.Context, device string) (LinkStatus, e
 	}
 
 	status := LinkStatus{Device: device, RadioOn: true}
-	if ip, up, err := InterfaceIPv4(device); err == nil {
-		status.IPv4 = ip
+	if ipv4, ipv6, up, err := InterfaceIPs(device); err == nil {
+		status.IPv4 = ipv4
+		status.IPv6 = ipv6
 		status.InterfaceUp = up
 	}
 	status.Gateway = defaultGateway(device)
