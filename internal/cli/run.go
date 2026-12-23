@@ -528,7 +528,7 @@ func (a *App) cmdOpen(args []string) int {
 	return ExitOK
 }
 
-func openPath(p string) error { return open.Open(p) }
+var openPath = open.Open
 
 func jsonUnmarshal(data []byte, v any) error { return json.Unmarshal(data, v) }
 
