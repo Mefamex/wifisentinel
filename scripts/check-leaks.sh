@@ -24,15 +24,14 @@ if git log --all --name-only --format= 2>/dev/null | grep -E '\.local(\.|$)' | g
 fi
 
 echo "==> personal path check"
-# Scan tracked source (not .git) for personal machine paths.
-if grep -rnE '/home/[a-z][a-z0-9_-]*|/mnt/[A-Za-z]|/Users/[a-z]|C:\\Users\\[A-Za-z]' \
-	--exclude-dir=.git . 2>/dev/null | head -20; then :; fi
-
-# Record output without piping into a check that can't fail.
-matches="$(grep -rnE '/home/[a-z][a-z0-9_-]*|/mnt/[A-Za-z]|/Users/[a-z]|C:\\Users\\[A-Za-z]' \
-	--exclude-dir=.git . 2>/dev/null || true)"
+# Scan tracked and untracked non-ignored files for personal machine paths (skip gitignored *.local.*).
+matches="$(git ls-files -z --cached --others --exclude-standard 2>/dev/null \
+	| while IFS= read -r -d '' f; do
+		[ -f "$f" ] || continue
+		grep -nEH '/home/[a-z][a-z0-9_-]*|/mnt/[A-Za-z]|/Users/[a-z]|C:\\Users\\[A-Za-z]' "$f" 2>/dev/null || true
+	done)"
 if [ -n "$matches" ]; then
-	echo "$matches" | head -20
+	printf '%s\n' "$matches" | head -20
 	echo "ERROR: personal machine paths found"
 	fail=1
 fi
