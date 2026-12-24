@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 04:22 +03:00] - v0.5.0 release preparation
+- **Changes:** bumped version to `0.5.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`; updated `.github/workflows/release.yml` and `.goreleaser.yaml` so tagged immutable releases publish directly with the readable CHANGELOG heading and body. Includes `max_recovery_attempts` rename (compatible alias), RSSI-ranked failover candidate selection, cross-platform Windows `netsh` parsers, and `unknown_locale` fail-safe.
+- **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL), `goreleaser check` exit 0, and 3-OS CI via `release/v0.5.0` PR before annotated tag `v0.5.0`.
+
 ### [2026-12-24 04:01 +03:00] - Cross-platform Windows netsh parsers and unknown-locale fail-safe
 - **Changes:** extracted pure Windows `netsh` parsers from `internal/wifi/adapter_windows.go` into build-tag-free `internal/wifi/windows_parse.go`, shared `normalizeNetshKey` with `internal/wifi/signal.go`, added three-way `classifyNetshState` + unknown-locale fail-safe (`wifi.L2LinkUnknownLocale` skips all recovery in `internal/state/machine.go` and warns once in `internal/flow/decisionlog.go`, keeping verified EN/TR exact matching without unverified locale guesses), added cross-platform Windows EN/TR, macOS, and invented-locale (`Zustandx : foo`) tests across `internal/wifi`, `internal/state`, and `internal/flow`, documented `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) in `docs/NOTES.md`, fixed stale `docs/features/log-export.md` link, and tagged v0.6.0/v0.7.0 targets in `docs/TODO.md`.
 - **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && GOOS=windows go test -c -o /dev/null ./internal/wifi && GOOS=darwin go test -c -o /dev/null ./internal/wifi` exit 0.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 - **Changes:** `iw` name escapes, chosen network with `ssid` set, late Wi-Fi device, `device` setting, `doctor` on a broken config, empty scan. Service unit and start-at-login text removed. Two older tests expected the return to `ssid` from any network and now use a failover backup.
 - **Verification:** new tests seen failing first; `go test -race -count=1 ./... -> ok`; `go vet` linux/windows/darwin. The built program with scripted `nmcli` and `iw`: lost link on `Kafeçi` -> `connect Kafeçi`. Not tested on a real network; Windows and macOS only compiled.
 
-### [2026-12-17 00:21 +03:00] - v0.3.3 released, installed, starts at login
-- **Later:** the start at login was removed on 2026-12-23 ([decision](./ASKED/no-autostart.md)).
-- **Changes:** PR #15, annotated tag `v0.3.3`; `release.yml` published 6 archives + `checksums.txt` with readable notes. Installed on the Linux machine of Mefamex as a systemd user service; the previous binary is kept as `wifisentinel.bak-0.3.2`. Asked before: publish, install and turn on start at login; answer from Mefamex (2026-12-16): "evet hepsini yap ama pr açarak yap".
-- **Verification:** CI run 49906209042 success; release run 49906694612 success; `sha256sum -c checksums.txt` -> 6 OK; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`; local paths in the binary -> 0. Service: `enabled`, `active`; link cut -> online again after 14 s; `logs export --level strict` -> 0 lines with SSID, user name or IP. Start after a real login not seen yet.

@@ -31,7 +31,7 @@
 **Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
 
 ```text
-WiFi Sentinel 0.4.0 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.5.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Ev
 20:46:07  OK     Internet works  Ev, -50 dBm
