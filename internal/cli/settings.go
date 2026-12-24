@@ -100,7 +100,7 @@ func (a *App) cmdSettingsShow(args []string) int {
 	// Human-readable summary.
 	a.printf("%s", a.t("cli.settings.config_file", path))
 	if warn := config.PermissionWarning(path); warn != "" {
-		a.printf("%s", a.t("cli.settings.warning", warn))
+		a.printf("%s", a.t("cli.settings.warning", translateConfigErr(a.cat(), warn)))
 	}
 	// Every key from config.Keys(), so the list cannot drift from
 	// `settings keys` / `settings set` (reported in #3).
@@ -176,14 +176,14 @@ func (a *App) cmdSettingsSet(args []string) int {
 	}
 
 	if err := config.Set(&cfg, key, value); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := cfg.Validate(); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 
 	if err := config.Save(path, cfg); err != nil {
-		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, err))
+		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, translateConfigErr(a.cat(), err.Error())))
 	}
 
 	after := currentValue(cfg, key)
@@ -308,13 +308,13 @@ func (a *App) cmdSettingsPreset(args []string) int {
 
 	before := cfg
 	if err := config.ApplyPreset(&cfg, name); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := cfg.Validate(); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := config.Save(path, cfg); err != nil {
-		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, err))
+		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, translateConfigErr(a.cat(), err.Error())))
 	}
 
 	a.printf("%s", a.t("cli.settings.preset_applied", name))
@@ -353,7 +353,7 @@ func (a *App) cmdSettingsInit(args []string) int {
 
 	cfg := config.Default()
 	if err := config.WriteTemplate(path, cfg, force); err != nil {
-		return a.failf(ExitError, "%v", err)
+		return a.failf(ExitError, "%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	a.printf("%s", a.t("cli.settings.init_created", path))
 	a.printf("%s", a.t("cli.settings.init_next"))

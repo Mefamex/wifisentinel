@@ -26,7 +26,8 @@ func (a *App) cmdVersion(args []string) int {
 			"app":            contract.App,
 		})
 	}
-	a.printf("%s", a.t("cli.version.line", v))
+	// Version line is part of the CLI/update contract and is never translated.
+	a.printf("wifisentinel version %s", v)
 	return ExitOK
 }
 

@@ -134,8 +134,8 @@ func (a *App) cmdShortSummary(ctx context.Context) int {
 	a.printf("%s", a.t("cli.summary.title"))
 	a.printf("%s", a.t("cli.summary.version", version()))
 
-	if cfg, _, err := loadConfigTolerant(); err != nil {
-		a.printf("%s", a.t("cli.summary.config_err", err))
+	if cfg, cfgPath, err := loadConfigTolerant(); err != nil {
+		a.printf("%s", a.t("cli.summary.config_err", configProblemCat(a.cat(), cfgPath, err)))
 	} else {
 		a.setLang(cfg.Language)
 		if cfg.SSID != "" {

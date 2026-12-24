@@ -72,7 +72,7 @@ func checkDoctorConfig(cat *i18n.Catalog, cfgPath string, cfgErr error, add doct
 		}
 	}
 	if warn := config.PermissionWarning(cfgPath); warn != "" {
-		add("warn", cat.T("cli.doctor.config_perms"), warn, "chmod 600 "+cfgPath)
+		add("warn", cat.T("cli.doctor.config_perms"), translateConfigErr(cat, warn), "chmod 600 "+cfgPath)
 	} else if _, err := os.Stat(cfgPath); err != nil {
 		add("warn", cat.T("cli.doctor.config_file"), cat.T("cli.doctor.config_missing"), "wifisentinel settings init")
 	} else {
