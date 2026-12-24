@@ -89,10 +89,10 @@ func parseNetshInterfaceStatus(out, device string, build int) LinkStatus {
 
 func isUnknownLocaleOutput(out string, block map[string]string) bool {
 	if strings.TrimSpace(block["state"]) != "" {
-		return true
+		return false
 	}
 	for _, b := range parseNetshInterfaces(out) {
-		if classifyNetshState(b["state"]) != connStateUnknown {
+		if strings.TrimSpace(b["state"]) != "" {
 			return false
 		}
 	}

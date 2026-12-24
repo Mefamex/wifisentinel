@@ -45,6 +45,7 @@
 - `status` `state` lowercase; `schema_version` integer 1; SSID safe. 
 - `Failover` default `failover_enabled=true` since 2026-12-12 (was `false`), `portal_failover_enabled=false`; `failback` inert when failover off. 
 - Remote actions (push, tag, release) only with explicit approval from Mefamex. History was squashed and `v0.1.0` removed on 2026-12-09 ([`history-2026-12.md`](./ASKED/history-2026-12.md) S1).
+- **Immutable releases (enabled on GitHub 2026-12-24):** published release assets and tags cannot be modified, and a deleted release tag cannot be reused. Everything (code, docs, 3-OS CI) must be complete before tagging; any mistake after publishing requires a new version number.
 
 ## 4. Platform Quirks and Gotchas
 
