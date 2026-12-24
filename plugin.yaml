@@ -58,6 +58,10 @@ config_schema:
     type: integer
     default: 2
     label: "Max radio off/on cycles per hour"
+  language:
+    type: string
+    default: "auto"
+    label: "Interface language (auto, en, tr)"
 
 actions:
   - id: reconnect

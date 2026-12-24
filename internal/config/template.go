@@ -211,7 +211,13 @@ func Render(cfg Config) string {
 	b.WriteString(`# Check GitHub Releases for a newer version, at most once per day,
 # only while healthy. Never installs anything. Env: WIFISENTINEL_UPDATE_CHECK_ENABLED
 `)
-	fmt.Fprintf(&b, "update_check_enabled: %t\n", cfg.UpdateCheckEnabled)
+	fmt.Fprintf(&b, "update_check_enabled: %t\n\n", cfg.UpdateCheckEnabled)
+
+	b.WriteString(`# Interface language: auto (detect from system), en, or tr.
+# Disk logs and JSON outputs always remain English.
+# Env: WIFISENTINEL_LANGUAGE
+`)
+	fmt.Fprintf(&b, "language: %s\n", yamlString(cfg.Language))
 
 	return b.String()
 }

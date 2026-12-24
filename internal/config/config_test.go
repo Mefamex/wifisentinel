@@ -289,3 +289,99 @@ func TestMaxRecoveryAttemptsAndLegacyAlias(t *testing.T) {
 		}
 	})
 }
+
+func TestLanguageConfig(t *testing.T) {
+	t.Run("default is auto", func(t *testing.T) {
+		cfg := Default()
+		if cfg.Language != "auto" {
+			t.Fatalf("Default().Language = %q, want auto", cfg.Language)
+		}
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("Default().Validate() = %v", err)
+		}
+	})
+
+	t.Run("yaml load normalizes case and empty", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("language: \" TR \"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile(TR): %v", err)
+		}
+		if cfg.Language != "tr" {
+			t.Fatalf("Language = %q, want tr", cfg.Language)
+		}
+
+		if err := os.WriteFile(tmp, []byte("language: \"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err = LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile(empty): %v", err)
+		}
+		if cfg.Language != "auto" {
+			t.Fatalf("Language = %q, want auto", cfg.Language)
+		}
+	})
+
+	t.Run("env override beats yaml", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("language: en\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("WIFISENTINEL_LANGUAGE", "TR")
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile with env: %v", err)
+		}
+		if cfg.Language != "tr" {
+			t.Fatalf("Language = %q, want tr", cfg.Language)
+		}
+	})
+
+	t.Run("invalid language rejected by Validate and LoadFile", func(t *testing.T) {
+		cfg := Default()
+		cfg.Language = "fr"
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("Validate() should reject language=fr")
+		}
+
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("language: de\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadFile(tmp); err == nil {
+			t.Fatal("LoadFile() should reject language=de")
+		}
+
+		t.Setenv("WIFISENTINEL_LANGUAGE", "es")
+		if _, _, err := LoadFile(t.TempDir() + "/missing.yaml"); err == nil {
+			t.Fatal("LoadFile() should reject WIFISENTINEL_LANGUAGE=es")
+		}
+	})
+
+	t.Run("Set accepts auto en tr and normalizes", func(t *testing.T) {
+		cfg := Default()
+		for _, tc := range []struct {
+			in   string
+			want string
+		}{
+			{"tr", "tr"},
+			{"EN", "en"},
+			{"Auto", "auto"},
+			{"", "auto"},
+		} {
+			if err := Set(&cfg, "language", tc.in); err != nil {
+				t.Fatalf("Set(language, %q): %v", tc.in, err)
+			}
+			if cfg.Language != tc.want {
+				t.Fatalf("Set(language, %q) -> %q, want %q", tc.in, cfg.Language, tc.want)
+			}
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("Validate after Set(language, %q): %v", tc.in, err)
+			}
+		}
+	})
+}
