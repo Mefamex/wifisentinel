@@ -14,6 +14,9 @@
 
 ## Unreleased
 
+- **New (self-test) :** added built-in offline read-only `wifisentinel self-test [--json]` verifying buildinfo, config round-trip/aliases, lockfile/snapshot contracts, redaction/SafeSSID, state/failover/RSSI logic, and SHA-256 checksum parsing inside an isolated temporary directory.
+- **New (auto-update) :** added opt-out safe auto-update (`auto_update_enabled`, default `true`, `WIFISENTINEL_AUTO_UPDATE_ENABLED`) and immediate `wifisentinel update --apply` for official GitHub Release builds (`OfficialRelease=true`; local builds, `go install`, and package-managed paths remain check-only). Automatic updates wait 72 hours after first observing a release, pin `checksums.txt` SHA-256 across the wait, verify archive SHA-256, exact `version` output, and `self-test`, then hand off in the same terminal under a depth-1 foreground supervisor with 90-second health verification, versioned `.old-<ver>` backups, `machine.json` backup/restore, and automatic rollback/blacklisting on early crashes or config errors. See `docs/features/update.md` for the security model and residual risk (no offline signing key in v0.7.0; disable anytime with `auto_update_enabled: false`).
+
 ## 2026-12-24 | v0.6.0 | Turkish and English interface, clearer config errors
 
 - **Changed (visible) :** if your system language is Turkish, WiFi Sentinel's CLI and live terminal output now start in Turkish automatically (`language: auto`, default). To keep the previous English output, set `language: en` (`wifisentinel settings set language en`) or `WIFISENTINEL_LANGUAGE=en`. Scripts that parse output should use `--json` (or on-disk log files); commands, flags, config keys, `wifisentinel version`, `--json` contracts, and on-disk logs remain 100% English.

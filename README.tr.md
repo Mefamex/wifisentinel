@@ -67,7 +67,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - Terminalde kısa, okunur satırlar ve canlı durum satırı; `NO_COLOR` ayarlıysa veya çıktı terminal değilse renk yok. 
 - Log `slog`, günde iki dosya (kısa + `--detail`), boyut ve adet sınırı, `SafeSSID`; `--detail` kesintinin olası nedenini yazar, bunun için kontrol başarısızken ağ geçidine, onun DNS sunucusuna, `1.1.1.1` ve `8.8.8.8` adreslerine kısa testler yapılır; `logs export --level standard|strict --yes`. 
 - `status --json`, `paths --json`, `schema_version`, `untrusted_fields`. 
-- `update`, `version --check`, `update_check_enabled`; kendini güncellemez. 
+- **Otomatik güncelleme (varsayılan açık):** resmi GitHub Release derlemelerinde `auto_update_enabled: true` olarak gelir. Yeni kararlı bir sürümü ilk gördükten sonra **72 saat (3 gün)** bekler, bu sürede `checksums.txt` SHA-256 özetini sabit tutar, arşiv SHA-256, birebir `version` ve yerleşik çevrimdışı `wifisentinel self-test` doğrulamalarını geçtikten sonra aynı terminalde 90 sn otomatik geri alma güvencesiyle geçiş yapar. Yerel derlemeler, `go install` ve paket yöneticisi kurulumları yalnızca haber verir. Kapatmak için: `wifisentinel settings set auto_update_enabled false`. **Kalan risk:** v0.7.0'da ayrı bir çevrimdışı imza anahtarı yoktur; ele geçirilmiş bir GitHub hesabı, token veya release iş akışı 72 saat içinde fark edilip silinmezse otomatik yayılabilir (ayrıntılar: [`docs/features/update.md`](./docs/features/update.md)).
 - Tek örnek kilidi + işbirlikçi `run --replace` (son çalışan kazanır, zarif kapanış, zorla sonlandırma yok); `cooldowns`, portal ve saatlik hız sınırları kalıcı. 
 
 ---
@@ -165,7 +165,8 @@ wifisentinel settings keys
 wifisentinel logs [--tail N] [--detail]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state|export]
-wifisentinel update [--json]
+wifisentinel self-test [--json]
+wifisentinel update [--json] [--apply]
 ```
 
 **Gizli aliaslar:** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
@@ -203,7 +204,7 @@ Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/) - CLI giriş noktası.
 - [`docs/`](./docs/) - Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
-- [`internal/`](./internal/) - Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`internal/`](./internal/) - Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `i18n`, `probe`, `diag`, `state`, `recover`, `selftest`, `supervisor`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
 - [`launchers/`](./launchers/) - Platform başlatıcıları (Windows `.cmd`, macOS `.command`, Linux `.desktop` ve `.sh`).
 - [`scripts/`](./scripts/) - Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`).
 - [`tools/build/`](./tools/build/) - Derleme yardımcı betikleri.

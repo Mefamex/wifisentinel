@@ -22,11 +22,48 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/open"
 	"github.com/Mefamex/wifisentinel/internal/probe"
+	"github.com/Mefamex/wifisentinel/internal/supervisor"
 	"github.com/Mefamex/wifisentinel/internal/update"
 	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
-func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
+func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode int) {
+	// Capture the executable path BEFORE any swap happens: on Linux, calling
+	// os.Executable() after an atomic rename over the running binary returns
+	// "... (deleted)" via /proc/self/exe and breaks supervisor handoff.
+	initialExePath, _ := os.Executable()
+
+	// Record startup attempt BEFORE loading config or touching Wi-Fi adapters
+	// so even an early crash or config-parse failure is counted for rollback.
+	earlyPaths, earlyErr := contract.Resolve(version())
+	recordedAttempt := false
+	if earlyErr == nil && !once {
+		if rolled, fromVer, rbErr := update.RecordStartupAttempt(earlyPaths.StateDir, version()); rolled {
+			earlyLogPath := config.Default().LogFilePath(earlyPaths.LogDir)
+			if rbErr != nil && !errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
+				return a.failf(ExitError, "%s", a.t("cli.update.rollback_err", rbErr))
+			}
+			update.WriteRollbackDiskLog(earlyLogPath, version(), fromVer, "repeated startup failures before health window elapsed")
+			if rbErr != nil {
+				a.printf("%s", a.t("cli.settings.warning", rbErr.Error()))
+			}
+			a.printf("%s", a.t("cli.update.rolled_back", version(), fromVer))
+			return ExitError
+		}
+		recordedAttempt = true
+		defer func() {
+			// Clean exits (0, already running, or handoff) never count as crashes.
+			// Under the foreground supervisor, the supervisor itself decrements
+			// Attempts on clean exit so we do not double-decrement.
+			if recordedAttempt && os.Getenv(supervisor.EnvSupervised) != "1" &&
+				(exitCode == ExitOK || exitCode == ExitAlreadyRunning || exitCode == supervisor.ExitUpdateHandoff) {
+				update.DecrementStartupAttempt(earlyPaths.StateDir, version())
+			}
+		}()
+	}
+
+	testMaybeCrashOnRun(version())
+
 	cfg, _, ok := a.loadConfigOrExit()
 	if !ok {
 		return ExitUsage
@@ -43,7 +80,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		return a.failf(ExitError, "%s", a.t("cli.run.create_dirs_err", err))
 	}
 
-	adapter := wifi.New()
+	adapter := testOverrideAdapter(wifi.New())
 
 	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
@@ -89,6 +126,24 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	runCtx, stop := signal.NotifyContext(ctx, signals...)
 	defer stop()
 
+	// macOS: if running under the foreground supervisor, exit cleanly if the
+	// parent supervisor dies unexpectedly.
+	supervisor.WatchParentPipe(runCtx, stop)
+
+	// If this process started with a pending update (e.g. after a reboot
+	// without the original supervisor), mark it healthy once the 90s window
+	// elapses without crashing.
+	if !once {
+		testSignalReady(version())
+		if p, ok := update.LoadPending(paths.StateDir); ok && p.ToVersion == version() {
+			hw := update.EffectiveHealthWindow(testOverrideHealthWindow())
+			healthTimer := time.AfterFunc(hw, func() {
+				_ = update.CompletePending(paths.StateDir)
+			})
+			defer healthTimer.Stop()
+		}
+	}
+
 	replace := false
 	if !once {
 		replace = hasFlag(args, "--replace")
@@ -101,10 +156,71 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		Device:  device,
 		Once:    once,
 		Replace: replace,
+		Probe:   testOverrideProbe(),
+		OnLockAcquired: func() {
+			update.CleanupOnStartup(initialExePath, paths.StateDir)
+		},
 		UpdateCheck: func(c context.Context) update.Result {
 			return update.Check(c, version(), paths.StateDir, false, version())
 		},
+		PrepareUpdate: func(c context.Context) (*update.PreparedUpdate, error) {
+			p, pErr := update.PrepareUpdate(c, update.ApplyOptions{
+				CurrentVersion:   version(),
+				ExePath:          initialExePath,
+				StateDir:         paths.StateDir,
+				ApplyNow:         false,
+				AllowNonOfficial: testAllowNonOfficial(),
+				SoakDuration:     testOverrideSoakDuration(),
+				HealthWindow:     testOverrideHealthWindow(),
+			})
+			if pErr != nil {
+				return nil, pErr
+			}
+			return &p, nil
+		},
+		CommitUpdate: func(c context.Context, prep *update.PreparedUpdate) (flow.AutoUpdateResult, error) {
+			res, cErr := update.CommitPreparedUpdate(c, prep)
+			if cErr != nil {
+				return flow.AutoUpdateResult{Error: cErr.Error()}, cErr
+			}
+			return flow.AutoUpdateResult{
+				Applied:     res.Applied,
+				FromVersion: res.FromVersion,
+				ToVersion:   res.ToVersion,
+				Warning:     res.Warning,
+			}, nil
+		},
 	})
+
+	if errors.Is(err, flow.ErrUpdateHandoff) {
+		closer.Close()
+		if os.Getenv(supervisor.EnvSupervised) == "1" {
+			return supervisor.ExitUpdateHandoff
+		}
+		// Never call os.Executable() after swapping (Linux /proc/self/exe
+		// appends " (deleted)" once the original inode is unlinked).
+		exePath := initialExePath
+		if p, ok := update.LoadPending(paths.StateDir); ok && p.BinaryPath != "" {
+			exePath = p.BinaryPath
+		}
+		if exePath == "" {
+			return a.failf(ExitError, "cannot resolve updated binary path")
+		}
+		childArgs := append([]string{"run"}, args...)
+		return supervisor.Run(ctx, supervisor.Options{
+			BinaryPath:   exePath,
+			Args:         childArgs,
+			StateDir:     paths.StateDir,
+			LogPath:      logPath,
+			HealthWindow: testOverrideHealthWindow(),
+			Stdin:        a.In,
+			Stdout:       a.Out,
+			Stderr:       a.ErrOut,
+			OnRollback: func(failedVer, restoredVer string) {
+				a.printf("%s", a.t("cli.update.rolled_back", failedVer, restoredVer))
+			},
+		})
+	}
 
 	if err == flow.ErrAlreadyRunning {
 		return a.failf(ExitAlreadyRunning, "%s", a.t("cli.run.already_running"))
@@ -152,7 +268,7 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 
-	adapter := wifi.New()
+	adapter := testOverrideAdapter(wifi.New())
 	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	result, err := probe.Run(ctx, adapter, device, cfg)
@@ -186,7 +302,7 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 
 func (a *App) cmdCurrent(ctx context.Context, args []string) int {
 	jsonOut := hasFlag(args, "--json")
-	adapter := wifi.New()
+	adapter := testOverrideAdapter(wifi.New())
 	if cfg, _, err := config.Load(); err == nil { // only for the device; a broken file is not fatal here
 		a.setLang(cfg.Language)
 		return a.cmdCurrentWithDevice(ctx, adapter, cfg.Device, jsonOut)
@@ -293,7 +409,7 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 
-	adapter := wifi.New()
+	adapter := testOverrideAdapter(wifi.New())
 	device, _ := wifi.Device(ctx, adapter, cfg.Device)
 
 	target := cfg.SSID
@@ -339,7 +455,7 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 	if !ok {
 		return ExitUsage
 	}
-	adapter := wifi.New()
+	adapter := testOverrideAdapter(wifi.New())
 	device := cfg.Device
 
 	switch sub {

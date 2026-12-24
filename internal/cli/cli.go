@@ -150,6 +150,8 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 		return a.cmdOpen(rest)
 	case "doctor":
 		return a.cmdDoctor(ctx, rest)
+	case "self-test":
+		return a.cmdSelfTest(rest)
 	case "update":
 		return a.cmdUpdate(ctx, rest)
 	default:
