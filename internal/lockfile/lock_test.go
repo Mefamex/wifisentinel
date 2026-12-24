@@ -336,20 +336,72 @@ func TestAcquireWithReplaceEdgeCases(t *testing.T) {
 		t.Fatalf("cancelled AcquireWithReplace err = %v, want context.Canceled", err)
 	}
 
-	// Lock released during waitForMeta (no meta written) -> re-check acquires cleanly.
+	// Lock released during waitForMeta (no meta written) -> acquires promptly
+	// as soon as the holder releases without waiting for the full meta window.
 	lockPath4 := filepath.Join(t.TempDir(), "released-during-wait.lock")
 	l4, err := Acquire(lockPath4)
 	if err != nil {
 		t.Fatalf("Acquire l4: %v", err)
 	}
+	released := make(chan struct{})
 	go func() {
-		time.Sleep(80 * time.Millisecond)
+		time.Sleep(300 * time.Millisecond)
 		_ = l4.Close()
+		close(released)
 	}()
 	l5, meta5, err := AcquireWithReplace(context.Background(), lockPath4, 2*time.Second)
+	<-released
 	if err != nil {
-		t.Fatalf("AcquireWithReplace after release: %v", err)
+		t.Fatalf("AcquireWithReplace after transient release: %v", err)
 	}
 	RemoveMetaIfMatch(lockPath4, meta5.InstanceID)
 	_ = l5.Close()
+}
+
+func TestAcquireWithRetryTransientContention(t *testing.T) {
+	lockPath := filepath.Join(t.TempDir(), "retry.lock")
+	holder, err := Acquire(lockPath)
+	if err != nil {
+		t.Fatalf("Acquire holder: %v", err)
+	}
+
+	// Zero timeout fails immediately (normal `run` behavior).
+	start := time.Now()
+	if _, err := AcquireWithRetry(context.Background(), lockPath, 0); !errors.Is(err, ErrLocked) {
+		t.Fatalf("AcquireWithRetry(0) = %v, want ErrLocked", err)
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatalf("AcquireWithRetry(0) waited too long: %v", time.Since(start))
+	}
+
+	// Bounded retry succeeds once transient holder releases after 300ms.
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = holder.Close()
+	}()
+	l2, err := AcquireWithRetry(context.Background(), lockPath, 2*time.Second)
+	if err != nil {
+		t.Fatalf("AcquireWithRetry(2s) after 300ms hold: %v", err)
+	}
+	_ = l2.Close()
+}
+
+func TestAcquireWithReplaceTransientNoMetaBeyond500ms(t *testing.T) {
+	// Simulates a transient external exclusive holder (e.g. AV/indexer on Windows)
+	// holding the lock for 650ms with no .meta file, while replace timeout is 2s.
+	lockPath := filepath.Join(t.TempDir(), "transient-650ms.lock")
+	holder, err := Acquire(lockPath)
+	if err != nil {
+		t.Fatalf("Acquire holder: %v", err)
+	}
+	go func() {
+		time.Sleep(650 * time.Millisecond)
+		_ = holder.Close()
+	}()
+	l, meta, err := AcquireWithReplace(context.Background(), lockPath, 2*time.Second)
+	if err != nil {
+		t.Fatalf("AcquireWithReplace failed on transient 650ms hold: %v", err)
+	}
+	RemoveMetaIfMatch(lockPath, meta.InstanceID)
+	_ = l.Close()
 }
