@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 06:50 +03:00] - v0.7.1 release preparation (bounded lock retries on update handoff and --replace)
+- **Changes:** merged `fix/lock-retry` (`1cd7e5f`) adding `lockfile.AcquireWithRetry`, `waitForMetaOrAcquire` lock polling in `AcquireWithReplace`, 5s lock retry for supervised update handoffs (`WIFISENTINEL_SUPERVISED=1`, keeping plain `run` fail-fast with exit 4), 3s retry for `update-apply.lock`, cross-platform + Windows exclusive-handle tests, and bumped version to `0.7.1` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
+- **Verification:** `make verify` (ALL_OK, 17/17 packages `-race`, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.7.1` PR before annotated tag `v0.7.1`.
+
 ### [2026-12-24 06:04 +03:00] - v0.7.0 release preparation (safe auto-update, self-test, SHA-pinned workflows)
 - **Feature:** update
 - **Changes:** merged `feat/auto-update` (`4daacb5`) adding `buildinfo.OfficialRelease`, `auto_update_enabled` (default `true`), 72h soak + `checksums.txt` SHA-256 pin, background download/verification, locked version-checked swap with `.old-<ver>` backups, built-in offline `wifisentinel self-test`, depth-1 foreground supervisor (Linux `Pdeathsig` + `LockOSThread`, Windows Job Object, macOS pipe EOF) with 90s rollback + disk WARN log + in-memory skip versions, startup debris cleanup, real-binary 3-OS E2E tests, SHA-pinned workflows + weekly Dependabot, and `docs/features/update.md`. Bumped version to `0.7.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
@@ -70,8 +74,4 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-23 21:40 +03:00] - Detailed log explains an outage (v0.3.4)
 - **Changes:** stages of each internet check, extra tests and probable cause after a failed check, command records, decisions with counters, incident id and source line, all in the detailed file only; export masking for every new field. Started by a real outage at 21:09 whose cause could only be found in other logs. CLI tests now run in a temporary folder.
 - **Verification:** `go test -race ./...`; a 12-check outage gives the same main log, terminal output and recovery steps as the version before (golden file made by that version); the built program in a network namespace with a silent DNS server reports `cause=network_dns`. Windows and macOS only compiled.
-
-### [2026-12-23 20:59 +03:00] - Every command checked, argument handling fixed
-- **Changes:** one table of allowed arguments for all commands (`internal/cli/args.go`). Fixed: `--help` ran the command, `settings` crashed, a preset replaced a broken config file with defaults, ignored typos, failed `update --json`, `null` list, `1abc` as a number, `open` on a missing file, wrong tip in the config template. Requested by Mefamex (2026-12-23: "`wifisentinel settings` gibi yazdığımız her şeyi kontrol et. düzelt onları da").
-- **Verification:** nine new tests seen failing first; 117 command lines run with the built program, an isolated home and scripted `nmcli`/`iw`, before and after; `make verify` ok. Windows and macOS only compiled.
 

@@ -29,6 +29,7 @@ const (
 	failedUpdatesFile = "failed-updates.json"
 	machineBackupName = "machine.json.pre-update"
 	applyLockFile     = "update-apply.lock"
+	applyLockWait     = 3 * time.Second
 
 	// EnvSkipVersions carries a comma-separated list of versions that failed
 	// during the current supervised session (prevents infinite rollback loops
@@ -379,7 +380,7 @@ func SwapBinaryChecked(ctx context.Context, exePath, candidatePath, fromVersion,
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return false, PendingUpdate{}, err
 	}
-	lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile))
+	lock, err := lockfile.AcquireWithRetry(ctx, filepath.Join(stateDir, applyLockFile), applyLockWait)
 	if err != nil {
 		if errors.Is(err, lockfile.ErrLocked) {
 			return false, PendingUpdate{}, ErrApplyInProgress
@@ -893,7 +894,7 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 			return ApplyResult{}, err
 		}
 		var err error
-		applyLock, err = lockfile.Acquire(filepath.Join(opts.StateDir, applyLockFile))
+		applyLock, err = lockfile.AcquireWithRetry(ctx, filepath.Join(opts.StateDir, applyLockFile), applyLockWait)
 		if err != nil {
 			if errors.Is(err, lockfile.ErrLocked) {
 				return ApplyResult{}, ErrApplyInProgress

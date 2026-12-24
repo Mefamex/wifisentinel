@@ -50,6 +50,7 @@ type Options struct {
 	Once           bool
 	Replace        bool
 	ReplaceTimeout time.Duration // default 15s when Replace is true
+	LockWait       time.Duration // bounded retry on ErrLocked (used by supervised update handoff; 0 = fail fast)
 	Rate           *rec.RateLimiter
 	MaxLoops       int // 0 = unlimited; tests set a bound
 	Probe          func(ctx context.Context, adapter wifi.Adapter, device string, cfg config.Config) (probe.Result, error)
@@ -263,7 +264,7 @@ func acquireDaemonLock(ctx context.Context, opts Options) (*lockfile.Lock, lockf
 	if opts.Replace && !opts.Once {
 		return lockfile.AcquireWithReplace(ctx, opts.Paths.LockFile, opts.ReplaceTimeout)
 	}
-	lock, err := lockfile.Acquire(opts.Paths.LockFile)
+	lock, err := lockfile.AcquireWithRetry(ctx, opts.Paths.LockFile, opts.LockWait)
 	if err != nil {
 		if errors.Is(err, lockfile.ErrLocked) {
 			return nil, lockfile.InstanceMeta{}, ErrAlreadyRunning
