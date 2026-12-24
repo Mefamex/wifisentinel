@@ -17,8 +17,8 @@
     - features/          # per-feature current-state docs + index
     - standards/         # rulebooks from mfmx-project-conventions
 - internal/
-    - buildinfo/         # version/commit/date: link-time -X, else go install module version
-    - cli/               # command table, help, settings, run, logs, doctor, update
+    - buildinfo/         # version/commit/date/OfficialRelease: link-time -X, else go install module version
+    - cli/               # command table, help, settings, run, logs, doctor, self-test, update
     - config/            # schema, env > file > defaults, Secret, presets, template
     - contract/          # `paths --json`, `status --json`, shared types
     - diag/              # extra tests after a failed check + probable cause; reads only
@@ -29,8 +29,10 @@
     - open/              # open file/folder per OS
     - probe/             # L2/L3/L7 measurement
     - recover/           # apply `state.Action`; rate limiter
+    - selftest/          # built-in offline read-only verification suite (`wifisentinel self-test`)
     - state/             # pure state machine; persistence
-    - update/            # check-only release check + cache
+    - supervisor/        # bounded depth-1 foreground update supervisor and OS orphan guards
+    - update/            # release check, 72h soak, SHA-256 download, swap, rollback, blacklist
     - wifi/              # `Adapter`; linux/windows/darwin; mock
 - launchers/
     - windows/wifisentinel.cmd

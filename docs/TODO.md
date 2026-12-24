@@ -54,7 +54,6 @@
 ## 5. Future Roadmap
 
 - NerveDispatch plugin end-to-end: only after WiFi Sentinel itself is finished. NerveDispatch must be able to read the current state and control WiFi Sentinel.
-- Self-update (target: v0.7.0; `auto_update_enabled`, default `true`, opt-out; [`history-2026-12.md`](./ASKED/history-2026-12.md) J1, Mefamex 2026-12-24): GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 verify first -> comprehensive built-in `wifisentinel self-test` (single binary, isolated temp dir, read-only) -> graceful `run --replace` handoff while `Healthy` with terminal notice -> `.old` backup + auto-rollback (60-120s) + failed-version blacklist (Windows file-lock safe).
 - More L7 probes; DNS-over-HTTPS checks.
 - Web dashboard.
 
