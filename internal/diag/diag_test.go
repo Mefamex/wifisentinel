@@ -95,6 +95,7 @@ func connected(l7 probe.L7Result) probe.Result {
 func TestCauseOfAFailedCheck(t *testing.T) {
 	const netDNS, gw, public = "udp 192.168.7.1:53", "tcp 192.168.7.1:80", "tcp 1.1.1.1:443"
 	noDNS := probe.L7Result{Kind: probe.KindDNSDead}
+	dnsOnly := probe.L7Result{Kind: probe.KindDNSOnly}
 	dead := func(stage probe.Stage, connected bool) probe.L7Result {
 		return probe.L7Result{Kind: probe.KindDead, Attempts: []probe.Attempt{{Failed: stage, Connected: connected}}}
 	}
@@ -111,9 +112,13 @@ func TestCauseOfAFailedCheck(t *testing.T) {
 		{"network dns silent", fakeNet{public: "ok", gw: "refused"}, silent, dead(probe.StageDNS, false), withDNS("192.168.7.1"), CauseNetworkDNS},
 		{"network dns silent, system cache answers", fakeNet{public: "ok"}, nil, dead(probe.StageDNS, false), withDNS("192.168.7.1"), CauseNetworkDNS},
 		{"network dns broken", fakeNet{public: "ok", netDNS: "servfail"}, silent, noDNS, withDNS("192.168.7.1"), CauseNetworkDNS},
+		{"network dns refused", fakeNet{public: "ok", netDNS: "refused"}, silent, noDNS, withDNS("192.168.7.1"), CauseNetworkDNS},
+		{"dns-only failure with working network dns", fakeNet{public: "ok", netDNS: "ok"}, silent, dnsOnly, withDNS("192.168.7.1"), CauseSystemDNS},
+		{"dns-only failure with silent network dns", fakeNet{public: "ok"}, nil, dnsOnly, withDNS("192.168.7.1"), CauseNetworkDNS},
 		{"vpn dns silent", fakeNet{public: "ok", netDNS: "ok"}, silent, noDNS, withDNS("192.168.7.1"), CauseSystemDNS},
 		{"platform without network dns", fakeNet{public: "ok"}, silent, noDNS, wifi.NewMockAdapter(), CauseDNS},
 		{"router without internet", fakeNet{netDNS: "servfail"}, silent, noDNS, withDNS("192.168.7.1"), CauseNoInternet},
+		{"private ipv6 dns refuses, nothing behind", fakeNet{"udp [fd00::1]:53": "refused"}, silent, noDNS, withDNS("fd00::1"), CauseNoInternet},
 		{"gateway refuses, nothing behind", fakeNet{gw: "refused"}, silent, dead(probe.StageTCP, false), wifi.NewMockAdapter(), CauseNoInternet},
 		{"silence everywhere", fakeNet{}, silent, noDNS, withDNS("192.168.7.1"), CauseNothing},
 		{"silent gateway alone proves nothing", fakeNet{}, silent, noDNS, wifi.NewMockAdapter(), CauseUnknown},
