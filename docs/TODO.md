@@ -47,6 +47,7 @@
 - [ ] **Diagnostic log on Windows and macOS:** network DNS parsing, socket error codes and command records are only compiled and tested with sample text.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
 - [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
+- [ ] **Candidate ranking by RSSI:** in `SelectCandidate`, prefer stronger known RSSI before falling back to alphabetical name when `priority`, OS rank, and auto-connect status tie (`docs/ASK.md` Candidate H5, Mefamex 2026-12-24).
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
 - [ ] Additional Windows netsh localization support; WLAN API investigation.
 - [ ] More `wifi` parser tests from real Windows/macOS output.
@@ -56,7 +57,7 @@
 ## 5. Future Roadmap
 
 - NerveDispatch plugin end-to-end: only after WiFi Sentinel itself is finished. NerveDispatch must be able to read the current state and control WiFi Sentinel.
-- Self-update (only after checksum verification rule implemented).
+- Self-update (`auto_update_enabled`, default `true`, opt-out; `docs/ASK.md` J1, Mefamex 2026-12-24): GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 verify first → comprehensive built-in `wifisentinel self-test` (single binary, isolated temp dir, read-only) → graceful `run --replace` handoff while `Healthy` with terminal notice → `.old` backup + auto-rollback (60-120s) + failed-version blacklist (Windows file-lock safe).
 - More L7 probes; DNS-over-HTTPS checks.
 - Web dashboard.
 

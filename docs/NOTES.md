@@ -79,7 +79,7 @@
 - **Atomic commits.** 
 - **"Gizli dosyayı amend ile çıkardıysan etiketleri de kontrol et"** - check `git tag --contains`. 
 - **"-trimpath olmadan binary kişisel yol sızdırır"** - verify `strings`. 
-- **Self-update rule (future):** verify SHA-256 from checksums.txt (same release, HTTPS); never run unverified download. 
+- **Self-update rule (planned, J1 revision 2026-12-24 — 1C+2C+3A+4A):** `auto_update_enabled` target default is `true` (opt-out). Mandatory sequence before touching the installed binary: (1) check only while `Healthy` (24h, GitHub HTTPS only, `ErrUseLastResponse` redirect block), (2) verify SHA-256 against `checksums.txt` from the same release (never execute an unverified download), (3) run comprehensive built-in `wifisentinel self-test` on the candidate binary (single downloaded binary, isolated temp dir, read-only checks, no network mutation), (4) while `Healthy`, print a short terminal notice and hand off gracefully (`run --replace`, preserving `machine.json`) with `.old` backup (Windows exe-lock safe); (5) if the new binary crashes within 60-120s, roll back to `.old` automatically and blacklist that version; on self-test failure delete the candidate and keep the current binary.
 - **Feature docs in same commit.**
 - **Default config must work (2026-12-09):** `ssid` is empty by default, so any recovery path that uses `cfg.SSID` / `cfg.Target(current)` after the link is gone has no target. Always fall back to the last connected SSID (#4). Test the default config, not only a configured one.
 - **Tests must be hermetic:** CLI tests that resolve real `contract.Paths` read the developer's `runtime.json` and fail on machines that ran `wifisentinel run` (#5). Point every path env var at `t.TempDir()`.

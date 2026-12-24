@@ -4,7 +4,7 @@
 
 ## 1. Questions
 
-> **Open user questions: none.** S1-S10 are answered; section 2 rows marked `Pending` are agent decisions not yet individually reviewed. Decisions since 2026-12-23 were made in chat and are only in `docs/ASKED/` (section 4). The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
+> **Open user questions: none.** S1-S10, V1-V12 and all 9 section-2 agent decisions are answered and reviewed by Mefamex (2026-12-24). Decisions since 2026-12-23 were made in chat and are only in `docs/ASKED/` (section 4). The 11 questions of 2026-12-12 with all options and the exact answers: [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md).
 
 ### S1 - Public geçmiş ve release nasıl temizlensin?
 - **Context:** Public `v0.1.0` tag + release; `plan.md` in original tag; original tracked binary with personal paths. Current `main` rewritten locally; no remote changes.
@@ -86,7 +86,7 @@
 
 ## 2. Agent Decisions and Their Review
 
-> **Review 2026-12-12:** Mefamex answered the open decisions one by one; rows marked "Confirmed" or "Changed" below come from that message. Rows still marked "Pending" or "not confirmed" were not asked.
+> **Review 2026-12-12:** Mefamex answered the open decisions one by one; rows marked "Confirmed" or "Changed" below come from that message. Rows still marked "Pending" or "not confirmed" were not asked. *(Update 2026-12-24: all 9 remaining rows were reviewed; zero `Pending` rows remain.)*
 >
 > **Correction 2026-12-11:** V1-V12 and S2-S6 were **not** approved by Mefamex. On 2026-12-09 04:08 Mefamex delegated: "sen benim yerime kararı ver ... (bu arada A seçeneği tabiki dee)"; the only explicit answer was S1 = A. The Claude orchestrator then wrote "Tüm varsayımlar (V1-V12) onaylandı" into the review file on its own (04:09), and commit `157e412` wrongly copied that here as Mefamex approval. They remain agent decisions in force until Mefamex reviews them.
 
@@ -108,12 +108,12 @@
 | 2026-12-09 | Naming E3 | "WiFi Sentinel"; `wifisentinel`; `github.com/Mefamex/wifisentinel`; clone URL lowercase; `adaptor`→`adapter`; UA `wifisentinel/<version>`; `WIFISENTINEL_*`; local dir `wifiSentinel` | Consistency | Confirmed by Mefamex (2026-12-24) |
 | 2026-12-09 | Logx D3 | `logx.New`→`*slog.Logger`+`io.Closer`; no `Logger.Log`/`LogWithFields`; `LogLevel`/`ParseLevel` (planned `LevelVar`); single `Tail`; `Redactor` | Simplify | Confirmed by Mefamex (2026-12-24) |
 | 2026-12-09 | SafeSSID H8 | escape+truncate+quote; `slog.LogValuer`; safe `status`; `untrusted_fields`; invalid UTF-8 + controls escaped; export per-export salt; no raw SSID without SafeSSID | Injection + privacy | Confirmed by Mefamex (2026-12-24: A, security first) |
-| 2026-12-09 | Helper H3 | argv list; no shell; `exec.CommandContext` 5s; 64 KiB; JSON `state`; `connected` re-probe; `disconnected` unknown; GSB `locked`,`portal_rejected_credentials`,`login_failed`,`captcha_required`,`portal_login_needed`,`login_in_progress`,`connected`,`disconnected`; no substring; only portal states; throttled | Safety + compat | Pending |
-| 2026-12-09 | Failback H4 | require failover+failback + visible + not cooldown + stable + min wait + not user-stuck; failed attempt cooldown primary | Protect backup | Pending |
-| 2026-12-09 | Candidate H5 | `SelectCandidate`; exclude current + excluded + metered + `metered_ssids` + cooldown + invisible (if known); rank `priority`+OS+name | Hotspot safety | Pending |
-| 2026-12-09 | Portal H1 + rate | `portalNetworks` 24h; `portal_ssids`; `max_actions_per_hour`=6; `max_radio_cycles_per_hour`=2; slow retry doubling cap 4h; reminders 10m; cooldown checks everywhere | No loops | Pending |
-| 2026-12-09 | Persistence H10 | `runtime.json` contract + `machine.json`; cooldowns + portal + slow retry + counters | Restart safe | Pending |
-| 2026-12-09 | J1 update | check-only; 24h; healthy-only; `update_check_enabled`; silent failure; `update`,`version --check`; no self-update; future self-update requires SHA-256 vs `checksums.txt` over HTTPS before touching; recorded in NOTES | Freshness | Pending |
+| 2026-12-09 | Helper H3 | argv list; no shell; `exec.CommandContext` 5s; 64 KiB; JSON `state`; `connected` re-probe; `disconnected` unknown; GSB `locked`,`portal_rejected_credentials`,`login_failed`,`captcha_required`,`portal_login_needed`,`login_in_progress`,`connected`,`disconnected`; no substring; only portal states; throttled | Safety + compat | Confirmed by Mefamex (2026-12-24: A) |
+| 2026-12-09 | Failback H4 | require failover+failback + visible + not cooldown + stable + min wait + not user-stuck; failed attempt cooldown primary | Protect backup | Confirmed by Mefamex (2026-12-24: A) |
+| 2026-12-09 | Candidate H5 | `SelectCandidate`; exclude current + excluded + metered + `metered_ssids` + cooldown + invisible (if known); rank `priority`+OS+name | Hotspot safety | Changed by Mefamex (2026-12-24): confirm A + rank RSSI before alphabetical name (added to `docs/TODO.md`) |
+| 2026-12-09 | Portal H1 + rate | `portalNetworks` 24h; `portal_ssids`; `max_actions_per_hour`=6; `max_radio_cycles_per_hour`=2; slow retry doubling cap 4h; reminders 10m; cooldown checks everywhere | No loops | Confirmed by Mefamex (2026-12-24: A) |
+| 2026-12-09 | Persistence H10 | `runtime.json` contract + `machine.json`; cooldowns + portal + slow retry + counters | Restart safe | Confirmed by Mefamex (2026-12-24: A, keep separate) |
+| 2026-12-09 | J1 update | check-only; 24h; healthy-only; `update_check_enabled`; silent failure; `update`,`version --check`; no self-update; future self-update requires SHA-256 vs `checksums.txt` over HTTPS before touching; recorded in NOTES | Freshness | Changed by Mefamex (2026-12-24: 1C+2C+3A+4A): `auto_update_enabled` default `true` (opt-out); GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 first → comprehensive built-in `wifisentinel self-test` (single binary, isolated temp, read-only) → graceful `run --replace` handoff while `Healthy` with terminal notice → `.old` backup + auto-rollback (60-120s) + failed-version blacklist; tracked in `docs/TODO.md` |
 
 ---
 
