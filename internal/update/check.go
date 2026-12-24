@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Mefamex/wifisentinel/internal/buildinfo"
 )
 
 // ReleasesURL is the GitHub Releases endpoint. Overridable for tests with
@@ -60,8 +62,14 @@ type Result struct {
 // not as a Go error, so callers can fail silently.
 func Check(ctx context.Context, current, cacheDir string, force bool, version string) Result {
 	releasesURL := ReleasesURL
-	if env := strings.TrimSpace(os.Getenv("WIFISENTINEL_UPDATE_URL")); env != "" {
+	allowTest := false
+	if buildinfo.IsOfficialRelease() {
+		releasesURL = officialReleasesURL
+	} else if env := strings.TrimSpace(os.Getenv("WIFISENTINEL_UPDATE_URL")); env != "" {
 		releasesURL = env
+		allowTest = true
+	} else if releasesURL != officialReleasesURL {
+		allowTest = true
 	}
 
 	result := Result{Current: current}
@@ -80,6 +88,11 @@ func Check(ctx context.Context, current, cacheDir string, force bool, version st
 		return result
 	}
 
+	if _, err := validateURL(releasesURL, allowTest); err != nil {
+		result.Error = err.Error()
+		return result
+	}
+
 	// Fetch.
 	fetchCtx, cancel := context.WithTimeout(ctx, httpTimeout)
 	defer cancel()
@@ -93,7 +106,10 @@ func Check(ctx context.Context, current, cacheDir string, force bool, version st
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "wifisentinel/"+version)
 
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
 	client := &http.Client{
+		Transport: tr,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

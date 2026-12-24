@@ -523,6 +523,8 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 				r.logger.Info("update ready; restarting into new version", "from", au.FromVersion, "to", au.ToVersion)
 				r.updateHandoff = true
 				return
+			case au.Error != "":
+				r.logger.Debug("auto-update skipped", "err", au.Error)
 			}
 		}
 		if r.opts.UpdateCheck != nil {

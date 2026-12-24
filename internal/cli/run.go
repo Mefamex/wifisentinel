@@ -28,21 +28,30 @@ import (
 )
 
 func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode int) {
+	// Capture the executable path BEFORE any swap happens: on Linux, calling
+	// os.Executable() after an atomic rename over the running binary returns
+	// "... (deleted)" via /proc/self/exe and breaks supervisor handoff.
+	initialExePath, _ := os.Executable()
+
 	// Record startup attempt BEFORE loading config or touching Wi-Fi adapters
 	// so even an early crash or config-parse failure is counted for rollback.
 	earlyPaths, earlyErr := contract.Resolve(version())
 	recordedAttempt := false
 	if earlyErr == nil && !once {
 		if rolled, fromVer, rbErr := update.RecordStartupAttempt(earlyPaths.StateDir, version()); rolled {
-			if rbErr == nil {
-				a.printf("%s", a.t("cli.update.rolled_back", version(), fromVer))
+			if rbErr != nil {
+				return a.failf(ExitError, "%s", a.t("cli.update.rollback_err", rbErr))
 			}
+			a.printf("%s", a.t("cli.update.rolled_back", version(), fromVer))
 			return ExitError
 		}
 		recordedAttempt = true
 		defer func() {
 			// Clean exits (0, already running, or handoff) never count as crashes.
-			if recordedAttempt && (exitCode == ExitOK || exitCode == ExitAlreadyRunning || exitCode == supervisor.ExitUpdateHandoff) {
+			// Under the foreground supervisor, the supervisor itself decrements
+			// Attempts on clean exit so we do not double-decrement.
+			if recordedAttempt && os.Getenv(supervisor.EnvSupervised) != "1" &&
+				(exitCode == ExitOK || exitCode == ExitAlreadyRunning || exitCode == supervisor.ExitUpdateHandoff) {
 				update.DecrementStartupAttempt(earlyPaths.StateDir, version())
 			}
 		}()
@@ -165,9 +174,14 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 		if os.Getenv(supervisor.EnvSupervised) == "1" {
 			return supervisor.ExitUpdateHandoff
 		}
-		exePath, exeErr := os.Executable()
-		if exeErr != nil {
-			return a.failf(ExitError, "%v", exeErr)
+		// Never call os.Executable() after swapping (Linux /proc/self/exe
+		// appends " (deleted)" once the original inode is unlinked).
+		exePath := initialExePath
+		if p, ok := update.LoadPending(paths.StateDir); ok && p.BinaryPath != "" {
+			exePath = p.BinaryPath
+		}
+		if exePath == "" {
+			return a.failf(ExitError, "cannot resolve updated binary path")
 		}
 		childArgs := append([]string{"run"}, args...)
 		return supervisor.Run(ctx, supervisor.Options{

@@ -151,6 +151,7 @@ var trCatalog = map[string]string{
 	"logx.event.update_check_failed":       "Güncelleme kontrolü başarısız",
 	"logx.event.update_checksums_changed":  "Güncelleme doğrulama dosyası değişti; 72 saatlik bekleme sıfırlandı",
 	"logx.event.update_ready_restart":      "Güncelleme hazır; yeni sürüm başlatılıyor",
+	"logx.event.auto_update_skipped":       "Otomatik güncelleme atlandı",
 
 	// logx: destek paketi dışa aktarma terminal arayüzü
 	"logx.export.summary_strict":    "strict: tüm ağ adları, arayüz adları ve yerel dosya yolları maskelenir",
@@ -293,6 +294,7 @@ var trCatalog = map[string]string{
 	"cli.update.managed_install":  "wifisentinel sistem veya paket yöneticisi klasöründe; paket yöneticinizle güncelleyin",
 	"cli.update.dir_not_writable": "wifisentinel kurulum klasörüne yazılamıyor",
 	"cli.update.rolled_back":      "v%s güncellemesi başarısız oldu; v%s sürümüne geri dönüldü",
+	"cli.update.rollback_err":     "otomatik geri alma başarısız: %v (.old yedeğini elle geri yükleyin; bkz. docs/features/update.md)",
 
 	// cli: ayarlar ve profiller
 	"cli.settings.edit_requires":        "settings --edit için key=value gereklidir",

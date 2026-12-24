@@ -151,6 +151,7 @@ var enCatalog = map[string]string{
 	"logx.event.update_check_failed":       "Update check failed",
 	"logx.event.update_checksums_changed":  "Update checksums changed; resetting 72h wait",
 	"logx.event.update_ready_restart":      "Update ready; restarting into new version",
+	"logx.event.auto_update_skipped":       "Auto-update skipped",
 
 	// logx: support bundle export terminal UI
 	"logx.export.summary_strict":    "strict: all network names, interface names and local paths are masked",
@@ -293,6 +294,7 @@ var enCatalog = map[string]string{
 	"cli.update.managed_install":  "wifisentinel is in a system or package-managed directory; update it through your package manager",
 	"cli.update.dir_not_writable": "cannot write to the wifisentinel installation directory",
 	"cli.update.rolled_back":      "Update v%s failed; rolled back to v%s",
+	"cli.update.rollback_err":     "automatic rollback failed: %v (restore the .old backup manually; see docs/features/update.md)",
 
 	// cli: settings & presets
 	"cli.settings.edit_requires":        "settings --edit requires key=value",

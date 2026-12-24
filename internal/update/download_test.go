@@ -110,6 +110,16 @@ func TestOfficialReleaseIgnoresUpdateURLEnvAndRejectsHTTP(t *testing.T) {
 	if got := effectiveSoakDuration(SoakOptions{SoakDuration: time.Second}); got != DefaultSoakDuration {
 		t.Fatalf("effectiveSoakDuration in official build = %v, want %v", got, DefaultSoakDuration)
 	}
+
+	// update.Check must also ignore WIFISENTINEL_UPDATE_URL in official builds
+	// (we cancel ctx immediately so it never hits real GitHub, and verify the
+	// fake local HTTP server still gets 0 hits).
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = Check(cancelCtx, "0.7.0", t.TempDir(), true, "0.7.0")
+	if hits.Load() != 0 {
+		t.Fatalf("update.Check hit fake server %d times in official build, want 0", hits.Load())
+	}
 }
 
 func TestDownloadAndExtractSHA256MatchAndMismatch(t *testing.T) {

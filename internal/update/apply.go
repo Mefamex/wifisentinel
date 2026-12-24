@@ -439,8 +439,9 @@ func RollbackPending(stateDir, reason string) (string, error) {
 
 	if p.MachineBackupPath != "" && p.MachinePath != "" {
 		if _, err := os.Stat(p.MachineBackupPath); err == nil {
-			_ = copyFileAtomic(p.MachineBackupPath, p.MachinePath, 0o600)
-			_ = os.Remove(p.MachineBackupPath)
+			if err := copyFileAtomic(p.MachineBackupPath, p.MachinePath, 0o600); err == nil {
+				_ = os.Remove(p.MachineBackupPath)
+			}
 		}
 	}
 
