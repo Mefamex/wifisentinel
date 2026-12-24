@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.5.0** - stronger backup network choice (RSSI ranking), safer Windows language handling (build-tag-free `windows_parse.go` + `unknown_locale` fail-safe), and `max_recovery_attempts` setting rename. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.6.0** - Turkish and English interface (`language`: `auto`/`en`/`tr`), GNU gettext `LANGUAGE` precedence, and clean localized config/YAML error reporting. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 

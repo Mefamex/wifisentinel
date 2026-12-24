@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 05:03 +03:00] - v0.6.0 release preparation
+- **Changes:** fixed YAML unmarshal internal struct/type leaks in `friendlyConfigError` (EN and TR), closed Turkish CLI/config/status/paths/current/gettext `LANGUAGE` gaps with AST and disk-log regression tests (`5670b2e`), and bumped version to `0.6.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
+- **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.6.0` PR before annotated tag `v0.6.0`.
+
 ### [2026-12-24 04:30 +03:00] - Language option (`auto`/`en`/`tr`) across `i18n`, `config`, `logx`, and `cli`
 - **Feature:** i18n
 - **Changes:** added zero-dependency leaf package `internal/i18n` (`en`/`tr` catalogs with `TestCatalogParity`, 3-OS `CGO_ENABLED=0` locale detection), `language` setting (`auto`/`en`/`tr`, `WIFISENTINEL_LANGUAGE`), localized `internal/logx` terminal output and `logs export` preview/prompt while keeping on-disk `slog` files 100% English, localized all human-facing `internal/cli` output (including `--help` `<= 80` runes in EN/TR, `doctor`, `settings`, `status`, `paths`, `update`, `friendlyConfigError`) while keeping JSON contracts and CLI grammar English, isolated CLI tests via `WIFISENTINEL_LANGUAGE=en` in `TestMain`, and documented `docs/features/i18n.md`.
@@ -69,8 +73,4 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-23 20:50 +03:00] - v0.3.4-dev installed for a trial in real use
 - **Changes:** built from the fix branch (20:37), then from `feat/readable-console` (20:50), and started by hand in a terminal; the previous binary is kept as `wifisentinel.bak-0.3.3`. Install and watch requested by Mefamex (2026-12-23: "tamam kur çalıştır ve takibini de yap").
 - **Verification:** `doctor` all checks ok on the real network; first check online; the live line is rewritten in a real terminal. The result of the watch is still open (`TODO.md`).
-
-### [2026-12-23 20:49 +03:00] - Readable terminal output (v0.3.4)
-- **Changes:** own console handler with short lines and a live status line; the log files are unchanged. Requested by Mefamex (2026-12-23: "loglamada ne yazarsa aynısı cmd ekranında da yazıyor... bu bence pek iyi bir şey değil"). Branch `feat/readable-console`, on top of `fix/network-names-and-device`.
-- **Verification:** `make verify`; the built program in a pseudo terminal with scripted `nmcli` and `iw` through a lost and restored link. Windows and macOS terminals only compiled, not seen.
 
