@@ -166,7 +166,16 @@ metered_ssids: []
 # Env: WIFISENTINEL_PRIORITY (comma separated)
 priority: []
 
-# --- 8. INTERFACE ---
+# --- 8. UPDATES & INTERFACE ---
+# Check GitHub Releases for a newer version (max once per day, while healthy).
+# Env: WIFISENTINEL_UPDATE_CHECK_ENABLED
+update_check_enabled: true
+
+# Automatically download, verify (SHA-256 + built-in self-test), and apply
+# official GitHub Releases after a 72-hour soak window while healthy.
+# Env: WIFISENTINEL_AUTO_UPDATE_ENABLED
+auto_update_enabled: true
+
 # Interface language: auto (detect from system), en, or tr.
 # Disk logs and JSON outputs always remain English.
 # Env: WIFISENTINEL_LANGUAGE

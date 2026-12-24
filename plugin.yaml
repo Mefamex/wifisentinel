@@ -62,6 +62,10 @@ config_schema:
     type: string
     default: "auto"
     label: "Interface language (auto, en, tr)"
+  auto_update_enabled:
+    type: boolean
+    default: true
+    label: "Automatically apply verified official releases after 72h"
 
 actions:
   - id: reconnect

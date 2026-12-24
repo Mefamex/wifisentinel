@@ -107,6 +107,7 @@ func ApplyEnv(cfg *Config) error {
 		"WIFISENTINEL_PORTAL_FAILOVER_ENABLED": &cfg.PortalFailoverEnabled,
 		"WIFISENTINEL_FAILBACK_ENABLED":        &cfg.FailbackEnabled,
 		"WIFISENTINEL_UPDATE_CHECK_ENABLED":    &cfg.UpdateCheckEnabled,
+		"WIFISENTINEL_AUTO_UPDATE_ENABLED":     &cfg.AutoUpdateEnabled,
 	} {
 		v, ok := os.LookupEnv(key)
 		if !ok {
