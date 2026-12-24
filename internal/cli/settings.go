@@ -28,7 +28,7 @@ func (a *App) cmdSettings(ctx context.Context, args []string) int {
 			rest = args[1:]
 		case "--edit":
 			if len(args) < 2 {
-				return a.usageError("settings --edit requires key=value")
+				return a.usageError("%s", a.t("cli.settings.edit_requires"))
 			}
 			sub = "set"
 			if k, v, ok := strings.Cut(args[1], "="); ok {
@@ -57,7 +57,7 @@ func (a *App) cmdSettings(ctx context.Context, args []string) int {
 	case "keys":
 		return a.cmdSettingsKeys()
 	default:
-		return a.usageError("unknown settings subcommand %q. Try: show, set, preset, init, keys", sub)
+		return a.usageError("%s", a.t("cli.settings.unknown_sub", sub))
 	}
 }
 
@@ -81,6 +81,7 @@ func (a *App) cmdSettingsShow(args []string) int {
 			printConfigError(a, path, err)
 			return ExitUsage
 		}
+		a.setLang(cfg.Language)
 	}
 	if path == "" {
 		if p, err := config.DefaultPath(); err == nil {
@@ -97,16 +98,16 @@ func (a *App) cmdSettingsShow(args []string) int {
 	}
 
 	// Human-readable summary.
-	a.printf("config file: %s", path)
+	a.printf("%s", a.t("cli.settings.config_file", path))
 	if warn := config.PermissionWarning(path); warn != "" {
-		a.printf("warning: %s", warn)
+		a.printf("%s", a.t("cli.settings.warning", translateConfigErr(a.cat(), warn)))
 	}
 	// Every key from config.Keys(), so the list cannot drift from
 	// `settings keys` / `settings set` (reported in #3).
 	placeholders := map[string]string{
-		"ssid":     "(currently connected network)",
-		"device":   "(auto-detect)",
-		"log_path": "(platform standard)",
+		"ssid":     a.t("cli.settings.placeholder.ssid"),
+		"device":   a.t("cli.settings.placeholder.device"),
+		"log_path": a.t("cli.settings.placeholder.log_path"),
 	}
 	for _, key := range config.Keys() {
 		value := currentValue(cfg, key)
@@ -140,13 +141,13 @@ func (a *App) cmdSettingsSet(args []string) int {
 	case 1:
 		k, v, ok := strings.Cut(args[0], "=")
 		if !ok {
-			return a.usageError("settings set requires `key value`, `key=value`. Got %q", args[0])
+			return a.usageError("%s", a.t("cli.settings.set_got", args[0]))
 		}
 		key, value = k, v
 	case 2:
 		key, value = args[0], args[1]
 	default:
-		return a.usageError("settings set requires `key value`, `key=value`. See `wifisentinel settings keys`.")
+		return a.usageError("%s", a.t("cli.settings.set_usage"))
 	}
 	key = strings.TrimSpace(key)
 	key = strings.TrimPrefix(key, "WIFISENTINEL_")
@@ -161,33 +162,35 @@ func (a *App) cmdSettingsSet(args []string) int {
 		printConfigError(a, path, err)
 		return ExitUsage
 	}
+	a.setLang(cfg.Language)
 	if path == "" {
 		if p, pErr := config.DefaultPath(); pErr == nil {
 			path = p
 		}
 	}
 
+	unset := a.t("common.unset")
 	prev := currentValue(cfg, key)
 	if prev == "" {
-		prev = "(unset)"
+		prev = unset
 	}
 
 	if err := config.Set(&cfg, key, value); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := cfg.Validate(); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 
 	if err := config.Save(path, cfg); err != nil {
-		return a.failf(ExitError, "save config %s: %v", path, err)
+		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, translateConfigErr(a.cat(), err.Error())))
 	}
 
 	after := currentValue(cfg, key)
 	if after == "" {
-		after = "(unset)"
+		after = unset
 	}
-	a.printf("%s: %s -> %s (saved to %s)", key, prev, after, path)
+	a.printf("%s", a.t("cli.settings.saved_change", key, prev, after, path))
 	return ExitOK
 }
 
@@ -263,6 +266,8 @@ func currentValue(cfg config.Config, key string) string {
 		return fmt.Sprint(cfg.MaxRadioCyclesPerHour)
 	case "update_check_enabled":
 		return fmt.Sprint(cfg.UpdateCheckEnabled)
+	case "language":
+		return cfg.Language
 	}
 	return ""
 }
@@ -270,7 +275,12 @@ func currentValue(cfg config.Config, key string) string {
 func (a *App) cmdSettingsPreset(args []string) int {
 	if len(args) == 0 {
 		for _, name := range config.PresetNames() {
-			a.printf("%-12s %s", name, config.PresetDescription(name))
+			descKey := "preset." + name
+			desc := a.t(descKey)
+			if desc == descKey {
+				desc = config.PresetDescription(name)
+			}
+			a.printf("%-12s %s", name, desc)
 		}
 		return ExitOK
 	}
@@ -289,6 +299,7 @@ func (a *App) cmdSettingsPreset(args []string) int {
 		printConfigError(a, path, err)
 		return ExitUsage
 	}
+	a.setLang(cfg.Language)
 	if path == "" {
 		if p, pErr := config.DefaultPath(); pErr == nil {
 			path = p
@@ -297,24 +308,24 @@ func (a *App) cmdSettingsPreset(args []string) int {
 
 	before := cfg
 	if err := config.ApplyPreset(&cfg, name); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := cfg.Validate(); err != nil {
-		return a.usageError("%v", err)
+		return a.usageError("%s", translateConfigErr(a.cat(), err.Error()))
 	}
 	if err := config.Save(path, cfg); err != nil {
-		return a.failf(ExitError, "save config %s: %v", path, err)
+		return a.failf(ExitError, "%s", a.t("cli.settings.save_err", path, translateConfigErr(a.cat(), err.Error())))
 	}
 
-	a.printf("applied preset %q; changed:", name)
+	a.printf("%s", a.t("cli.settings.preset_applied", name))
 	changed := changedFields(before, cfg)
 	if len(changed) == 0 {
-		a.printf("  (no changes)")
+		a.printf("%s", a.t("cli.settings.preset_no_changes"))
 	}
 	for _, k := range changed {
 		a.printf("  %s: %s -> %s", k, currentValue(before, k), currentValue(cfg, k))
 	}
-	a.printf("saved to %s", path)
+	a.printf("%s", a.t("cli.settings.saved_to", path))
 	return ExitOK
 }
 
@@ -342,14 +353,14 @@ func (a *App) cmdSettingsInit(args []string) int {
 
 	cfg := config.Default()
 	if err := config.WriteTemplate(path, cfg, force); err != nil {
-		return a.failf(ExitError, "%v", err)
+		return a.failf(ExitError, "%s", translateConfigErr(a.cat(), err.Error()))
 	}
-	a.printf("created config template at %s", path)
-	a.printf("next steps:")
-	a.printf("  wifisentinel settings show      view current values")
-	a.printf("  wifisentinel settings set key value   change one setting")
-	a.printf("  wifisentinel settings preset travel   apply a scenario")
-	a.printf("  wifisentinel run                start protection")
+	a.printf("%s", a.t("cli.settings.init_created", path))
+	a.printf("%s", a.t("cli.settings.init_next"))
+	a.printf("%s", a.t("cli.settings.init_step_show"))
+	a.printf("%s", a.t("cli.settings.init_step_set"))
+	a.printf("%s", a.t("cli.settings.init_step_preset"))
+	a.printf("%s", a.t("cli.settings.init_step_run"))
 	return ExitOK
 }
 

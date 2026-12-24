@@ -75,3 +75,34 @@ func TestSettingsMaxRecoveryAttemptsAndLegacyAlias(t *testing.T) {
 		t.Fatalf("MaxRetries = %d, want 5", cfg.MaxRetries)
 	}
 }
+
+func TestSettingsLanguage(t *testing.T) {
+	cfgPath := t.TempDir() + "/config.yaml"
+	t.Setenv("WIFISENTINEL_CONFIG", cfgPath)
+	unsetEnv(t, "WIFISENTINEL_LANGUAGE")
+
+	var stdout, stderr bytes.Buffer
+	a := &App{Out: &stdout, ErrOut: &stderr}
+
+	for _, lang := range []string{"tr", "en", "auto"} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := a.cmdSettingsSet([]string{"language", lang}); code != ExitOK {
+			t.Fatalf("settings set language %s exit %d: %s", lang, code, stderr.String())
+		}
+		cfg, _, err := config.LoadFile(cfgPath)
+		if err != nil {
+			t.Fatalf("LoadFile after language=%s: %v", lang, err)
+		}
+		if cfg.Language != lang {
+			t.Fatalf("cfg.Language = %q, want %q", cfg.Language, lang)
+		}
+	}
+
+	// Invalid value must be rejected.
+	stdout.Reset()
+	stderr.Reset()
+	if code := a.cmdSettingsSet([]string{"language", "fr"}); code != ExitUsage {
+		t.Fatalf("settings set language fr exit %d, want ExitUsage (%d): %s", code, ExitUsage, stderr.String())
+	}
+}

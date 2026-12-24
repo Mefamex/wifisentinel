@@ -5,6 +5,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // ApplyEnv overlays WIFISENTINEL_* environment variables on cfg.
@@ -19,6 +21,10 @@ func ApplyEnv(cfg *Config) error {
 		if v, ok := os.LookupEnv(key); ok {
 			*dst = v
 		}
+	}
+
+	if v, ok := os.LookupEnv("WIFISENTINEL_LANGUAGE"); ok {
+		cfg.Language = i18n.NormalizeSetting(v)
 	}
 
 	if v, ok := os.LookupEnv("WIFISENTINEL_PORTAL_HELPER_STATUS_CMD"); ok {

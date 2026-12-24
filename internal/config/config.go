@@ -20,6 +20,7 @@ import (
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
 	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 	"gopkg.in/yaml.v3"
 )
 
@@ -74,6 +75,9 @@ type Config struct {
 
 	UpdateCheckEnabled bool `yaml:"update_check_enabled" json:"update_check_enabled"`
 
+	// Interface language ("auto", "en", "tr").
+	Language string `yaml:"language" json:"language"`
+
 	// Safety limits (destructive action rate limiting).
 	MaxActionsPerHour     int `yaml:"max_actions_per_hour" json:"max_actions_per_hour"`
 	MaxRadioCyclesPerHour int `yaml:"max_radio_cycles_per_hour" json:"max_radio_cycles_per_hour"`
@@ -120,6 +124,7 @@ func Default() Config {
 		MeteredSSIDs:          []string{},
 		Priority:              []string{},
 		UpdateCheckEnabled:    true,
+		Language:              i18n.LangAuto,
 		MaxActionsPerHour:     6,
 		MaxRadioCyclesPerHour: 2,
 	}
@@ -175,6 +180,7 @@ func LoadFile(path string) (Config, string, error) {
 				if wrapped.LegacyRetries != nil && !yamlHasKey(&doc, "max_recovery_attempts") {
 					cfg.MaxRetries = *wrapped.LegacyRetries
 				}
+				cfg.Language = i18n.NormalizeSetting(cfg.Language)
 			}
 		case errors.Is(err, os.ErrNotExist):
 			// Defaults are intentional for first run.
@@ -238,6 +244,9 @@ func (c Config) Validate() error {
 	case "debug", "info", "warn", "error":
 	default:
 		add("log_level must be one of debug, info, warn, error (got %q)", c.LogLevel)
+	}
+	if !i18n.IsValidSetting(c.Language) {
+		add("language must be one of auto, en, tr (got %q)", c.Language)
 	}
 	if len(c.Probes) == 0 {
 		add("probes must contain at least one http(s) URL")

@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.5.0** - stronger backup network choice (RSSI ranking), safer Windows language handling (build-tag-free `windows_parse.go` + `unknown_locale` fail-safe), and `max_recovery_attempts` setting rename. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.6.0** - Turkish and English interface (`language`: `auto`/`en`/`tr`), GNU gettext `LANGUAGE` precedence, and clean localized config/YAML error reporting. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 
@@ -46,7 +46,6 @@
 
 - [ ] **Diagnostic log on Windows and macOS:** network DNS parsing, socket error codes and command records are only compiled and tested with sample text.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
-- [ ] **Language option (target: v0.6.0):** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding ([`history-2026-12.md`](./ASKED/history-2026-12.md) V7).
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
 - [ ] Additional Windows netsh localization support / `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) migration: EN/TR verified and unknown-locale fail-safe are done in `internal/wifi/windows_parse.go`; additional locales require verified real `netsh` captures or `wlanapi.dll` migration.
 

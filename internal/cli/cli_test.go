@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func run(args ...string) (int, string, string) {
@@ -49,8 +50,8 @@ func TestHelpListsCommands(t *testing.T) {
 		if strings.Contains(line, testRoot) {
 			continue
 		}
-		if len(line) > 80 {
-			t.Fatalf("line too long (%d): %s", len(line), line)
+		if n := utf8.RuneCountInString(line); n > 80 {
+			t.Fatalf("line too long (%d runes): %s", n, line)
 		}
 	}
 }

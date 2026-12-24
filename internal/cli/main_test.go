@@ -27,6 +27,9 @@ func TestMain(m *testing.M) {
 			os.Unsetenv(name)
 		}
 	}
+	// Pin default test language to English so existing English-asserting tests
+	// remain deterministic on non-English developer hosts (e.g. LANG=tr_TR.UTF-8).
+	os.Setenv("WIFISENTINEL_LANGUAGE", "en")
 	for _, name := range []string{"HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"} {
 		os.Setenv(name, dir)
 	}

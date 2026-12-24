@@ -14,7 +14,11 @@
 
 ## Unreleased
 
-(nothing yet)
+## 2026-12-24 | v0.6.0 | Turkish and English interface, clearer config errors
+
+- **Changed (visible) :** if your system language is Turkish, WiFi Sentinel's CLI and live terminal output now start in Turkish automatically (`language: auto`, default). To keep the previous English output, set `language: en` (`wifisentinel settings set language en`) or `WIFISENTINEL_LANGUAGE=en`. Scripts that parse output should use `--json` (or on-disk log files); commands, flags, config keys, `wifisentinel version`, `--json` contracts, and on-disk logs remain 100% English.
+- **New (i18n) :** added `language` setting (`auto`, `en`, `tr`) and `WIFISENTINEL_LANGUAGE` environment override (`env > config.yaml > OS locale > en`) with 3-OS `CGO_ENABLED=0` detection (GNU gettext `LANGUAGE` > `LC_ALL`/`LC_MESSAGES`/`LANG` on Linux/Unix, `AppleLanguages`/`AppleLocale` fallback on macOS, `GetUserDefaultUILanguage` on Windows). Localized `--help`, `doctor`, `settings`, `status`, `current`, `paths`, `update`, live terminal status/events, and `logs export` preview/prompt.
+- **Fix (config errors) :** invalid settings, environment variables, and YAML type or unknown-field mistakes in `config.yaml` are now reported cleanly in the active language without leaking internal Go/YAML struct or type details.
 
 ## 2026-12-24 | v0.5.0 | stronger backup network choice, safer Windows language handling, clearer setting name
 

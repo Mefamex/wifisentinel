@@ -27,3 +27,4 @@
 | [failover](./failover.md) | Switches to another saved network when the current one fails, and returns later. | Experimental | No |
 | [log-export](./log-export.md) | Builds redacted support bundle with preview + per-export salt. | Active | No |
 | [logging](./logging.md) | Records what the daemon saw, decided and did: two files per day, short lines in the terminal. | Active | No |
+| [i18n](./i18n.md) | Localizes CLI and live terminal output (`auto`, `en`, `tr`) while keeping logs and JSON English. | Active | No |

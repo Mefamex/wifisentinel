@@ -23,6 +23,7 @@
     - contract/          # `paths --json`, `status --json`, shared types
     - diag/              # extra tests after a failed check + probable cause; reads only
     - flow/              # daemon, once, candidate, decision log, portal helper, snapshot
+    - i18n/              # zero-dep en/tr catalogs and 3-OS locale detection (leaf package)
     - lockfile/          # cross-platform single-instance lock + cooperative replace
     - logx/              # slog setup, terminal output, daily files, SafeSSID, redaction, export
     - open/              # open file/folder per OS
@@ -84,6 +85,7 @@
 - internal/config/presets.go         # home/office/travel/aggressive/minimal
 - internal/contract/paths.go         # platform-standard dirs
 - internal/contract/status.go        # stable JSON
+- internal/i18n/i18n.go              # Lang constants, Resolve, Catalog (en.go, tr.go, detect_*.go)
 - internal/logx/logger.go            # slog + file and terminal wiring
 - internal/logx/console.go           # terminal lines + live status line (ansi_*.go: colors per OS)
 - internal/logx/detail.go            # detail level, incident id, short source

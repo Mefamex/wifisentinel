@@ -31,7 +31,7 @@
 **Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
 
 ```text
-WiFi Sentinel 0.5.0 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.6.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Ev
 20:46:07  OK     Internet works  Ev, -50 dBm
@@ -129,6 +129,7 @@ make dist
 | `offline_limit` | 3 | Kurtarma başlamadan önceki üst üste başarısız internet kontrolü |
 | `max_recovery_attempts`, `cooldown_sec` | 3, 300 | Ağ dinlenmeye alınmadan önceki deneme (10, 20, 40 sn ... arayla; `max_retries` eski ad olarak kabul edilir) |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Sınırlardan biri aşılınca en eski loglar silinir |
+| `language` | `auto` | CLI ve terminal dili (`auto`, `en`, `tr`; ortam değişkeni `WIFISENTINEL_LANGUAGE`). JSON ve log dosyaları İngilizce kalır |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | dosyada | İnternet kontrol adresleri ve süre sınırları |
 
 Bütün ayarların açıklaması: [`config.example.yaml`](./config.example.yaml).
