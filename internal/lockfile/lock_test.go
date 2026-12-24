@@ -370,8 +370,10 @@ func TestAcquireWithRetryTransientContention(t *testing.T) {
 	if _, err := AcquireWithRetry(context.Background(), lockPath, 0); !errors.Is(err, ErrLocked) {
 		t.Fatalf("AcquireWithRetry(0) = %v, want ErrLocked", err)
 	}
-	if time.Since(start) > 200*time.Millisecond {
-		t.Fatalf("AcquireWithRetry(0) waited too long: %v", time.Since(start))
+	// Fail-fast bound: well below the 5s supervised retry window (a regression
+	// would wait ~5s) but wide enough for loaded -race CI runners.
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("AcquireWithRetry(0) waited too long: %v", elapsed)
 	}
 
 	// Bounded retry succeeds once transient holder releases after 300ms.

@@ -450,8 +450,10 @@ func TestAcquireDaemonLockSupervisedRetriesNormalFailsFast(t *testing.T) {
 	if !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("normal acquireDaemonLock err = %v, want ErrAlreadyRunning", err)
 	}
-	if time.Since(start) > 200*time.Millisecond {
-		t.Fatalf("normal acquireDaemonLock waited too long: %v", time.Since(start))
+	// Fail-fast bound: well below the 5s supervised retry window (a regression
+	// would wait ~5s) but wide enough for loaded -race CI runners.
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("normal acquireDaemonLock waited too long: %v", elapsed)
 	}
 
 	// Supervised update handoff (LockWait > 0) retries until transient holder releases.
