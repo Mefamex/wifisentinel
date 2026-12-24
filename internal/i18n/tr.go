@@ -281,10 +281,15 @@ var trCatalog = map[string]string{
 	"cli.cfg.err.read_config":       "ayar dosyası okunamadı %s: %s",
 
 	// cli: güncelleme
-	"cli.update.err":       "güncelleme kontrol edilemedi: %s",
-	"cli.update.available": "Yeni bir sürüm mevcut: v%s (mevcut sürüm: v%s).",
-	"cli.update.download":  "İndirme bağlantısı: %s",
-	"cli.update.uptodate":  "wifisentinel v%s güncel.",
+	"cli.update.err":              "güncelleme kontrol edilemedi: %s",
+	"cli.update.available":        "Yeni bir sürüm mevcut: v%s (mevcut sürüm: v%s).",
+	"cli.update.download":         "İndirme bağlantısı: %s",
+	"cli.update.uptodate":         "wifisentinel v%s güncel.",
+	"cli.update.applied":          "wifisentinel v%s sürümünden v%s sürümüne güncellendi. Yeni sürüm için yeniden başlatın.",
+	"cli.update.apply_err":        "güncelleme uygulanamadı: %s",
+	"cli.update.not_official":     "otomatik güncelleme yalnızca resmi GitHub Release derlemelerinde etkindir; elle indirin veya kaynaktan derleyin",
+	"cli.update.managed_install":  "wifisentinel sistem veya paket yöneticisi klasöründe; paket yöneticinizle güncelleyin",
+	"cli.update.dir_not_writable": "wifisentinel kurulum klasörüne yazılamıyor",
 
 	// cli: ayarlar ve profiller
 	"cli.settings.edit_requires":        "settings --edit için key=value gereklidir",

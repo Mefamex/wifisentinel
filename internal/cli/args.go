@@ -29,7 +29,7 @@ var argSpecs = map[string]argSpec{
 	"reconnect":       {},
 	"doctor":          {},
 	"self-test":       {flags: []string{"--json"}},
-	"update":          {flags: []string{"--json", "check"}},
+	"update":          {flags: []string{"--json", "--apply", "check"}},
 	"open":            {max: 1},
 	"logs":            {flags: []string{"--detail"}, values: []string{"--tail"}, max: 1},
 	"logs export":     {flags: []string{"--yes"}, values: []string{"--level", "--redact-level", "--out", "--output"}},

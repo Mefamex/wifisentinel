@@ -38,7 +38,7 @@ var commands = []commandHelp{
 	// Integration JSON
 	{name: "paths", summaryKey: "cli.cmd.paths", usage: "wifisentinel paths [--json]", example: []string{"wifisentinel paths --json"}, groupKey: "cli.help.group.json"},
 	{name: "version", summaryKey: "cli.cmd.version", usage: "wifisentinel version [--json] [--check]", example: []string{"wifisentinel version"}, groupKey: "cli.help.group.json"},
-	{name: "update", summaryKey: "cli.cmd.update", usage: "wifisentinel update [--json]", example: []string{"wifisentinel update"}, groupKey: "cli.help.group.json"},
+	{name: "update", summaryKey: "cli.cmd.update", usage: "wifisentinel update [--json] [--apply]", example: []string{"wifisentinel update", "wifisentinel update --apply"}, groupKey: "cli.help.group.json"},
 	{name: "help", summaryKey: "cli.cmd.help", usage: "wifisentinel help [command]", example: []string{"wifisentinel help run", "wifisentinel help settings"}, groupKey: "cli.help.group.everyday"},
 }
 

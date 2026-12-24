@@ -281,10 +281,15 @@ var enCatalog = map[string]string{
 	"cli.cfg.err.read_config":       "read config %s: %s",
 
 	// cli: update
-	"cli.update.err":       "could not check for updates: %s",
-	"cli.update.available": "A new version is available: v%s (you have v%s).",
-	"cli.update.download":  "Download: %s",
-	"cli.update.uptodate":  "wifisentinel v%s is up to date.",
+	"cli.update.err":              "could not check for updates: %s",
+	"cli.update.available":        "A new version is available: v%s (you have v%s).",
+	"cli.update.download":         "Download: %s",
+	"cli.update.uptodate":         "wifisentinel v%s is up to date.",
+	"cli.update.applied":          "Updated wifisentinel from v%s to v%s. Restart to use the new version.",
+	"cli.update.apply_err":        "could not apply update: %s",
+	"cli.update.not_official":     "self-update is only enabled on official GitHub Release builds; download manually or rebuild from source",
+	"cli.update.managed_install":  "wifisentinel is in a system or package-managed directory; update it through your package manager",
+	"cli.update.dir_not_writable": "cannot write to the wifisentinel installation directory",
 
 	// cli: settings & presets
 	"cli.settings.edit_requires":        "settings --edit requires key=value",
