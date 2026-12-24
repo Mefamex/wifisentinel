@@ -13,7 +13,7 @@ import (
 // (.goreleaser.yaml / release workflow). Local builds and `go install` leave
 // it "false", which restricts auto-update to check-only mode.
 var (
-	Version         = "0.7.0"
+	Version         = "0.7.1"
 	Commit          = "dev"
 	Date            = "unknown"
 	OfficialRelease = "false"
@@ -27,7 +27,7 @@ func IsOfficialRelease() bool {
 
 // defaultVersion is the literal above; when ldflags did not change it, a
 // `go install module@vX.Y.Z` build can still report its real module version.
-const defaultVersion = "0.7.0"
+const defaultVersion = "0.7.1"
 
 func init() {
 	if Version != defaultVersion {
