@@ -15,9 +15,11 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"github.com/Mefamex/wifisentinel/internal/update"
 )
 
@@ -100,6 +102,48 @@ func waitForPendingCleared(t *testing.T, stateDir string, timeout time.Duration)
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for update-pending.json in %s to clear", stateDir)
+}
+
+// stopSupervisedDaemon cleanly stops a real wifisentinel supervisor+child tree
+// before t.TempDir() cleanup runs:
+//   - On Unix (Linux/macOS): sends SIGTERM to the supervisor, waits up to 10s
+//     for the supervisor (and its child) to exit cleanly with code 0; if the
+//     test has not already failed, a timeout or non-zero exit fails the test.
+//   - On Windows: cancels ctx (closing the supervisor/Job Object), then waits
+//     until the single-instance lock can be acquired so the child has released
+//     all handles in stateDir before t.TempDir() removes the directory.
+func stopSupervisedDaemon(t *testing.T, cmd *exec.Cmd, cancel context.CancelFunc, stateDir string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		cancel()
+		_ = cmd.Wait()
+		lockPath := filepath.Join(stateDir, "wifisentinel.lock")
+		if l, err := lockfile.AcquireWithRetry(context.Background(), lockPath, 5*time.Second); err == nil {
+			_ = l.Close()
+		} else if !t.Failed() {
+			t.Errorf("child did not release %s after stop: %v", lockPath, err)
+		}
+		return
+	}
+
+	if cmd.Process != nil {
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+	}
+	waitCh := make(chan error, 1)
+	go func() { waitCh <- cmd.Wait() }()
+
+	select {
+	case err := <-waitCh:
+		if !t.Failed() && err != nil {
+			t.Errorf("supervised daemon did not exit cleanly (code 0) on SIGTERM: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		cancel()
+		<-waitCh
+		if !t.Failed() {
+			t.Errorf("timed out waiting 10s for supervised daemon to stop on SIGTERM")
+		}
+	}
 }
 
 func isolatedRealEnv(homeDir, cfgPath, updateURL, readyLog, crashVer string) []string {
@@ -251,10 +295,7 @@ func TestE2ERealWifisentinelBinaryAutoUpdate(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatalf("start real 0.7.0: %v", err)
 		}
-		defer func() {
-			cancel()
-			_ = cmd.Wait()
-		}()
+		defer stopSupervisedDaemon(t, cmd, cancel, stateDir)
 
 		waitForFileContains(t, readyLog, "running:0.7.1", 15*time.Second)
 		waitForPendingCleared(t, stateDir, 10*time.Second)
@@ -290,10 +331,7 @@ func TestE2ERealWifisentinelBinaryAutoUpdate(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatalf("start real 0.7.0: %v", err)
 		}
-		defer func() {
-			cancel()
-			_ = cmd.Wait()
-		}()
+		defer stopSupervisedDaemon(t, cmd, cancel, stateDir)
 
 		// 0.7.0 starts -> updates to 0.7.1 -> 0.7.1 crashes -> supervisor rolls back -> 0.7.0 starts a 2nd time!
 		deadline := time.Now().Add(15 * time.Second)
@@ -353,10 +391,7 @@ func TestE2ERealWifisentinelBinaryAutoUpdate(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatalf("start real 0.7.0: %v", err)
 		}
-		defer func() {
-			cancel()
-			_ = cmd.Wait()
-		}()
+		defer stopSupervisedDaemon(t, cmd, cancel, stateDir)
 
 		waitForFileContains(t, readyLog, "running:0.7.1", 15*time.Second)
 		waitForPendingCleared(t, stateDir, 10*time.Second)
