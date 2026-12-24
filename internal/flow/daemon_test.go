@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/probe"
 	"github.com/Mefamex/wifisentinel/internal/update"
@@ -430,4 +432,40 @@ func TestDaemonRefreshProfilesSignalsAndFallback(t *testing.T) {
 			t.Fatalf("signals = %v, want nil after fallback", r.signals)
 		}
 	})
+}
+
+func TestAcquireDaemonLockSupervisedRetriesNormalFailsFast(t *testing.T) {
+	lockPath := filepath.Join(t.TempDir(), "daemon.lock")
+	holder, err := lockfile.Acquire(lockPath)
+	if err != nil {
+		t.Fatalf("Acquire holder: %v", err)
+	}
+
+	// Normal `run` (LockWait == 0) must fail fast with ErrAlreadyRunning.
+	start := time.Now()
+	_, _, err = acquireDaemonLock(context.Background(), Options{
+		Paths:    contract.Paths{LockFile: lockPath},
+		LockWait: 0,
+	})
+	if !errors.Is(err, ErrAlreadyRunning) {
+		t.Fatalf("normal acquireDaemonLock err = %v, want ErrAlreadyRunning", err)
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatalf("normal acquireDaemonLock waited too long: %v", time.Since(start))
+	}
+
+	// Supervised update handoff (LockWait > 0) retries until transient holder releases.
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = holder.Close()
+	}()
+	l, meta, err := acquireDaemonLock(context.Background(), Options{
+		Paths:    contract.Paths{LockFile: lockPath},
+		LockWait: 2 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("supervised acquireDaemonLock failed under 300ms hold: %v", err)
+	}
+	lockfile.RemoveMetaIfMatch(lockPath, meta.InstanceID)
+	_ = l.Close()
 }

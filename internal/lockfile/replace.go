@@ -157,6 +157,16 @@ func WatchStop(ctx context.Context, lockPath, instanceID string, poll time.Durat
 	}
 }
 
+// AcquireWithRetry tries to acquire path, retrying on ErrLocked until timeout
+// elapses or ctx is cancelled. When timeout <= 0, it tries once and returns
+// ErrLocked immediately if held.
+func AcquireWithRetry(ctx context.Context, path string, timeout time.Duration) (*Lock, error) {
+	if timeout <= 0 {
+		return Acquire(path)
+	}
+	return acquireBounded(ctx, path, time.Now().Add(timeout))
+}
+
 // AcquireWithReplace acquires lockPath, gracefully replacing a verified
 // existing lock holder if needed. Concurrent replacements are serialized via
 // ReplaceLockPath. Never hard-kills any process; fails closed on timeout or
@@ -187,15 +197,17 @@ func AcquireWithReplace(ctx context.Context, lockPath string, timeout time.Durat
 	}
 
 	// Step 3: verify current lock holder metadata before requesting stop.
-	targetMeta, err := waitForMeta(ctx, lockPath, deadline)
-	if err != nil || targetMeta.InstanceID == "" {
-		// Re-check if the lock was already released in the meantime.
-		if lock, acqErr := Acquire(lockPath); acqErr == nil {
-			meta := NewInstanceMeta()
-			_ = WriteMeta(lockPath, meta)
-			return lock, meta, nil
-		}
-		return nil, InstanceMeta{}, ErrUnverifiedInstance
+	// On each poll we also retry Acquire(lockPath) so transient exclusive
+	// holders (e.g. a finishing instance or a Windows AV/indexer handle) are
+	// recovered seamlessly instead of failing with ErrUnverifiedInstance.
+	lock, targetMeta, err := waitForMetaOrAcquire(ctx, lockPath, deadline)
+	if err != nil {
+		return nil, InstanceMeta{}, err
+	}
+	if lock != nil {
+		meta := NewInstanceMeta()
+		_ = WriteMeta(lockPath, meta)
+		return lock, meta, nil
 	}
 
 	// Step 4: send matching stop request and wait for graceful release.
@@ -211,7 +223,7 @@ func AcquireWithReplace(ctx context.Context, lockPath string, timeout time.Durat
 	}
 	defer RemoveStopRequestIfMatch(lockPath, reqID)
 
-	lock, err := acquireBounded(ctx, lockPath, deadline)
+	lock, err = acquireBounded(ctx, lockPath, deadline)
 	if err != nil {
 		if errors.Is(err, ErrLocked) {
 			return nil, InstanceMeta{}, ErrReplaceTimeout
@@ -224,22 +236,27 @@ func AcquireWithReplace(ctx context.Context, lockPath string, timeout time.Durat
 	return lock, meta, nil
 }
 
-func waitForMeta(ctx context.Context, lockPath string, deadline time.Time) (InstanceMeta, error) {
-	// Allow a brief window in case the holder just acquired the lock and is
-	// writing .meta right now.
-	metaDeadline := time.Now().Add(500 * time.Millisecond)
+func waitForMetaOrAcquire(ctx context.Context, lockPath string, deadline time.Time) (*Lock, InstanceMeta, error) {
+	// Allow a bounded window in case the holder is writing .meta right now or
+	// an external transient handle (e.g. Windows AV/indexer) briefly holds the file.
+	metaDeadline := time.Now().Add(2 * time.Second)
 	if deadline.Before(metaDeadline) {
 		metaDeadline = deadline
 	}
 	for {
+		if lock, err := Acquire(lockPath); err == nil {
+			return lock, InstanceMeta{}, nil
+		} else if !errors.Is(err, ErrLocked) {
+			return nil, InstanceMeta{}, err
+		}
 		if meta, err := ReadMeta(lockPath); err == nil && meta.InstanceID != "" {
-			return meta, nil
+			return nil, meta, nil
 		}
 		if !time.Now().Before(metaDeadline) {
-			return InstanceMeta{}, ErrUnverifiedInstance
+			return nil, InstanceMeta{}, ErrUnverifiedInstance
 		}
 		if err := sleepPoll(ctx, 20*time.Millisecond); err != nil {
-			return InstanceMeta{}, err
+			return nil, InstanceMeta{}, err
 		}
 	}
 }

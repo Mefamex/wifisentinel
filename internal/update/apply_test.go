@@ -391,6 +391,35 @@ func TestCleanupOnStartupRespectsPendingAndApplyLock(t *testing.T) {
 	}
 }
 
+func TestSwapBinaryCheckedRetriesTransientApplyLock(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	_ = os.MkdirAll(stateDir, 0o700)
+	exePath := filepath.Join(dir, "wifisentinel")
+	candPath := filepath.Join(dir, "wifisentinel.new-0.7.1.1")
+	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
+	_ = os.WriteFile(candPath, []byte("NEW"), 0o755)
+
+	prevReader := diskVersionReader
+	diskVersionReader = func(context.Context, string) (string, error) { return "0.7.0", nil }
+	t.Cleanup(func() { diskVersionReader = prevReader })
+
+	// Hold update-apply.lock briefly (300ms) to simulate transient contention.
+	lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile))
+	if err != nil {
+		t.Fatalf("acquire apply lock: %v", err)
+	}
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = lock.Close()
+	}()
+
+	alreadyOnDisk, _, err := SwapBinaryChecked(context.Background(), exePath, candPath, "0.7.0", "0.7.1", stateDir, 5*time.Second)
+	if err != nil || alreadyOnDisk {
+		t.Fatalf("SwapBinaryChecked under transient apply lock = (%v, %v), want (false, nil)", alreadyOnDisk, err)
+	}
+}
+
 func TestExactVersionLineMatching(t *testing.T) {
 	if matchesExactVersionLine("wifisentinel version 0.7.10\n", "", "wifisentinel version 0.7.1") {
 		t.Fatal("0.7.10 must NOT match 0.7.1")
