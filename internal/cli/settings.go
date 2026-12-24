@@ -209,7 +209,7 @@ func currentValue(cfg config.Config, key string) string {
 		return fmt.Sprint(cfg.KeepAliveSec)
 	case "offline_limit":
 		return fmt.Sprint(cfg.OfflineLimit)
-	case "max_retries":
+	case "max_recovery_attempts", "max_retries":
 		return fmt.Sprint(cfg.MaxRetries)
 	case "radio_after":
 		return fmt.Sprint(cfg.RadioAfter)

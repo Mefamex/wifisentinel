@@ -38,10 +38,10 @@ config_schema:
     type: integer
     default: 300
     label: "Cooldown of a failing network (s)"
-  max_retries:
+  max_recovery_attempts:
     type: integer
     default: 3
-    label: "Max attempts on the same network"
+    label: "Max attempts on the same network (legacy alias: max_retries)"
   failover_enabled:
     type: boolean
     default: true

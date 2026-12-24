@@ -169,3 +169,123 @@ func TestSaveAtomic0600(t *testing.T) {
 		t.Fatalf("interval=%d", cfg2.IntervalSec)
 	}
 }
+
+func TestMaxRecoveryAttemptsAndLegacyAlias(t *testing.T) {
+	t.Run("yaml canonical", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("max_recovery_attempts: 5\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile canonical: %v", err)
+		}
+		if cfg.MaxRetries != 5 {
+			t.Fatalf("MaxRetries = %d, want 5", cfg.MaxRetries)
+		}
+	})
+
+	t.Run("yaml legacy alias", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("max_retries: 4\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile legacy: %v", err)
+		}
+		if cfg.MaxRetries != 4 {
+			t.Fatalf("MaxRetries = %d, want 4", cfg.MaxRetries)
+		}
+	})
+
+	t.Run("yaml canonical wins when both present", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		// Explicitly set canonical to the default value (3) and list legacy after it.
+		if err := os.WriteFile(tmp, []byte("max_recovery_attempts: 3\nmax_retries: 7\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile both: %v", err)
+		}
+		if cfg.MaxRetries != 3 {
+			t.Fatalf("MaxRetries = %d, want 3 (canonical wins)", cfg.MaxRetries)
+		}
+	})
+
+	t.Run("yaml canonical zero wins over legacy", func(t *testing.T) {
+		tmp := t.TempDir() + "/c.yaml"
+		if err := os.WriteFile(tmp, []byte("max_retries: 7\nmax_recovery_attempts: 0\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := LoadFile(tmp)
+		if err != nil {
+			t.Fatalf("LoadFile both zero: %v", err)
+		}
+		if cfg.MaxRetries != 0 {
+			t.Fatalf("MaxRetries = %d, want 0 (canonical wins)", cfg.MaxRetries)
+		}
+	})
+
+	t.Run("env canonical and legacy precedence", func(t *testing.T) {
+		cfg := Default()
+		t.Setenv("WIFISENTINEL_MAX_RETRIES", "6")
+		if err := ApplyEnv(&cfg); err != nil {
+			t.Fatalf("ApplyEnv legacy: %v", err)
+		}
+		if cfg.MaxRetries != 6 {
+			t.Fatalf("MaxRetries = %d, want 6", cfg.MaxRetries)
+		}
+
+		t.Setenv("WIFISENTINEL_MAX_RECOVERY_ATTEMPTS", "9")
+		if err := ApplyEnv(&cfg); err != nil {
+			t.Fatalf("ApplyEnv both: %v", err)
+		}
+		if cfg.MaxRetries != 9 {
+			t.Fatalf("MaxRetries = %d, want 9 (canonical wins)", cfg.MaxRetries)
+		}
+	})
+
+	t.Run("env invalid legacy and canonical", func(t *testing.T) {
+		cfg := Default()
+		t.Setenv("WIFISENTINEL_MAX_RETRIES", "bad")
+		if err := ApplyEnv(&cfg); err == nil {
+			t.Fatal("expected error for invalid WIFISENTINEL_MAX_RETRIES")
+		}
+		t.Setenv("WIFISENTINEL_MAX_RETRIES", "")
+		t.Setenv("WIFISENTINEL_MAX_RECOVERY_ATTEMPTS", "bad")
+		if err := ApplyEnv(&cfg); err == nil {
+			t.Fatal("expected error for invalid WIFISENTINEL_MAX_RECOVERY_ATTEMPTS")
+		}
+	})
+
+	t.Run("set accepts both and keys lists only canonical", func(t *testing.T) {
+		cfg := Default()
+		if err := Set(&cfg, "max_recovery_attempts", "4"); err != nil {
+			t.Fatalf("Set canonical: %v", err)
+		}
+		if cfg.MaxRetries != 4 {
+			t.Fatalf("MaxRetries = %d, want 4", cfg.MaxRetries)
+		}
+		if err := Set(&cfg, "max_retries", "5"); err != nil {
+			t.Fatalf("Set legacy: %v", err)
+		}
+		if cfg.MaxRetries != 5 {
+			t.Fatalf("MaxRetries = %d, want 5", cfg.MaxRetries)
+		}
+
+		var hasCanonical, hasLegacy bool
+		for _, k := range Keys() {
+			if k == "max_recovery_attempts" {
+				hasCanonical = true
+			}
+			if k == "max_retries" {
+				hasLegacy = true
+			}
+		}
+		if !hasCanonical || hasLegacy {
+			t.Fatalf("Keys() canonical=%v legacy=%v, want true/false", hasCanonical, hasLegacy)
+		}
+	})
+}

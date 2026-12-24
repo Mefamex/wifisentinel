@@ -24,7 +24,7 @@ func Render(cfg Config) string {
 #   Home / single network : ssid: "MyHomeWiFi", failover_enabled: false
 #   Office with portal    : ssid: "CorpWiFi", portal_grace_sec: 90
 #   Travel / multiple     : ssid: "", failover_enabled: true, cooldown_sec: 600
-#   Aggressive recovery   : interval_sec: 5, offline_limit: 2, max_retries: 5
+#   Aggressive recovery   : interval_sec: 5, offline_limit: 2, max_recovery_attempts: 5
 #
 # Tip: "wifisentinel settings set <key> <value>" changes one setting without
 # editing this file by hand.
@@ -74,9 +74,10 @@ func Render(cfg Config) string {
 
 	b.WriteString(`# Full reconnect attempts for the same network before giving up.
 # The L7 counter resets only after a real L7 success.
-# Env: WIFISENTINEL_MAX_RETRIES
+# Legacy alias: max_retries (Env: WIFISENTINEL_MAX_RETRIES) still works.
+# Env: WIFISENTINEL_MAX_RECOVERY_ATTEMPTS
 `)
-	fmt.Fprintf(&b, "max_retries: %d\n\n", cfg.MaxRetries)
+	fmt.Fprintf(&b, "max_recovery_attempts: %d\n\n", cfg.MaxRetries)
 
 	b.WriteString(`# After this many connect failures the radio is cycled (off/on).
 # Env: WIFISENTINEL_RADIO_AFTER
