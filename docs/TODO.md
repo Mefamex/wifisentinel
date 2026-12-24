@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.4.0** - released with PR #21–#28 and hardening fixes. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.5.0** - stronger backup network choice (RSSI ranking), safer Windows language handling (build-tag-free `windows_parse.go` + `unknown_locale` fail-safe), and `max_recovery_attempts` setting rename. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 
@@ -37,7 +37,7 @@
 
 ## 3. High Priority
 
-- [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs (`docs/ASK.md` S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.
+- [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs ([`history-2026-12.md`](./ASKED/history-2026-12.md) S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.
 - [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.
 
 ---
@@ -46,18 +46,16 @@
 
 - [ ] **Diagnostic log on Windows and macOS:** network DNS parsing, socket error codes and command records are only compiled and tested with sample text.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
-- [ ] **Language option:** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding (`docs/ASK.md` V7).
-- [ ] **Candidate ranking by RSSI:** in `SelectCandidate`, prefer stronger known RSSI before falling back to alphabetical name when `priority`, OS rank, and auto-connect status tie (`docs/ASK.md` Candidate H5, Mefamex 2026-12-24).
+- [ ] **Language option (target: v0.6.0):** choose the language from the system settings, with a setting to override it. Large change: every user-visible text must be collected first; log keys, JSON fields and setting names stay English. Plan before coding ([`history-2026-12.md`](./ASKED/history-2026-12.md) V7).
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
-- [ ] Additional Windows netsh localization support; WLAN API investigation.
-- [ ] More `wifi` parser tests from real Windows/macOS output.
+- [ ] Additional Windows netsh localization support / `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) migration: EN/TR verified and unknown-locale fail-safe are done in `internal/wifi/windows_parse.go`; additional locales require verified real `netsh` captures or `wlanapi.dll` migration.
 
 ---
 
 ## 5. Future Roadmap
 
 - NerveDispatch plugin end-to-end: only after WiFi Sentinel itself is finished. NerveDispatch must be able to read the current state and control WiFi Sentinel.
-- Self-update (`auto_update_enabled`, default `true`, opt-out; `docs/ASK.md` J1, Mefamex 2026-12-24): GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 verify first → comprehensive built-in `wifisentinel self-test` (single binary, isolated temp dir, read-only) → graceful `run --replace` handoff while `Healthy` with terminal notice → `.old` backup + auto-rollback (60-120s) + failed-version blacklist (Windows file-lock safe).
+- Self-update (target: v0.7.0; `auto_update_enabled`, default `true`, opt-out; [`history-2026-12.md`](./ASKED/history-2026-12.md) J1, Mefamex 2026-12-24): GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 verify first -> comprehensive built-in `wifisentinel self-test` (single binary, isolated temp dir, read-only) -> graceful `run --replace` handoff while `Healthy` with terminal notice -> `.old` backup + auto-rollback (60-120s) + failed-version blacklist (Windows file-lock safe).
 - More L7 probes; DNS-over-HTTPS checks.
 - Web dashboard.
 

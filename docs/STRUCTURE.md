@@ -67,12 +67,14 @@
 - internal/state/persist.go          # atomic snapshot + restore
 - internal/wifi/adapter_linux.go     # NetworkManager (nmcli) + iw + rfkill
 - internal/wifi/adapter_windows.go   # netsh wlan + ipconfig + location check
+- internal/wifi/windows_parse.go     # Windows netsh output parsers (build-tag-free)
 - internal/wifi/adapter_darwin.go    # networksetup + ipconfig + reduced mode
 - internal/wifi/darwin_parse.go      # macOS output parsers
 - internal/wifi/cmdlog.go            # command records without names or secrets
 - internal/wifi/dns.go, dns_*.go     # DNS server of the Wi-Fi connection itself
 - internal/wifi/gateway.go, gateway_*.go # default gateway lookup per OS
 - internal/wifi/netinfo.go           # interface IPv4/IPv6/gateway helpers
+- internal/wifi/signal.go            # optional visible-network RSSI scanner + nmcli/netsh parsers
 - internal/wifi/mock.go              # in-memory adapter for tests
 - internal/probe/probe.go            # layered probe
 - internal/probe/l7.go               # per-URL expectations + sanitization

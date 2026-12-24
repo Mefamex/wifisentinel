@@ -5,7 +5,7 @@
 > 2. **Repeatable Verification (No Raw Log Dumps):** Record the **repeatable command + short result**; not raw logs. CI is authoritative.  
 > 3. **Sync with `TODO.md`.**  
 > 4. **Timestamp:** `YYYY-MM-DD HH:MM` local; include timezone.  
-> 5. **Rolling Window:** last 10–15; archive to `docs/archive/todo.done/YYYY-MM.md`.  
+> 5. **Rolling Window:** last 10-15; archive to `docs/archive/todo.done/YYYY-MM.md`.  
 > 6. **Archive Read Rule.**
 
 <!-- Template: https://github.com/Mefamex/mfmx-project-conventions -->
@@ -13,6 +13,18 @@
 ---
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
+
+### [2026-12-24 04:22 +03:00] - v0.5.0 release preparation
+- **Changes:** bumped version to `0.5.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`; updated `.github/workflows/release.yml` and `.goreleaser.yaml` so tagged immutable releases publish directly with the readable CHANGELOG heading and body. Includes `max_recovery_attempts` rename (compatible alias), RSSI-ranked failover candidate selection, cross-platform Windows `netsh` parsers, and `unknown_locale` fail-safe.
+- **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL), `goreleaser check` exit 0, and 3-OS CI via `release/v0.5.0` PR before annotated tag `v0.5.0`.
+
+### [2026-12-24 04:01 +03:00] - Cross-platform Windows netsh parsers and unknown-locale fail-safe
+- **Changes:** extracted pure Windows `netsh` parsers from `internal/wifi/adapter_windows.go` into build-tag-free `internal/wifi/windows_parse.go`, shared `normalizeNetshKey` with `internal/wifi/signal.go`, added three-way `classifyNetshState` + unknown-locale fail-safe (`wifi.L2LinkUnknownLocale` skips all recovery in `internal/state/machine.go` and warns once in `internal/flow/decisionlog.go`, keeping verified EN/TR exact matching without unverified locale guesses), added cross-platform Windows EN/TR, macOS, and invented-locale (`Zustandx : foo`) tests across `internal/wifi`, `internal/state`, and `internal/flow`, documented `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) in `docs/NOTES.md`, fixed stale `docs/features/log-export.md` link, and tagged v0.6.0/v0.7.0 targets in `docs/TODO.md`.
+- **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && GOOS=windows go test -c -o /dev/null ./internal/wifi && GOOS=darwin go test -c -o /dev/null ./internal/wifi` exit 0.
+
+### [2026-12-24 03:52 +03:00] - Candidate ranking by RSSI
+- **Changes:** added optional `wifi.VisibleSignalScanner` interface and build-tag-free `nmcli`/`netsh` visible-signal parsers (`internal/wifi/signal.go`), wired `VisibleNetworks` on Linux, Windows, and `MockAdapter` with fallback to `VisibleSSIDs` in `daemonRunner.refreshProfiles`, and added `flow.SelectCandidateWithSignals` so ties after `priority`, OS `autoconnect-priority`, and `Autoconnect` prefer stronger known RSSI (`< 0` dBm, known beats unknown `0`) before alphabetical fallback.
+- **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...` exit 0.
 
 ### [2026-12-24 03:14 +03:00] - Rename `max_retries` to `max_recovery_attempts` (compatible alias)
 - **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
@@ -28,7 +40,7 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 
 ### [2026-12-24 02:57 +03:00] - Staticcheck cleanup (ST1008, SA4000) and gocyclo decision
 - **Changes:** moved `statusErr error` to the last return value in `internal/flow/daemon.go` (`readStatus`, `ST1008`); split the two stateful `RateLimiter.Allow` checks in `internal/recover/recover_test.go` (`SA4000`). Left `internal/wifi/cmdlog.go` (`ofScript`) untouched because it is used on Windows (`adapter_windows.go:435,487`). Dropped the standalone `gocyclo` backlog item (PR #27 already reduced complexity; `gocyclo` is kept as an optional signal only, not a gate). (`goreleaser` was verified later in the `03:14` entry above.)
-- **Verification:** `staticcheck` (`linux`/`windows`/`darwin`) — zero `ST1008`/`SA4000` warnings (only `U1000 ofScript` on non-Windows); `go test -race -count=1 ./internal/flow ./internal/recover` exit 0.
+- **Verification:** `staticcheck` (`linux`/`windows`/`darwin`) - zero `ST1008`/`SA4000` warnings (only `U1000 ofScript` on non-Windows); `go test -race -count=1 ./internal/flow ./internal/recover` exit 0.
 
 ### [2026-12-24 01:45 +03:00] - Skip Wi-Fi recovery on DNS/VPN-only failures
 - **Changes:** merged PR #26 (`KindDNSOnly` + bounded raw TCP check to `1.1.1.1:443` / `8.8.8.8:443` on DNS failure (IPv6 targets added in `d4fb61b`); `state.Machine.onDNSOnly` stays in `L7Degraded`, logs a warning, and emits no Wi-Fi recovery or failover actions). Combined with PR #24 (`HasIP()` / IPv6-only support) and PR #22 (`onNoIP` failover).
@@ -62,15 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 - **Changes:** `iw` name escapes, chosen network with `ssid` set, late Wi-Fi device, `device` setting, `doctor` on a broken config, empty scan. Service unit and start-at-login text removed. Two older tests expected the return to `ssid` from any network and now use a failover backup.
 - **Verification:** new tests seen failing first; `go test -race -count=1 ./... -> ok`; `go vet` linux/windows/darwin. The built program with scripted `nmcli` and `iw`: lost link on `Kafeçi` -> `connect Kafeçi`. Not tested on a real network; Windows and macOS only compiled.
 
-### [2026-12-17 00:21 +03:00] - v0.3.3 released, installed, starts at login
-- **Later:** the start at login was removed on 2026-12-23 ([decision](./ASKED/no-autostart.md)).
-- **Changes:** PR #15, annotated tag `v0.3.3`; `release.yml` published 6 archives + `checksums.txt` with readable notes. Installed on the Linux machine of Mefamex as a systemd user service; the previous binary is kept as `wifisentinel.bak-0.3.2`. Asked before: publish, install and turn on start at login; answer from Mefamex (2026-12-16): "evet hepsini yap ama pr açarak yap".
-- **Verification:** CI run 49906209042 success; release run 49906694612 success; `sha256sum -c checksums.txt` -> 6 OK; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`; local paths in the binary -> 0. Service: `enabled`, `active`; link cut -> online again after 14 s; `logs export --level strict` -> 0 lines with SSID, user name or IP. Start after a real login not seen yet.
-
-### [2026-12-17 00:15 +03:00] - Log review of real use: PR #13 and PR #14
-- **Changes:** read about 42 hours of real v0.3.2 logs next to the NetworkManager journal. PR #13: wait 10 s before reconnecting a lost link, `offline_limit` failures before a DHCP renewal on portal networks, cooldown ends when the network works again, `last_recovery_at`. PR #14: network changes, sleep, outage length, hourly summary, unclean stop, weak signal, measurements in the detailed log; `rssi_warn_dbm` was never read before. Work through PRs requested by Mefamex (2026-12-16: "evet hepsini yap ama pr açarak yap ki geçmiş kayıtlarda da görünsün ne yaptığımız.").
-- **Verification:** new tests seen failing first; `go test -race -count=1 ./... -> ok`; `go vet` linux/windows/darwin; `make verify -> 34 PASS, 0 FAIL`; CI success on both PRs. Live on Linux: a manual network switch is left alone (v0.3.2 interfered after 2 s), lost link back after 21 s, exactly one renewal after 3 failures. Real suspend and the weak signal warning were not tested live.
-
-### [2026-12-13 00:56 +03:00] - v0.3.2 released and installed on this machine
-- **Changes:** version 0.3.2 (`548a12a`), annotated tag `v0.3.2`; `release.yml` published 6 archives + `checksums.txt` with readable release notes. Installed the linux/amd64 package over `~/.local/bin/wifisentinel`; the previous 0.3.1 binary is kept as `wifisentinel.bak-0.3.1`. Release requested by Mefamex (2026-12-12: "daha sonra da release'i çıkarıp bilgisayarıma kurabilirsin").
-- **Verification:** CI run 49029145913 success; release run 49029335218 success; `sha256sum -c checksums.txt` -> 6 OK; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`; `/home/` and `/mnt/` in the binary -> 0. Live on this machine: `version` -> 0.3.2, `update` -> up to date, `doctor` -> all checks ok, `status`/`probe` healthy on GSBWIFI, `once` -> internet reachable (exit 0), `run` 55 s -> clean start and stop, today's daily log files written, `logs export --level strict` -> 0 lines with SSID, user name, home path or IP.

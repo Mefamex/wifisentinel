@@ -11,11 +11,13 @@ import (
 type MockAdapter struct {
 	mu sync.Mutex
 
-	StatusValue LinkStatus
-	StatusErr   error
-	Profiles    []SavedProfile
-	Visible     []string
-	ProfilesErr error
+	StatusValue       LinkStatus
+	StatusErr         error
+	Profiles          []SavedProfile
+	Visible           []string
+	VisibleSignals    []VisibleNetwork
+	VisibleSignalsErr error
+	ProfilesErr       error
 
 	ConnectErr    error
 	DisconnectErr error
@@ -84,6 +86,25 @@ func (m *MockAdapter) Status(context.Context, string) (LinkStatus, error) {
 
 func (m *MockAdapter) VisibleSSIDs(context.Context, string) ([]string, error) {
 	return append([]string(nil), m.Visible...), nil
+}
+
+func (m *MockAdapter) VisibleNetworks(context.Context, string) ([]VisibleNetwork, error) {
+	if m.VisibleSignalsErr != nil {
+		return nil, m.VisibleSignalsErr
+	}
+	if m.VisibleSignals != nil {
+		out := make([]VisibleNetwork, len(m.VisibleSignals))
+		copy(out, m.VisibleSignals)
+		return out, nil
+	}
+	if m.Visible == nil {
+		return nil, nil
+	}
+	out := make([]VisibleNetwork, 0, len(m.Visible))
+	for _, ssid := range m.Visible {
+		out = append(out, VisibleNetwork{SSID: ssid})
+	}
+	return out, nil
 }
 
 func (m *MockAdapter) ListSavedProfiles(context.Context) ([]SavedProfile, error) {

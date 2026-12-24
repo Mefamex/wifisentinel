@@ -34,6 +34,6 @@ Run the verification command above; preview locally with `wifisentinel logs expo
 - `internal/logx/export_test.go`, `internal/logx/redact_ssid_test.go`, `internal/logx/safe_empty_test.go` - unit tests
 
 ## Links
-- **Decisions:** [docs/ASK.md](../ASK.md) `log-safety`
+- **Decisions:** [docs/ASKED/history-2026-12.md](../ASKED/history-2026-12.md) `log-safety`
 - **Related:** [logging](./logging.md)
 - **History:** Search `docs/TODO.DONE.md` for `log-export`

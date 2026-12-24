@@ -96,6 +96,9 @@ archives:
 checksum:
   name_template: checksums.txt
 
+release:
+  name_template: '{{ if .Env.RELEASE_TITLE }}{{ .Tag }} - {{ .Env.RELEASE_TITLE }}{{ else }}{{ .Tag }}{{ end }}'
+
 changelog:
   sort: asc
   filters:

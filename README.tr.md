@@ -31,7 +31,7 @@
 **Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
 
 ```text
-WiFi Sentinel 0.4.0 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.5.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Ev
 20:46:07  OK     Internet works  Ev, -50 dBm
@@ -200,25 +200,25 @@ wifisentinel update [--json]
 
 Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI giriş noktası.
-- [`docs/`](./docs/) — Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
-- [`internal/`](./internal/) — Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
-- [`launchers/`](./launchers/) — Platform başlatıcıları (Windows `.cmd`, macOS `.command`, Linux `.desktop` ve `.sh`).
-- [`scripts/`](./scripts/) — Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`).
-- [`tools/build/`](./tools/build/) — Derleme yardımcı betikleri.
-- [`go.mod`](./go.mod) — Go modül tanımı.
-- [`go.sum`](./go.sum) — Go modül bağımlılık doğrulama özetleri.
-- [`plugin.yaml`](./plugin.yaml) — Eklenti sözleşme bildirimi.
-- [`.goreleaser.yaml`](./.goreleaser.yaml) — Sürüm derleme yapılandırması.
-- [`Makefile`](./Makefile) — Geliştirici derleme, doğrulama ve dağıtım hedefleri.
-- [`config.example.yaml`](./config.example.yaml) — Tüm ayarları açıklayan izlenen örnek yapılandırma.
-- [`CHANGELOG.md`](./CHANGELOG.md) — Kullanıcıya yönelik sürüm geçmişi.
-- [`LICENSE`](./LICENSE) — MIT lisans metni.
-- [`README.md`](./README.md) — İngilizce README.
-- [`.github/`](./.github/) — GitHub iş akışları ve depo yapılandırması.
-- [`.githooks/`](./.githooks/) — Yerel Git kancaları.
-- [`.gitignore`](./.gitignore) — Yok sayılan yerel ve derleme dosyaları.
-- [`.gitattributes`](./.gitattributes) — Satır sonu ve Git dosya nitelikleri.
+- [`cmd/wifisentinel/`](./cmd/wifisentinel/) - CLI giriş noktası.
+- [`docs/`](./docs/) - Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
+- [`internal/`](./internal/) - Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`launchers/`](./launchers/) - Platform başlatıcıları (Windows `.cmd`, macOS `.command`, Linux `.desktop` ve `.sh`).
+- [`scripts/`](./scripts/) - Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`).
+- [`tools/build/`](./tools/build/) - Derleme yardımcı betikleri.
+- [`go.mod`](./go.mod) - Go modül tanımı.
+- [`go.sum`](./go.sum) - Go modül bağımlılık doğrulama özetleri.
+- [`plugin.yaml`](./plugin.yaml) - Eklenti sözleşme bildirimi.
+- [`.goreleaser.yaml`](./.goreleaser.yaml) - Sürüm derleme yapılandırması.
+- [`Makefile`](./Makefile) - Geliştirici derleme, doğrulama ve dağıtım hedefleri.
+- [`config.example.yaml`](./config.example.yaml) - Tüm ayarları açıklayan izlenen örnek yapılandırma.
+- [`CHANGELOG.md`](./CHANGELOG.md) - Kullanıcıya yönelik sürüm geçmişi.
+- [`LICENSE`](./LICENSE) - MIT lisans metni.
+- [`README.md`](./README.md) - İngilizce README.
+- [`.github/`](./.github/) - GitHub iş akışları ve depo yapılandırması.
+- [`.githooks/`](./.githooks/) - Yerel Git kancaları.
+- [`.gitignore`](./.gitignore) - Yok sayılan yerel ve derleme dosyaları.
+- [`.gitattributes`](./.gitattributes) - Satır sonu ve Git dosya nitelikleri.
 
 ---
 

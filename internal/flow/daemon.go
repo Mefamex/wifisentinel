@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
@@ -190,6 +191,7 @@ type daemonRunner struct {
 
 	profiles  []wifi.SavedProfile
 	visible   []string
+	signals   map[string]int
 	decisions decisionLogger
 
 	statusFailures int
@@ -276,6 +278,31 @@ func (r *daemonRunner) refreshProfiles(ctx context.Context) {
 	} else {
 		r.logger.Debug("list saved profiles failed", "err", err)
 	}
+	if scanner, ok := r.opts.Adapter.(wifi.VisibleSignalScanner); ok {
+		if nets, err := scanner.VisibleNetworks(ctx, r.device); err == nil {
+			if nets == nil {
+				r.visible = nil
+				r.signals = nil
+			} else {
+				visible := make([]string, 0, len(nets))
+				signals := make(map[string]int, len(nets))
+				for _, n := range nets {
+					ssid := strings.TrimSpace(n.SSID)
+					if ssid == "" {
+						continue
+					}
+					visible = append(visible, ssid)
+					if n.RSSIDBM < 0 {
+						signals[strings.ToLower(ssid)] = n.RSSIDBM
+					}
+				}
+				r.visible = visible
+				r.signals = signals
+			}
+			return
+		}
+	}
+	r.signals = nil
 	if v, err := r.opts.Adapter.VisibleSSIDs(ctx, r.device); err == nil {
 		r.visible = v
 	} else {
@@ -297,7 +324,7 @@ func (r *daemonRunner) detectLateDevice(ctx context.Context) {
 
 func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wifi.LinkStatus, noDevice bool, retry bool, statusErr error) {
 	status, statusErr = r.opts.Adapter.Status(ctx, r.device)
-	noDevice = r.device == "" && !status.Connected
+	noDevice = r.device == "" && !status.Connected && status.L2Link != wifi.L2LinkUnknownLocale
 	if (statusErr != nil || !status.Connected || !status.HasIP()) && ctx.Err() == nil {
 		r.detail.checkFailed(at)
 		r.detail.flush()
@@ -380,7 +407,7 @@ func (r *daemonRunner) buildObservation(ctx context.Context, at time.Time, statu
 	if current == "" {
 		current = r.m.LostTarget(r.visible) // never offer the lost network as its own backup
 	}
-	candidate := SelectCandidate(markMetered(r.profiles, r.m.MeteredNetworks()), r.opts.Cfg, r.m.Cooldowns(at), current, at, r.visible)
+	candidate := SelectCandidateWithSignals(markMetered(r.profiles, r.m.MeteredNetworks()), r.opts.Cfg, r.m.Cooldowns(at), current, at, r.visible, r.signals)
 
 	return state.Observation{
 		At:        at,
@@ -576,6 +603,8 @@ func probeLayers(p probe.Result, status wifi.LinkStatus, statusErr error) contra
 		layers.L2Link = "error"
 	case status.PermissionDenied:
 		layers.L2Link = "permission_denied"
+	case status.L2Link == wifi.L2LinkUnknownLocale:
+		layers.L2Link = wifi.L2LinkUnknownLocale
 	case status.Connected:
 		layers.L2Link = "ok"
 	default:
