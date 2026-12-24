@@ -29,14 +29,37 @@ jobs:
           go vet ./...
           go test -count=1 ./...
 
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+          tag = os.environ.get("GITHUB_REF_NAME", "").strip()
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"(?m)^## [^\n|]+\|\s*{re.escape(tag)}\s*\|\s*(.+?)\s*$", text)
+          title = ""
+          body = ""
+          if m:
+              title = m.group(1).strip()
+              start = m.end()
+              nxt = re.search(r"(?m)^## ", text[start:])
+              end = start + nxt.start() if nxt else len(text)
+              body = text[start:end].strip()
+          pathlib.Path("/tmp/release-notes.md").write_text((body or f"Release {tag}") + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"RELEASE_TITLE={title}\n")
+          PY
+
       - name: GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes /tmp/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: ${{ env.RELEASE_TITLE }}
 
       - name: Fallback release (no goreleaser) - build checksums + upload
         if: failure()
