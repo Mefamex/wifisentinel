@@ -30,10 +30,10 @@ Standard syntax:
 - `feat(auth): add multi-factor authentication support`
 - `fix(scanner): resolve timeout deadlock in dns thread pool`
 - `chore(templates): add env example file for local setup`
-- `docs(readme): update installation steps for uv`
+- `docs(readme): update installation steps for make install`
 - `refactor(makefile): extract markdown tree generation into external script`
 - `perf(query): cache metadata lookups to reduce response latency`
-- `chore(deps): update vite and react dependencies to latest patch`
+- `build(deps): update gopkg.in/yaml.v3 to latest patch`
 - `test(pipeline): add mock verification tests for failure recovery`
 
 ---
@@ -52,7 +52,7 @@ Fully compatible with `@commitlint/config-conventional` (Angular) — 11 standar
 | `style` | Formatting | Whitespace, indentation, or formatting with zero logic change | - |
 | `refactor` | Refactoring | Code restructuring without changing behavior | - |
 | `test` | Tests | Adding or fixing unit/integration tests | - |
-| `build` | Build System | Package manager (`uv`, `pnpm`, `cargo`), build config, or dependencies | - |
+| `build` | Build System | Go modules (`go.mod`, `go.sum`), `Makefile`, `.goreleaser.yaml`, or dependencies | - |
 | `ci` | CI/CD | GitHub Actions, CI workflows, and automation scripts | - |
 | `chore` | Maintenance | Non-src/non-test maintenance (`.gitignore`, `.gitattributes`, tooling) | - |
 
@@ -76,9 +76,9 @@ Fully compatible with `@commitlint/config-conventional` (Angular) — 11 standar
 
 - **No Monolithic Commits:** Never bundle unrelated modules (UI + database + config) into one commit.
 - **Logical Sequence:**
-  1. `chore(deps): bump pnpm to latest`
+  1. `build(deps): bump gopkg.in/yaml.v3 to latest`
   2. `feat(config): expose retry interval knobs`
-  3. `feat(ui): add active status badge component`
+  3. `feat(cli): add active status output field`
   4. `docs(readme): document new retry flags`
 
 ---
@@ -92,7 +92,7 @@ Follow both checklists before committing or pushing:
 4 mandatory filters:
 1. **Secret & Key Scanning:** `.env`, API tokens, SSH keys, and private/local files (`*.local`, `*.local.*`, e.g., `docs/NOTES.local.md`) NEVER enter Git.
 2. **PII Hygiene:** Strip phone numbers, raw user IDs, local IPs/SSIDs, and passwords.
-3. **Zero Leftovers:** Ignore `__pycache__`, `.pytest_cache`, `dist/`, `build/`, `.swp`, and OS artifacts in `.gitignore`.
+3. **Zero Leftovers:** Ignore `*.exe`, `*.test`, `coverage.out`, `dist/`, `logs/`, `.swp`, and OS artifacts in `.gitignore`.
 4. **Verification Gate:** Run repeatable `build`, `test`, or `lint` checks before committing; CI is the authoritative gate.
 
 ---

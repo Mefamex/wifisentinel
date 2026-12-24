@@ -1,6 +1,6 @@
 # platform-order
 
-> **Active Decision (2026-12-09):** Linux verified; Windows/macOS experimental; no remote changes.  
+> **Active Decision (2026-12-12):** Linux verified; Windows/macOS experimental; no remote changes.  
 > **Scope / Impact:** `plugin.yaml` `platforms:`; README platform claims; release packaging.  
 > **Status:** Confirmed by Mefamex (2026-12-12).
 

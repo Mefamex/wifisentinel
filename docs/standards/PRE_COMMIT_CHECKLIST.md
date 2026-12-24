@@ -33,7 +33,7 @@
 - [ ] **No Fake Green Tests:** Did NOT delete, comment out, or `t.Skip()` a failing test to make CI pass.
 - [ ] **Feature Doc Updated:** If using `docs/features/`, the doc for any feature whose behavior changed is updated in this commit.
 - [ ] **Clear Explanation:** The change and its impact can be explained in 1–2 crisp sentences.
-- [ ] **Auth & Tenancy Preserved:** Every new/modified endpoint enforces caller auth and tenant scoping.
+- [ ] **Safety & Untrusted Input Preserved:** Any untrusted Wi-Fi strings (SSID, BSSID, network output) use `SafeSSID`/sanitization, and recovery safety limits are preserved.
 - [ ] **Existing Patterns Respected:** Did not invent a competing pattern mid-change.
 
 ---

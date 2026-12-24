@@ -3,7 +3,7 @@
 > **What It Does:** Records what the daemon saw, what it decided, what it did and why, in two log files per day and as short lines in the terminal.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-23  
+> **Last verified:** 2026-12-24, commit `75cd9ec`  
 > **Verification command:** `go test ./internal/flow ./internal/logx -run 'Decision|Log|Detail|Outage|Healthy|Diagnos|Heartbeat|Signal|Unclean|Redactor|Daily|Prune|Console' -count=1`
 
 ---
@@ -55,7 +55,7 @@ Written at `logx.LevelDetail`, shown as `DEBUG`. The main log and the terminal n
 ---
 
 ## 3. Settings and Environment Variables
-`rssi_warn_dbm`, `log_level` (`debug` shows every check), `log_path`, `log_max_bytes`, `log_max_total_bytes` (50 MiB), `log_max_files` (60), `log_json`. `WIFISENTINEL_LOG_*`.
+`rssi_warn_dbm`, `log_level` (`debug` shows every check), `log_path`, `log_max_bytes`, `log_max_total_bytes` (50 MiB), `log_max_files` (60), `log_json`. `WIFISENTINEL_RSSI_WARN_DBM`, `WIFISENTINEL_LOG_*`.
 
 ---
 

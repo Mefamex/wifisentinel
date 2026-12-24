@@ -8,7 +8,7 @@
 - .github/
     - workflows/         # CI: vet/test/race/cross/gitleaks/checks; Release
 - cmd/
-    - wifisentinel/      # CLI entry point + dispatch (~15 lines)
+    - wifisentinel/      # CLI entry point (12 lines; calls cli.Main)
 - dist/                  # (generated) release artifacts + checksums.txt
 - docs/                  # working documents
     - ASK.md, ASKED/ (one file per decision), NOTES.md, NOTES.local.example.md, NOTES.local.md (not in repo)

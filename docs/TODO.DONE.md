@@ -15,15 +15,19 @@
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
 ### [2026-12-24 03:14 +03:00] - Rename `max_retries` to `max_recovery_attempts` (compatible alias)
-- **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set` / `settings show`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
+- **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
 - **Verification:** `go test -race -count=1 ./internal/config ./internal/cli ./internal/state ./internal/flow && go vet ./...` exit 0; `bash scripts/check.sh` 34 PASS / 0 FAIL.
 
 ### [2026-12-24 03:14 +03:00] - Local GoReleaser verification (`v2.20.7`)
 - **Changes:** installed `goreleaser v2.20.7` locally (`go install github.com/goreleaser/goreleaser/v2@latest`), validated `.goreleaser.yaml`, ran snapshot build (6 platform archives + `checksums.txt`), and cleaned `dist/` with `make clean`.
 - **Verification:** `goreleaser check` exit 0 (0 errors / 0 warnings); `goreleaser release --snapshot --clean` exit 0 (2s).
 
+### [2026-12-24 03:05 +03:00] - Diagnostic cause tests (`dns_only`, refused DNS, IPv6 ULA)
+- **Changes:** merged `test/cause-accuracy` (`fc17bfc` / `b7fcb68`) adding test cases in `internal/diag/diag_test.go` covering `dns_only`, refused DNS, and IPv6 ULA cause classification.
+- **Verification:** merged on `main` (`b7fcb68`); `go test -race -count=1 ./internal/diag` covered in CI.
+
 ### [2026-12-24 02:57 +03:00] - Staticcheck cleanup (ST1008, SA4000) and gocyclo decision
-- **Changes:** moved `statusErr error` to the last return value in `internal/flow/daemon.go` (`readStatus`, `ST1008`); split the two stateful `RateLimiter.Allow` checks in `internal/recover/recover_test.go` (`SA4000`). Left `internal/wifi/cmdlog.go` (`ofScript`) untouched because it is used on Windows (`adapter_windows.go:435,487`). Dropped the standalone `gocyclo` backlog item (PR #27 already reduced complexity; `gocyclo` is kept as an optional signal only, not a gate). `goreleaser` remains in `TODO.md` until installed locally.
+- **Changes:** moved `statusErr error` to the last return value in `internal/flow/daemon.go` (`readStatus`, `ST1008`); split the two stateful `RateLimiter.Allow` checks in `internal/recover/recover_test.go` (`SA4000`). Left `internal/wifi/cmdlog.go` (`ofScript`) untouched because it is used on Windows (`adapter_windows.go:435,487`). Dropped the standalone `gocyclo` backlog item (PR #27 already reduced complexity; `gocyclo` is kept as an optional signal only, not a gate). (`goreleaser` was verified later in the `03:14` entry above.)
 - **Verification:** `staticcheck` (`linux`/`windows`/`darwin`) — zero `ST1008`/`SA4000` warnings (only `U1000 ofScript` on non-Windows); `go test -race -count=1 ./internal/flow ./internal/recover` exit 0.
 
 ### [2026-12-24 01:45 +03:00] - Skip Wi-Fi recovery on DNS/VPN-only failures
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-13 00:56 +03:00] - v0.3.2 released and installed on this machine
 - **Changes:** version 0.3.2 (`548a12a`), annotated tag `v0.3.2`; `release.yml` published 6 archives + `checksums.txt` with readable release notes. Installed the linux/amd64 package over `~/.local/bin/wifisentinel`; the previous 0.3.1 binary is kept as `wifisentinel.bak-0.3.1`. Release requested by Mefamex (2026-12-12: "daha sonra da release'i çıkarıp bilgisayarıma kurabilirsin").
 - **Verification:** CI run 49029145913 success; release run 49029335218 success; `sha256sum -c checksums.txt` -> 6 OK; Windows zips have `.exe` + `.cmd`, darwin tars have `.command`; `/home/` and `/mnt/` in the binary -> 0. Live on this machine: `version` -> 0.3.2, `update` -> up to date, `doctor` -> all checks ok, `status`/`probe` healthy on GSBWIFI, `once` -> internet reachable (exit 0), `run` 55 s -> clean start and stop, today's daily log files written, `logs export --level strict` -> 0 lines with SSID, user name, home path or IP.
-
-### [2026-12-13 00:33 +03:00] - Linux check of the contributor code + Linux adapter fixes
-- **Changes:** re-read the shared (non-Windows) code of PRs #7, #8, #9, #11 and #12 for Linux: nothing Linux-specific to fix. Two older bugs of our own found in `internal/wifi/adapter_linux.go`: `renew_dhcp` never renewed, and a device that was still connecting counted as connected (with the profile name as SSID). Also fixed: names with `:`, gateway of the wrong interface, BSSID with ` (on wlan0)`. New Linux tests with scripted `nmcli` and `iw`. No open issues or PRs.
-- **Verification:** live on Linux: link cut -> online again after 8 s; `run --replace` -> first instance stopped; unreachable probes on a portal-marked network -> exactly one renewal, new lease in the NetworkManager journal after 40 ms, link and portal session kept. `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`.

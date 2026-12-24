@@ -70,7 +70,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
 - **Your choice wins** a network you join yourself is kept, also when `ssid` is set. WiFi Sentinel goes back to `ssid` only after `offline_limit` failed checks in a row and only if `ssid` is in range; never away from a login page.
 - **Failback** leaves a backup that failover chose and returns to `ssid`, or to the network failover left; waits longer each time that network fails again; `failback_stable_polls`, `failback_min_sec`.
-- **Priority** `priority list`, `priority set`; `settings priority`. 
+- **Priority** `priority list`, `priority set`; `settings set priority`. 
 - **Cross-platform** Linux `nmcli`+`iw`+`rfkill`; Windows `netsh wlan`+`ipconfig`; macOS `networksetup`+`ipconfig`; experimental except Linux.
 - **Config** `env > YAML > defaults`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`; presets `home`,`office`,`travel`,`aggressive`,`minimal`.
 - **Terminal** short readable lines and a live status line; no colors with `NO_COLOR` or when the output is not a terminal.
@@ -151,7 +151,7 @@ Every setting is explained in [`config.example.yaml`](./config.example.yaml).
 
 **`max_recovery_attempts` (legacy alias: `max_retries`):** same-network **L7 recovery attempts**; also the number of failed reconnects before failover or cooldown; env `WIFISENTINEL_MAX_RECOVERY_ATTEMPTS` (alias `WIFISENTINEL_MAX_RETRIES`); Bash `WIFI_L7_MAX_RECOVER`. 
 
-**Bash→Go map:** `WIFI_POLL`→`interval_sec`, `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
+**Bash→Go map:** `WIFI_POLL`→`interval_sec`, `WIFI_L7_MAX_RECOVER`→`max_recovery_attempts` (legacy alias `max_retries`), `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
 
 ---
 

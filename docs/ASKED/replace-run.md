@@ -1,6 +1,6 @@
 # replace-run
 
-> **Active Decision (2026-12-09):** Add explicit last-run-wins replacement for wifisentinel `run`; reuse shipped double-click launchers; preserve ordinary `run` reject-not-kill unless separately changed.  
+> **Active Decision (2026-12-12):** Add explicit last-run-wins replacement for wifisentinel `run`; reuse shipped double-click launchers; preserve ordinary `run` reject-not-kill unless separately changed.  
 > **Scope / Impact:** `wifisentinel run`, `wifisentinel run --replace`, shipped Windows/macOS/Linux launchers, single-instance lock, cancellation + persistence, packaging + docs + tests.  
 > **Status:** Implemented & verified (PR #8, 2026-12-12).  
 

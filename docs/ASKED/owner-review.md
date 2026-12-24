@@ -2,7 +2,7 @@
 
 > **Active Decision (2026-12-12):** Mefamex answered 11 questions about logs, reconnect timing, failover, platforms, startup, portals, language, naming, NerveDispatch, agent permissions and technical layout.  
 > **Scope / Impact:** defaults in `internal/config`, `internal/logx`, `internal/state`, `internal/flow`, launchers, `plugin.yaml`, roadmap in `docs/TODO.md`.  
-> **Status:** Answered. Items 1, 2, 3 and 7 shipped in v0.3.0; 8, the language option and 9 are planned.
+> **Status:** Answered. Items 1, 2, 3 and 7 shipped in v0.3.0; item 8 shipped on 2026-12-24 as `max_recovery_attempts` (with `max_retries` alias); v0.4.0 shipped; only the language option and item 9 remain planned.
 
 One file holds all 11 answers because they came in one message. The questions are translated and shortened from the Turkish chat; "Raw Answer" is verbatim, typos included. If one of these decisions changes later, give it its own file here and link it from the entry.
 

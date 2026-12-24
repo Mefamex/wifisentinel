@@ -60,7 +60,7 @@
 - Unsigned binaries: Windows SmartScreen `More info -> Run anyway`; macOS Gatekeeper right-click `Open` or `xattr -d com.apple.quarantine`. 
 - Randomized MAC on portal networks can drop session; disable per-network randomized MAC; `keepalive_sec` default 0. 
 - Metered / phone hotspot: set `metered_ssids`, `exclude_ssids`. 
-- **`check-leaks.sh` in a git worktree fails:** there `.git` is a file with a local path in it. Run `make verify` in the main folder or a clone.
+- **`check-leaks.sh` in a git worktree (resolved in `1667f9f`):** previously scanned `.git` (a file with a local path in a worktree); now scans `git ls-files -z --cached --others --exclude-standard`.
 - **netsh state text:** `strings.Contains(state, "connected")` also matches `disconnected`; use exact match (`isConnectedState`). netsh labels change by build (`BSSID` -> `AP BSSID`; `Radio status` missing on 24H2+) and by language; values are localized too (`Durum: Bağlı`). On builds that print `Radio status` / `Radyo durumu`, `Software On/Off` appears on a continuation line without `:`, so `parseNetshInterfaces` joins continuation lines onto `radio`. `netsh wlan show profiles` must filter on profile keys and skip `<None>` / `<Yok>` so localized headers are not mistaken for saved networks.
 - **Windows adapter properties:** `-DisplayName 'Power Saving Mode'` is driver-localized and vendor-specific; fixed in PR #7 to match `RegistryKeyword` (`*PowerSavingMode`, `PowerSavingMode`, `MIMOPowerSaveMode`, `*MIMOPowerSaveMode`) and return `ErrNotSupported` cleanly when absent.
 - **Windows file mode:** `os.Chmod(0600)` does not give POSIX `0600` on NTFS; tests must skip the permission bit check on Windows.

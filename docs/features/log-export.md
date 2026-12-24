@@ -1,6 +1,6 @@
 # log-export
 
-> **What It Does:** Builds a redacted support bundle from the newest 7 short and 2 detailed log files; shows preview; requires `--yes`.  
+> **What It Does:** Builds a redacted support bundle from the newest 7 short and 2 detailed log files; shows preview; asks confirmation (or `--yes`).  
 > **Status:** Active  
 > **Private notes:** No  
 > **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
@@ -8,7 +8,7 @@
 
 ## Invariants
 - `standard`: SSID pseudonymized `ssid_<4hex>` with per-export random salt; BSSID/MAC masked; IPv4/IPv6 masked; host/user masked; secrets `***`.
-- `strict`: all network names, interface names, local paths `***`.
+- `strict`: all network names and secrets `***`, interface names `if***`, local paths `[REDACTED_PATH]`.
 - SSIDs are masked in every form they are logged in: `ssid` / `ssid_safe` / `network` keys (text and JSON) and phrases such as `connect to "X"` or `SSID 'X'`. When you log an SSID in a new form, extend `reSSID` / `reSSIDPhrase` and `TestRedactorHidesSSIDInEveryLogForm` in the same commit.
 - Server names are masked in both levels: the `probe_host` / `redirect_host` fields, web addresses (path and query are dropped), `lookup X`, `redirect to host X` and certificate errors. `standard` writes `host_<4hex>`, `strict` writes `***`.
 - IPv6 addresses are masked in every form, also `fe80::1%wlan0`. MAC addresses are also masked inside interface names (`wlx...`).

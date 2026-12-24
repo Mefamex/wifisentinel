@@ -79,15 +79,15 @@ Ordering rationale: information every reader needs (purpose, install, usage, saf
 - Languages, runtimes, package managers, OS/hardware requirements.
 
 ### 3.4. Installation and Quick Start
-- Numbered, copy-pasteable commands in code blocks: clone, install (`just install` / `make install`), run (`just run` / `make run`).
+- Numbered, copy-pasteable commands in code blocks: clone, install (`make install`), run (`make run`).
 
 ### 3.5. Configuration
 - State that `config.example.yaml` is tracked while local `config.yaml` is gitignored.
 - Remind precedence: `Environment Variable (ENV) > config.yaml > In-Code Default`.
-- State that secrets never enter `config.yaml` (ENV or `.env` only).
+- State that `config.yaml` and `WIFISENTINEL_*` hold no secrets (`.env` is not used/forbidden in this repo).
 
 ### 3.6. Usage and Commands
-- CLI flags (`--dry-run`, `--status`, `--list`) and task runner targets (`just` / `make`).
+- CLI commands/flags (e.g., `doctor`, `status`, `probe`, `priority list`) and task runner targets (`make`).
 
 ### 3.7. Safety and Red Lines
 - Non-negotiable project guardrails (permissions, zero secret leaks, cleanup).

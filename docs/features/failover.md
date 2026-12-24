@@ -30,19 +30,19 @@ Every network that failover did not choose counts as chosen by the user, also on
 ## When it returns
 Only from a backup that failover chose.
 
-Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link or missing IP address, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and doubles the hold time too.
+Target: `ssid`; if empty, the network failover started from (kept in `machine.json` across restarts). All must hold: `failback_enabled`, `failover_enabled`, target visible and not in cooldown, `failback_stable_polls`, `failback_min_sec`, and the hold time. Hold time doubles each time the target fails again (1x, 2x, 4x, 8x): from `cooldown_sec` after a lost link or missing IP address, from `slow_retry_sec` after missing internet. A failed return interrupts the backup, so it puts the target in cooldown and resets the hold time using `cooldown_sec` (1x..8x).
 
 If the backup gives no IP address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.
 
 ## Selection order
-`priority` (user order) → OS `autoconnect-priority` → stable name.
+`priority` (user order) → OS `autoconnect-priority` → auto-connect enabled → stable name.
 
 ## Limits
 - Windows and macOS do not report metered or auto-connect per saved profile here: list hotspots in `metered_ssids`.
 - The signal of the target is not checked before returning; visibility and the growing hold time limit flapping.
 
 ## Settings
-`failover_enabled`, `portal_failover_enabled`, `failback_enabled`, `failback_stable_polls`, `failback_min_sec`, `cooldown_sec`, `exclude_ssids`, `metered_ssids`, `priority`.
+`ssid`, `offline_limit`, `max_recovery_attempts`, `slow_retry_sec`, `failover_enabled`, `portal_failover_enabled`, `failback_enabled`, `failback_stable_polls`, `failback_min_sec`, `cooldown_sec`, `exclude_ssids`, `metered_ssids`, `priority`. Environment overrides use `WIFISENTINEL_*`.
 
 ## How to Test
 Run the verification command above.

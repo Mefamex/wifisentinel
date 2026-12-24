@@ -182,7 +182,7 @@ wifisentinel update [--json]
 ## 7. Güvenlik ve Kırmızı Çizgiler
 
 - Ajanlar yalnız sahibinin açık onayıyla push, tag veya release işlemi yapar. 
-- Git'e gizli bilgi, `plan.md`, `.env`, `config.yaml`, `*.local`, log, `docs/NOTES.local.md`, istenmeyen SSID. 
+- Git'e gizli bilgi, `plan.md`, `.env`, `config.yaml`, `*.local`, log, `docs/NOTES.local.md`, gerçek ağ adları. 
 - Servis yok, oturum açılınca başlatma yok; bunun için komut veya dosya da yok. 
 - `sudo`, `pkexec`, `doas` yok. `rfkill unblock wifi` yazılır, çalıştırılmaz. 
 - Portal ağlarında yıkıcı kurtarma yok; tek `renew_dhcp`. 
