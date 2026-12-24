@@ -209,13 +209,14 @@ func TestUnknownLocaleFailSafeInventedLanguage(t *testing.T) {
 		t.Fatalf("invented locale without SSID must not set PermissionDenied")
 	}
 
-	// Known English key with invented state value and no SSID also sets unknown_locale.
+	// Known English State label with an unlisted state value and no SSID means
+	// the locale IS recognized, so treat it as disconnected (not unknown_locale).
 	knownKeyUnknownVal := "There is 1 interface on the system:\r\n\r\n" +
 		"    Name                   : Wi-Fi\r\n" +
-		"    State                  : foo\r\n"
+		"    State                  : not ready\r\n"
 	stKnownKey := parseNetshInterfaceStatus(knownKeyUnknownVal, "", 26300)
-	if stKnownKey.Connected || stKnownKey.L2Link != L2LinkUnknownLocale || !stKnownKey.RadioOn {
-		t.Fatalf("known key with unknown state = %+v, want Connected=false L2Link=%q RadioOn=true", stKnownKey, L2LinkUnknownLocale)
+	if stKnownKey.Connected || stKnownKey.L2Link != "" || !stKnownKey.RadioOn {
+		t.Fatalf("known key with unlisted state = %+v, want Connected=false L2Link=\"\" RadioOn=true", stKnownKey)
 	}
 
 	// Empty output or "no wireless interface" message must NOT be tagged unknown_locale.
@@ -380,5 +381,39 @@ func TestParseNetshVisibleSSIDsCrossPlatform(t *testing.T) {
 	}
 	if empty := parseNetshVisibleSSIDs(""); empty == nil || len(empty) != 0 {
 		t.Fatalf("parseNetshVisibleSSIDs(\"\") = %#v, want non-nil empty slice", empty)
+	}
+}
+
+func TestParseNetshKnownStateLabelUnlistedValueNotUnknownLocale(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+	}{
+		{
+			name: "english known State label with unlisted value",
+			input: "There is 1 interface on the system:\r\n\r\n" +
+				"    Name                   : Wi-Fi\r\n" +
+				"    State                  : not ready\r\n" +
+				"    Radio status           : Hardware On\r\n" +
+				"                             Software On\r\n",
+		},
+		{
+			name: "turkish known Durum label with unlisted value",
+			input: "Sistemde 1 arabirim var:\r\n\r\n" +
+				"    Ad                     : Wi-Fi\r\n" +
+				"    Durum                  : hazırlanıyor\r\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := parseNetshInterfaceStatus(tc.input, "Wi-Fi", 26300)
+			if st.Connected {
+				t.Errorf("Connected = true, want false")
+			}
+			if st.L2Link == L2LinkUnknownLocale {
+				t.Errorf("L2Link = %q, must not be unknown_locale when State/Durum label is recognized", st.L2Link)
+			}
+		})
 	}
 }
