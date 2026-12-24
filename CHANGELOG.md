@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+## 2026-12-24 | v0.7.1 | safer lock handoff during updates and replacements
+
+- **Fix (lockfile, update) :** added bounded lock acquisition retries for supervised update handoffs (`5s`), `run --replace` step 3 (`waitForMetaOrAcquire` retries acquiring the lock on every poll), and `update-apply.lock` (`3s`), preventing transient exclusive handles (such as Windows antivirus/indexer sharing violations right after lock release) from causing false exit code `4` or `ErrUnverifiedInstance`. Plain `wifisentinel run` still fails immediately with exit code `4` if another instance is running.
+
 ## 2026-12-24 | v0.7.0 | automatic updates with 3-day wait, built-in self-test, hardened release workflows
 
 - **New (auto-update, enabled by default) :** automatic updates (`auto_update_enabled: true`) are now enabled by default on official GitHub Release builds (`OfficialRelease=true`; local builds, `go install`, and package-managed installs stay check-only). WiFi Sentinel waits **3 days (72 hours)** after first seeing a new stable release, pins `checksums.txt` SHA-256 across the wait, downloads and verifies archive SHA-256, exact `version`, and `self-test` in the background without pausing Wi-Fi monitoring, then swaps while `Healthy` and hands off in the same terminal under a depth-1 foreground supervisor with 90-second automatic rollback, versioned `.old-<ver>` backups, `machine.json` restore, and disk WARN logging. To disable automatic updates at any time, run `wifisentinel settings set auto_update_enabled false` (or set `WIFISENTINEL_AUTO_UPDATE_ENABLED=false`). **Residual risk:** v0.7.0 does not use a separate offline signing key; a compromised GitHub account, token, or release workflow could publish a release that rolls out automatically if not noticed and deleted within 72 hours (details and manual recovery in `docs/features/update.md`).

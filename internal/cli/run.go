@@ -145,18 +145,26 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 	}
 
 	replace := false
+	var lockWait time.Duration
 	if !once {
 		replace = hasFlag(args, "--replace")
+		if os.Getenv(supervisor.EnvSupervised) == "1" {
+			// Give a finishing parent or transient Windows AV/indexer handle a
+			// brief window to release the lock during update handoff. Plain `run`
+			// keeps lockWait=0 and exits 4 immediately if another instance runs.
+			lockWait = 5 * time.Second
+		}
 	}
 	err = flow.RunDaemon(runCtx, flow.Options{
-		Cfg:     cfg,
-		Paths:   paths,
-		Adapter: adapter,
-		Logger:  logger,
-		Device:  device,
-		Once:    once,
-		Replace: replace,
-		Probe:   testOverrideProbe(),
+		Cfg:      cfg,
+		Paths:    paths,
+		Adapter:  adapter,
+		Logger:   logger,
+		Device:   device,
+		Once:     once,
+		Replace:  replace,
+		LockWait: lockWait,
+		Probe:    testOverrideProbe(),
 		OnLockAcquired: func() {
 			update.CleanupOnStartup(initialExePath, paths.StateDir)
 		},
