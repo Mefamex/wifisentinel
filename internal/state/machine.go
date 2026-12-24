@@ -6,6 +6,7 @@ import (
 
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/probe"
+	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
 // Machine is the pure state machine.
@@ -120,6 +121,11 @@ func (m *Machine) observe(obs Observation) Decision {
 	// Permission problems must never trigger destructive recovery.
 	if obs.Link.PermissionDenied {
 		return m.decide(m.State(), "warn", "cannot read Wi-Fi details: grant location permission", 60*time.Second, "")
+	}
+
+	// Unrecognized OS locale output must never trigger destructive recovery.
+	if obs.Link.L2Link == wifi.L2LinkUnknownLocale {
+		return m.decide(m.State(), "warn", "cannot parse Wi-Fi status: unrecognized system locale; skipping recovery", 60*time.Second, "")
 	}
 
 	// Without a device every action would fail and use up the hourly limit.

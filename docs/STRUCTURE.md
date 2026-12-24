@@ -67,6 +67,7 @@
 - internal/state/persist.go          # atomic snapshot + restore
 - internal/wifi/adapter_linux.go     # NetworkManager (nmcli) + iw + rfkill
 - internal/wifi/adapter_windows.go   # netsh wlan + ipconfig + location check
+- internal/wifi/windows_parse.go     # Windows netsh output parsers (build-tag-free)
 - internal/wifi/adapter_darwin.go    # networksetup + ipconfig + reduced mode
 - internal/wifi/darwin_parse.go      # macOS output parsers
 - internal/wifi/cmdlog.go            # command records without names or secrets

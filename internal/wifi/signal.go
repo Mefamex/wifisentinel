@@ -86,8 +86,9 @@ func parseNMCLIVisibleNetworks(out string) []VisibleNetwork {
 }
 
 // parseNetshVisibleNetworks parses `netsh wlan show networks mode=bssid`.
-// Supports English ("Signal: 87%") and Turkish ("Sinyal: %87") output, keeping
-// the strongest known RSSI per SSID (case-insensitive) and 0 when unknown.
+// Supports verified English ("Signal: 87%") and Turkish ("Sinyal: %87") output
+// via normalizeNetshKey, keeping the strongest known RSSI per SSID
+// (case-insensitive) and 0 when unknown.
 func parseNetshVisibleNetworks(out string) []VisibleNetwork {
 	nets := []VisibleNetwork{} // non-nil: an empty scan is a known result
 	index := map[string]int{}
@@ -111,7 +112,7 @@ func parseNetshVisibleNetworks(out string) []VisibleNetwork {
 				index[currentKey] = len(nets)
 				nets = append(nets, VisibleNetwork{SSID: val})
 			}
-		case key == "signal" || key == "sinyal":
+		case normalizeNetshKey(key) == "signal":
 			if currentKey == "" {
 				continue
 			}
