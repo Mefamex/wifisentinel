@@ -54,15 +54,22 @@ func main() {
 		os.Exit(1)
 	}
 	if os.Getenv("E2E_HANDOFF_VER") == ver {
-		// Wait briefly, then swap the staged v3 binary into our own path and exit 75.
+		// Swap the staged v3 binary into our own path using Windows-safe
+		// two-step rename (current -> .old-<ver>, staged -> current) and exit 75.
 		staged := os.Getenv("E2E_STAGED_NEXT")
 		exePath, _ := os.Executable()
 		backupPath := exePath + ".old-" + ver
 		if staged != "" && exePath != "" {
-			if data, err := os.ReadFile(exePath); err == nil {
-				_ = os.WriteFile(backupPath, data, 0o755)
+			_ = os.Remove(backupPath)
+			if err := os.Rename(exePath, backupPath); err != nil {
+				fmt.Fprintf(os.Stderr, "handoff backup rename failed: %v\n", err)
+				os.Exit(1)
 			}
-			_ = os.Rename(staged, exePath)
+			if err := os.Rename(staged, exePath); err != nil {
+				_ = os.Rename(backupPath, exePath)
+				fmt.Fprintf(os.Stderr, "handoff install rename failed: %v\n", err)
+				os.Exit(1)
+			}
 		}
 		os.Exit(75)
 	}

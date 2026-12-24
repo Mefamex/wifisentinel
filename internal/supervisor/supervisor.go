@@ -68,6 +68,8 @@ func Run(ctx context.Context, opts Options) int {
 
 	healthWindow := update.EffectiveHealthWindow(opts.HealthWindow)
 	var sessionFailed []string
+	var rapidHandoffs int
+	var lastHandoff time.Time
 	rememberFailed := func(ver string) {
 		ver = strings.TrimPrefix(strings.TrimSpace(ver), "v")
 		if ver == "" {
@@ -125,7 +127,19 @@ func Run(ctx context.Context, opts Options) int {
 		}
 
 		// Supervised child staged a newer version and requested a handoff.
+		// Guard against runaway handoff loops (e.g. broken swap returning 75).
 		if exitCode == ExitUpdateHandoff {
+			now := time.Now()
+			if !lastHandoff.IsZero() && now.Sub(lastHandoff) < 10*time.Second {
+				rapidHandoffs++
+			} else {
+				rapidHandoffs = 1
+			}
+			lastHandoff = now
+			if rapidHandoffs > 3 {
+				fmt.Fprintf(opts.Stderr, "error: too many rapid update handoffs; stopping supervisor\n")
+				return 1
+			}
 			continue
 		}
 
