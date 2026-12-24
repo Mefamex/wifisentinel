@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -66,10 +67,23 @@ func Run(ctx context.Context, opts Options) int {
 	}
 
 	healthWindow := update.EffectiveHealthWindow(opts.HealthWindow)
+	var sessionFailed []string
+	rememberFailed := func(ver string) {
+		ver = strings.TrimPrefix(strings.TrimSpace(ver), "v")
+		if ver == "" {
+			return
+		}
+		for _, v := range sessionFailed {
+			if v == ver {
+				return
+			}
+		}
+		sessionFailed = append(sessionFailed, ver)
+	}
 
 	for {
 		pending, hasPending := update.LoadPending(opts.StateDir)
-		exitCode, userStopped, startErr := runChildOnce(ctx, opts, hasPending, healthWindow)
+		exitCode, userStopped, startErr := runChildOnce(ctx, opts, hasPending, healthWindow, sessionFailed)
 		if startErr != nil {
 			// Failed to even spawn the new binary (e.g. corrupt executable):
 			// roll back if an update is pending.
@@ -77,6 +91,7 @@ func Run(ctx context.Context, opts Options) int {
 				reason := fmt.Sprintf("start failed: %v", startErr)
 				fromVer, rbErr := update.RollbackPending(opts.StateDir, reason)
 				if rbErr == nil || errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
+					rememberFailed(pending.ToVersion)
 					if rbErr != nil {
 						fmt.Fprintf(opts.Stderr, "warning: %v\n", rbErr)
 					}
@@ -121,6 +136,7 @@ func Run(ctx context.Context, opts Options) int {
 			reason := fmt.Sprintf("exited with code %d before health window elapsed", exitCode)
 			fromVer, rbErr := update.RollbackPending(opts.StateDir, reason)
 			if rbErr == nil || errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
+				rememberFailed(curPending.ToVersion)
 				if rbErr != nil {
 					fmt.Fprintf(opts.Stderr, "warning: %v\n", rbErr)
 				}
@@ -135,7 +151,7 @@ func Run(ctx context.Context, opts Options) int {
 	}
 }
 
-func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWindow time.Duration) (int, bool, error) {
+func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWindow time.Duration, sessionFailed []string) (int, bool, error) {
 	sigCh := make(chan os.Signal, 4)
 	signal.Notify(sigCh, supervisorSignals()...)
 	defer signal.Stop(sigCh)
@@ -160,6 +176,14 @@ func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWind
 		cmd.Stdout = opts.Stdout
 		cmd.Stderr = opts.Stderr
 		cmd.Env = append(os.Environ(), EnvSupervised+"=1")
+		if len(sessionFailed) > 0 {
+			existing := strings.TrimSpace(os.Getenv(update.EnvSkipVersions))
+			joined := strings.Join(sessionFailed, ",")
+			if existing != "" {
+				joined = existing + "," + joined
+			}
+			cmd.Env = append(cmd.Env, update.EnvSkipVersions+"="+joined)
+		}
 
 		postStart, cleanupPlatform, err := prepareChild(cmd)
 		if err != nil {

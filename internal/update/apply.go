@@ -30,6 +30,11 @@ const (
 	machineBackupName = "machine.json.pre-update"
 	applyLockFile     = "update-apply.lock"
 
+	// EnvSkipVersions carries a comma-separated list of versions that failed
+	// during the current supervised session (prevents infinite rollback loops
+	// even if failed-updates.json cannot be written to disk).
+	EnvSkipVersions = "WIFISENTINEL_SKIP_VERSIONS"
+
 	maxStartupAttempts = 2
 )
 
@@ -285,9 +290,21 @@ func CompletePending(stateDir string) error {
 	return nil
 }
 
-// IsBlacklisted reports whether ver is listed in state_dir/failed-updates.json.
+// IsBlacklisted reports whether ver is listed in state_dir/failed-updates.json
+// or in the session-scoped WIFISENTINEL_SKIP_VERSIONS env var passed by the
+// foreground supervisor after an in-session rollback.
 func IsBlacklisted(stateDir, ver string) bool {
 	ver = normalizeTag(ver)
+	if ver == "" {
+		return false
+	}
+	if env := strings.TrimSpace(os.Getenv(EnvSkipVersions)); env != "" {
+		for _, part := range strings.Split(env, ",") {
+			if normalizeTag(part) == ver {
+				return true
+			}
+		}
+	}
 	for _, f := range loadBlacklist(stateDir) {
 		if normalizeTag(f.Version) == ver {
 			return true
@@ -371,6 +388,10 @@ func SwapBinaryChecked(ctx context.Context, exePath, candidatePath, fromVersion,
 	}
 	defer lock.Close()
 
+	return swapBinaryCheckedLocked(ctx, exePath, candidatePath, fromVersion, toVersion, stateDir, healthWindow)
+}
+
+func swapBinaryCheckedLocked(ctx context.Context, exePath, candidatePath, fromVersion, toVersion, stateDir string, healthWindow time.Duration) (bool, PendingUpdate, error) {
 	fromNorm := normalizeTag(fromVersion)
 	toNorm := normalizeTag(toVersion)
 	if diskVer, err := diskVersionReader(ctx, exePath); err == nil && diskVer != "" {
@@ -573,9 +594,14 @@ func isOwnedStaleFile(name, binaryBase string) bool {
 }
 
 // CleanupStaleFiles removes leftover temp/backup files owned by binaryBase
-// (never removing keepBackupPath or files belonging to other programs).
+// and interrupted `.wifisentinel-dl-*` download directories (never removing
+// keepBackupPath or files belonging to other programs).
 // Errors are ignored (e.g. Windows locks on an active supervisor binary).
 func CleanupStaleFiles(dir, binaryBase, keepBackupPath string) {
+	cleanupStale(dir, binaryBase, keepBackupPath, false)
+}
+
+func cleanupStale(dir, binaryBase, keepBackupPath string, keepAllOld bool) {
 	if binaryBase == "" {
 		return
 	}
@@ -585,17 +611,50 @@ func CleanupStaleFiles(dir, binaryBase, keepBackupPath string) {
 	}
 	keepBase := filepath.Base(keepBackupPath)
 	for _, e := range entries {
+		name := e.Name()
 		if e.IsDir() {
+			if strings.HasPrefix(name, ".wifisentinel-dl-") {
+				_ = os.RemoveAll(filepath.Join(dir, name))
+			}
 			continue
 		}
-		name := e.Name()
 		if keepBackupPath != "" && name == keepBase {
+			continue
+		}
+		if keepAllOld && strings.HasPrefix(name, binaryBase) && reOldSuffix.MatchString(strings.TrimPrefix(name, binaryBase)) {
 			continue
 		}
 		if isOwnedStaleFile(name, binaryBase) {
 			_ = os.Remove(filepath.Join(dir, name))
 		}
 	}
+}
+
+// CleanupOnStartup removes leftover `.new-*`, `.failed-*`, and
+// `.wifisentinel-dl-*` download debris after acquiring the single-instance
+// daemon lock. It acquires state_dir/update-apply.lock first (skipping
+// silently if `update --apply` is currently running) and preserves all
+// `.old-*` backups while update-pending.json is active.
+func CleanupOnStartup(exePath, stateDir string) {
+	if stateDir == "" {
+		return
+	}
+	resolved, err := resolveExecutablePath(exePath)
+	if err != nil || resolved == "" {
+		return
+	}
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return
+	}
+	lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile))
+	if err != nil {
+		// Another update (--apply) is in progress; do not touch its files.
+		return
+	}
+	defer lock.Close()
+
+	_, hasPending := LoadPending(stateDir)
+	cleanupStale(filepath.Dir(resolved), filepath.Base(resolved), "", hasPending)
 }
 
 func copyFileAtomic(src, dst string, mode os.FileMode) error {
@@ -824,7 +883,26 @@ func CommitPreparedUpdate(ctx context.Context, prep *PreparedUpdate) (ApplyResul
 
 // StageAndApply runs PrepareUpdate and CommitPreparedUpdate sequentially
 // (used by `wifisentinel update --apply` and synchronous tests).
+// When opts.ApplyNow is true, state_dir/update-apply.lock is held across the
+// entire download, verification, and swap so startup cleanup in `run` never
+// deletes in-flight `.new-*` or `.wifisentinel-dl-*` files.
 func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) {
+	var applyLock *lockfile.Lock
+	if opts.ApplyNow && opts.StateDir != "" {
+		if err := os.MkdirAll(opts.StateDir, 0o700); err != nil {
+			return ApplyResult{}, err
+		}
+		var err error
+		applyLock, err = lockfile.Acquire(filepath.Join(opts.StateDir, applyLockFile))
+		if err != nil {
+			if errors.Is(err, lockfile.ErrLocked) {
+				return ApplyResult{}, ErrApplyInProgress
+			}
+			return ApplyResult{}, err
+		}
+		defer applyLock.Close()
+	}
+
 	prep, err := PrepareUpdate(ctx, opts)
 	if err != nil {
 		return ApplyResult{
@@ -842,6 +920,35 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 			ToVersion:    prep.ToVersion,
 			SoakWaitLeft: prep.SoakWaitLeft,
 			Warning:      prep.Warning,
+		}, nil
+	}
+	if applyLock != nil {
+		defer prep.Cleanup()
+		if prep.AlreadyOnDisk {
+			existing, _ := LoadPending(prep.StateDir)
+			return ApplyResult{
+				Applied:       true,
+				AlreadyOnDisk: true,
+				Decision:      SoakReady,
+				FromVersion:   prep.FromVersion,
+				ToVersion:     prep.ToVersion,
+				Pending:       existing,
+			}, nil
+		}
+		alreadyOnDisk, pending, err := swapBinaryCheckedLocked(ctx, prep.ExePath, prep.CandidatePath, prep.FromVersion, prep.ToVersion, prep.StateDir, prep.HealthWindow)
+		if err != nil {
+			return ApplyResult{}, err
+		}
+		if !alreadyOnDisk {
+			prep.CandidatePath = ""
+		}
+		return ApplyResult{
+			Applied:       true,
+			AlreadyOnDisk: alreadyOnDisk,
+			Decision:      SoakReady,
+			FromVersion:   prep.FromVersion,
+			ToVersion:     prep.ToVersion,
+			Pending:       pending,
 		}, nil
 	}
 	return CommitPreparedUpdate(ctx, &prep)

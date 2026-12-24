@@ -71,6 +71,10 @@ type Options struct {
 	// lock, verify the on-disk binary version, and perform the atomic swap.
 	CommitUpdate func(ctx context.Context, prep *update.PreparedUpdate) (AutoUpdateResult, error)
 
+	// OnLockAcquired, when non-nil, runs once in daemon mode right after the
+	// single-instance lock is acquired (e.g. cleaning interrupted update debris).
+	OnLockAcquired func()
+
 	// Diagnose collects the extra evidence after a failed check. nil runs the
 	// real tests. It is not called when nothing records the result.
 	Diagnose func(ctx context.Context, link wifi.LinkStatus) diag.Evidence
@@ -105,6 +109,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		lockfile.RemoveMetaIfMatch(opts.Paths.LockFile, meta.InstanceID)
 		_ = lock.Close()
 	}()
+	if !opts.Once && opts.OnLockAcquired != nil {
+		opts.OnLockAcquired()
+	}
 
 	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
 	defer detail.flush()

@@ -157,6 +157,9 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 		Once:    once,
 		Replace: replace,
 		Probe:   testOverrideProbe(),
+		OnLockAcquired: func() {
+			update.CleanupOnStartup(initialExePath, paths.StateDir)
+		},
 		UpdateCheck: func(c context.Context) update.Result {
 			return update.Check(c, version(), paths.StateDir, false, version())
 		},

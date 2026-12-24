@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 )
 
 func TestCheckSelfUpdateEligible(t *testing.T) {
@@ -317,6 +318,75 @@ func TestRollbackWritesWarnToDiskLog(t *testing.T) {
 	for _, want := range []string{"level=WARN", `msg="update rolled back"`, "failed_version=0.7.1", "restored_version=0.7.0", "exited with code 1"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("rollback disk log missing %q:\n%s", want, content)
+		}
+	}
+}
+
+func TestSessionSkipVersionsPreventsLoopWhenBlacklistUnwritable(t *testing.T) {
+	stateDir := t.TempDir()
+	// Make failed-updates.json unwritable (directory) so disk blacklist is absent.
+	if err := os.Mkdir(filepath.Join(stateDir, failedUpdatesFile), 0o700); err != nil {
+		t.Fatalf("mkdir failed-updates.json: %v", err)
+	}
+	if IsBlacklisted(stateDir, "0.7.1") {
+		t.Fatal("0.7.1 should not be blacklisted yet")
+	}
+	// Supervisor passes failed version in-memory via WIFISENTINEL_SKIP_VERSIONS.
+	t.Setenv(EnvSkipVersions, "0.7.1,0.7.2")
+	if !IsBlacklisted(stateDir, "0.7.1") || !IsBlacklisted(stateDir, "v0.7.2") {
+		t.Fatal("IsBlacklisted must honor session WIFISENTINEL_SKIP_VERSIONS")
+	}
+	if IsBlacklisted(stateDir, "0.7.3") {
+		t.Fatal("0.7.3 should not be skipped")
+	}
+}
+
+func TestCleanupOnStartupRespectsPendingAndApplyLock(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	_ = os.MkdirAll(stateDir, 0o700)
+	exePath := filepath.Join(dir, "wifisentinel")
+	_ = os.WriteFile(exePath, []byte("BIN"), 0o755)
+
+	oldBackup := filepath.Join(dir, "wifisentinel.old-0.7.0")
+	staleNew := filepath.Join(dir, "wifisentinel.new-0.7.1.999")
+	staleDL := filepath.Join(dir, ".wifisentinel-dl-12345")
+	otherFile := filepath.Join(dir, "othertool.old-1.2")
+
+	_ = os.WriteFile(oldBackup, []byte("OLD"), 0o755)
+	_ = os.WriteFile(staleNew, []byte("PARTIAL"), 0o755)
+	_ = os.MkdirAll(staleDL, 0o700)
+	_ = os.WriteFile(filepath.Join(staleDL, "part.tar.gz"), []byte("x"), 0o600)
+	_ = os.WriteFile(otherFile, []byte("OTHER"), 0o600)
+
+	// 1. While update-apply.lock is held (simulating active `update --apply`),
+	// CleanupOnStartup must NOT delete anything.
+	lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile))
+	if err != nil {
+		t.Fatalf("acquire apply lock: %v", err)
+	}
+	CleanupOnStartup(exePath, stateDir)
+	for _, p := range []string{oldBackup, staleNew, staleDL, otherFile} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("CleanupOnStartup deleted %s while apply lock was held", p)
+		}
+	}
+	_ = lock.Close()
+
+	// 2. With update-pending.json active (lock released), `.old-0.7.0` and
+	// `othertool.old-1.2` MUST stay, while `.new-*` and `.wifisentinel-dl-*` are removed.
+	if err := SavePending(stateDir, PendingUpdate{FromVersion: "0.7.0", ToVersion: "0.7.1"}); err != nil {
+		t.Fatalf("SavePending: %v", err)
+	}
+	CleanupOnStartup(exePath, stateDir)
+	for _, keep := range []string{oldBackup, otherFile} {
+		if _, err := os.Stat(keep); err != nil {
+			t.Errorf("CleanupOnStartup deleted %s while pending active", keep)
+		}
+	}
+	for _, gone := range []string{staleNew, staleDL} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Errorf("CleanupOnStartup did not remove stale %s", gone)
 		}
 	}
 }
