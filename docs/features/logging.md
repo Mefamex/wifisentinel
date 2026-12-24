@@ -79,5 +79,5 @@ The verification command above; live: `wifisentinel run`, then `wifisentinel log
 ---
 
 ## 7. Links
-- **Decisions:** `docs/ASK.md` S9, [terminal-output](../ASKED/terminal-output.md)
+- **Decisions:** [history-2026-12](../ASKED/history-2026-12.md) S9, [terminal-output](../ASKED/terminal-output.md)
 - **History:** `docs/TODO.DONE.md`

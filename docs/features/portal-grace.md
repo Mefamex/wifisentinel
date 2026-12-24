@@ -39,5 +39,5 @@ go test ./internal/state/ -run 'Portal|NoIP' -count=1 -v
 - `internal/state/portal.go`, `internal/state/machine.go` (`onNoIP`), `internal/flow/portal.go`, `internal/state/ladder.go`
 
 ## 7. Links
-- **Decisions:** [docs/ASK.md](../ASK.md) V11, [chosen-network](../ASKED/chosen-network.md)
+- **Decisions:** [history-2026-12](../ASKED/history-2026-12.md) V11, [chosen-network](../ASKED/chosen-network.md)
 - **History:** Search `docs/TODO.DONE.md` for `portal-grace`

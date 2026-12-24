@@ -3,14 +3,14 @@
 > **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to the primary network with hysteresis. A network the user joined is kept.  
 > **Status:** Experimental (Linux: verified live between two real networks; Windows and macOS not yet)  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
+> **Last verified:** 2026-12-24, commit `9494827` (+ `feat/rssi-candidate-ranking`)  
 > **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP|Chosen' -count=1`
 
 ## Invariants
 - Never pick `exclude_ssids`, `metered_ssids`, currently connected, cooldown, or invisible (if scan known).
 - A `metered` hotspot is never used automatically, unless it is listed in `priority` (that is the consent to use mobile data). `metered_ssids` always wins. Linux reads `connection.metered`; all systems also remember a network that was metered while it was in use.
 - A profile with auto-connect off is never used, unless it is listed in `priority`.
-- `failover_enabled` required (default `true` since 2026-12-12, `docs/ASK.md` S3).
+- `failover_enabled` required (default `true` since 2026-12-12, [`history-2026-12.md`](../ASKED/history-2026-12.md) S3).
 - Never leave a captive portal page unless `portal_failover_enabled` is on: the user may be logging in. Exception: a backup that failover chose itself.
 - Never pull the user away from a network they chose: joining another network ends the backup mode. This holds with `ssid` set too ([decision](../ASKED/chosen-network.md)).
 
@@ -35,7 +35,7 @@ Target: `ssid`; if empty, the network failover started from (kept in `machine.js
 If the backup gives no IP address, none of these conditions apply: after `offline_limit` DHCP renewals it reconnects to the target.
 
 ## Selection order
-`priority` (user order) → OS `autoconnect-priority` → auto-connect enabled → stable name.
+`priority` (user order) → OS `autoconnect-priority` → auto-connect enabled → strongest known RSSI (known signal beats unknown) → stable name.
 
 ## Limits
 - Windows and macOS do not report metered or auto-connect per saved profile here: list hotspots in `metered_ssids`.
@@ -49,9 +49,10 @@ Run the verification command above.
 
 ## Related Files
 - `internal/state/failback.go` - failback hysteresis, backup hold, metered tracking
-- `internal/flow/candidate.go` - candidate selection and filtering
-- `internal/state/failover_test.go`, `internal/state/chosen_test.go`, `internal/flow/candidate_test.go` - unit tests
+- `internal/flow/candidate.go` - candidate selection, filtering, and RSSI tie-breaking
+- `internal/wifi/signal.go` - optional `VisibleSignalScanner` interface and `nmcli`/`netsh` RSSI parsers
+- `internal/state/failover_test.go`, `internal/state/chosen_test.go`, `internal/flow/candidate_test.go`, `internal/wifi/signal_test.go` - unit tests
 
 ## Links
-- **Decisions:** [docs/ASK.md](../ASK.md) S3, [chosen-network](../ASKED/chosen-network.md)
+- **Decisions:** [history-2026-12](../ASKED/history-2026-12.md) S3, [agent-decisions-review](../ASKED/agent-decisions-review.md) Candidate H5, [chosen-network](../ASKED/chosen-network.md)
 - **History:** Search `docs/TODO.DONE.md` for `failover`

@@ -3,7 +3,9 @@ package flow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -365,4 +367,67 @@ func TestDaemonIPv6OnlyStaysHealthyAndWritesSnapshot(t *testing.T) {
 	if snap.Details.IPv4 != "" {
 		t.Fatalf("details.ipv4 = %q, want empty", snap.Details.IPv4)
 	}
+}
+
+func TestDaemonRefreshProfilesSignalsAndFallback(t *testing.T) {
+	t.Run("uses VisibleNetworks signals when available", func(t *testing.T) {
+		mock := wifi.NewMockAdapter()
+		mock.Profiles = []wifi.SavedProfile{
+			{SSID: "Alpha", Autoconnect: true},
+			{SSID: "Zeta", Autoconnect: true},
+		}
+		mock.VisibleSignals = []wifi.VisibleNetwork{
+			{SSID: "Alpha", RSSIDBM: -82},
+			{SSID: "Zeta", RSSIDBM: -52},
+		}
+		r := &daemonRunner{
+			opts:   Options{Adapter: mock, Cfg: config.Default()},
+			logger: logx.Discard(),
+			device: "wlan0",
+		}
+		r.refreshProfiles(context.Background())
+		if !slices.Equal(r.visible, []string{"Alpha", "Zeta"}) {
+			t.Fatalf("visible = %v, want [Alpha Zeta]", r.visible)
+		}
+		if r.signals["alpha"] != -82 || r.signals["zeta"] != -52 {
+			t.Fatalf("signals = %v, want alpha=-82 zeta=-52", r.signals)
+		}
+		got := SelectCandidateWithSignals(r.profiles, r.opts.Cfg, nil, "", time.Unix(0, 0), r.visible, r.signals)
+		if got == nil || got.SSID != "Zeta" {
+			t.Fatalf("candidate = %+v, want Zeta", got)
+		}
+	})
+
+	t.Run("empty VisibleNetworks keeps non-nil empty visible slice", func(t *testing.T) {
+		mock := wifi.NewMockAdapter()
+		mock.VisibleSignals = []wifi.VisibleNetwork{}
+		r := &daemonRunner{
+			opts:   Options{Adapter: mock, Cfg: config.Default()},
+			logger: logx.Discard(),
+			device: "wlan0",
+		}
+		r.refreshProfiles(context.Background())
+		if r.visible == nil || len(r.visible) != 0 {
+			t.Fatalf("visible = %#v, want non-nil empty slice", r.visible)
+		}
+	})
+
+	t.Run("falls back to VisibleSSIDs when VisibleNetworks errors", func(t *testing.T) {
+		mock := wifi.NewMockAdapter()
+		mock.Visible = []string{"Alpha", "Beta"}
+		mock.VisibleSignalsErr = errors.New("scan failed")
+		r := &daemonRunner{
+			opts:    Options{Adapter: mock, Cfg: config.Default()},
+			logger:  logx.Discard(),
+			device:  "wlan0",
+			signals: map[string]int{"stale": -50},
+		}
+		r.refreshProfiles(context.Background())
+		if !slices.Equal(r.visible, []string{"Alpha", "Beta"}) {
+			t.Fatalf("visible = %v, want [Alpha Beta]", r.visible)
+		}
+		if r.signals != nil {
+			t.Fatalf("signals = %v, want nil after fallback", r.signals)
+		}
+	})
 }

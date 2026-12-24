@@ -43,7 +43,7 @@ Starts after `offline_limit` failed checks in a row, on every kind of network. P
 3. `disconnect_connect` (or `cycle_radio` when `attempt >= radio_after`; with default `radio_after: 3`, step 3 runs `cycle_radio` directly and skips `disconnect_connect`)
 
 ## Backoff
-`10s → 20s → 40s → ... → max_backoff_sec`. A lost network gets `cooldown_sec` only after `max_recovery_attempts` failed reconnects, or at once when the hourly limit refuses the action (`docs/ASK.md` S10). `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
+`10s → 20s → 40s → ... → max_backoff_sec`. A lost network gets `cooldown_sec` only after `max_recovery_attempts` failed reconnects, or at once when the hourly limit refuses the action ([`history-2026-12.md`](../ASKED/history-2026-12.md) S10). `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
 
 ## Settings
 `offline_limit`, `max_recovery_attempts` (legacy alias `max_retries`), `radio_after`, `max_backoff_sec`, `slow_retry_sec`, `cooldown_sec`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
@@ -58,5 +58,5 @@ Run the verification command above.
 - `internal/state/machine_test.go`, `internal/state/dns_only_test.go`, `internal/state/timing_test.go` - unit tests
 
 ## Links
-- **Decisions:** [docs/ASK.md](../ASK.md) S10, [dns-failure](../ASKED/dns-failure.md)
+- **Decisions:** [history-2026-12](../ASKED/history-2026-12.md) S10, [dns-failure](../ASKED/dns-failure.md)
 - **History:** Search `docs/TODO.DONE.md` for `recovery-ladder`

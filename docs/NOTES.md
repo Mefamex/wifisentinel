@@ -44,7 +44,7 @@
 - `SafeSSID` max 32 bytes; control + invalid UTF-8 escape; quoted; bound. 
 - `status` `state` lowercase; `schema_version` integer 1; SSID safe. 
 - `Failover` default `failover_enabled=true` since 2026-12-12 (was `false`), `portal_failover_enabled=false`; `failback` inert when failover off. 
-- Remote actions (push, tag, release) only with explicit approval from Mefamex. History was squashed and `v0.1.0` removed on 2026-12-09 (`docs/ASK.md` S1).
+- Remote actions (push, tag, release) only with explicit approval from Mefamex. History was squashed and `v0.1.0` removed on 2026-12-09 ([`history-2026-12.md`](./ASKED/history-2026-12.md) S1).
 
 ## 4. Platform Quirks and Gotchas
 
@@ -79,7 +79,7 @@
 - **Atomic commits.** 
 - **"Gizli dosyayı amend ile çıkardıysan etiketleri de kontrol et"** - check `git tag --contains`. 
 - **"-trimpath olmadan binary kişisel yol sızdırır"** - verify `strings`. 
-- **Self-update rule (planned, J1 revision 2026-12-24 — 1C+2C+3A+4A):** `auto_update_enabled` target default is `true` (opt-out). Mandatory sequence before touching the installed binary: (1) check only while `Healthy` (24h, GitHub HTTPS only, `ErrUseLastResponse` redirect block), (2) verify SHA-256 against `checksums.txt` from the same release (never execute an unverified download), (3) run comprehensive built-in `wifisentinel self-test` on the candidate binary (single downloaded binary, isolated temp dir, read-only checks, no network mutation), (4) while `Healthy`, print a short terminal notice and hand off gracefully (`run --replace`, preserving `machine.json`) with `.old` backup (Windows exe-lock safe); (5) if the new binary crashes within 60-120s, roll back to `.old` automatically and blacklist that version; on self-test failure delete the candidate and keep the current binary.
+- **Self-update rule (planned, J1 revision 2026-12-24 - 1C+2C+3A+4A):** `auto_update_enabled` target default is `true` (opt-out). Mandatory sequence before touching the installed binary: (1) check only while `Healthy` (24h, GitHub HTTPS only, `ErrUseLastResponse` redirect block), (2) verify SHA-256 against `checksums.txt` from the same release (never execute an unverified download), (3) run comprehensive built-in `wifisentinel self-test` on the candidate binary (single downloaded binary, isolated temp dir, read-only checks, no network mutation), (4) while `Healthy`, print a short terminal notice and hand off gracefully (`run --replace`, preserving `machine.json`) with `.old` backup (Windows exe-lock safe); (5) if the new binary crashes within 60-120s, roll back to `.old` automatically and blacklist that version; on self-test failure delete the candidate and keep the current binary.
 - **Feature docs in same commit.**
 - **Default config must work (2026-12-09):** `ssid` is empty by default, so any recovery path that uses `cfg.SSID` / `cfg.Target(current)` after the link is gone has no target. Always fall back to the last connected SSID (#4). Test the default config, not only a configured one.
 - **Tests must be hermetic:** CLI tests that resolve real `contract.Paths` read the developer's `runtime.json` and fail on machines that ran `wifisentinel run` (#5). Point every path env var at `t.TempDir()`.

@@ -100,3 +100,78 @@ func TestSelectCandidatePriorityAllowsLearnedMetered(t *testing.T) {
 		t.Fatalf("metered_ssids must always win: %+v", got)
 	}
 }
+
+func TestSelectCandidateWithSignalsRSSITieBreak(t *testing.T) {
+	cfg := config.Default()
+	at := time.Unix(0, 0)
+	profiles := []wifi.SavedProfile{
+		{SSID: "Alpha", Autoconnect: true},
+		{SSID: "Zeta", Autoconnect: true},
+	}
+
+	t.Run("stronger RSSI beats alphabetically earlier SSID", func(t *testing.T) {
+		signals := map[string]int{"alpha": -80, "zeta": -50}
+		got := SelectCandidateWithSignals(profiles, cfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Zeta" {
+			t.Fatalf("want Zeta (stronger RSSI), got %+v", got)
+		}
+	})
+
+	t.Run("known RSSI beats unknown 0", func(t *testing.T) {
+		signals := map[string]int{"alpha": 0, "zeta": -90}
+		got := SelectCandidateWithSignals(profiles, cfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Zeta" {
+			t.Fatalf("want Zeta (known RSSI), got %+v", got)
+		}
+	})
+
+	t.Run("case-insensitive signal lookup", func(t *testing.T) {
+		signals := map[string]int{"ALPHA": -75, "zEtA": -55}
+		got := SelectCandidateWithSignals(profiles, cfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Zeta" {
+			t.Fatalf("want Zeta via case-insensitive signal key, got %+v", got)
+		}
+	})
+
+	t.Run("equal RSSI falls back to alphabetical order", func(t *testing.T) {
+		signals := map[string]int{"alpha": -65, "zeta": -65}
+		got := SelectCandidateWithSignals(profiles, cfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Alpha" {
+			t.Fatalf("want Alpha on RSSI tie, got %+v", got)
+		}
+	})
+
+	t.Run("configured priority outranks RSSI", func(t *testing.T) {
+		pCfg := config.Default()
+		pCfg.Priority = []string{"Alpha", "Zeta"}
+		signals := map[string]int{"alpha": -85, "zeta": -40}
+		got := SelectCandidateWithSignals(profiles, pCfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Alpha" {
+			t.Fatalf("configured priority must outrank RSSI; got %+v", got)
+		}
+	})
+
+	t.Run("OS priority outranks RSSI", func(t *testing.T) {
+		osProfiles := []wifi.SavedProfile{
+			{SSID: "Alpha", Autoconnect: true, Priority: 5},
+			{SSID: "Zeta", Autoconnect: true, Priority: 1},
+		}
+		signals := map[string]int{"alpha": -85, "zeta": -40}
+		got := SelectCandidateWithSignals(osProfiles, cfg, nil, "", at, []string{"Alpha", "Zeta"}, signals)
+		if got == nil || got.SSID != "Alpha" {
+			t.Fatalf("OS priority must outrank RSSI; got %+v", got)
+		}
+	})
+
+	t.Run("autoconnect outranks RSSI", func(t *testing.T) {
+		candidates := []wifi.SavedProfile{
+			{SSID: "ManualStrong", Autoconnect: false},
+			{SSID: "AutoWeak", Autoconnect: true},
+		}
+		signals := normalizeSignals(map[string]int{"ManualStrong": -40, "AutoWeak": -85})
+		sortCandidates(candidates, map[string]int{}, signals)
+		if candidates[0].SSID != "AutoWeak" {
+			t.Fatalf("autoconnect must outrank RSSI; got %+v", candidates)
+		}
+	})
+}
