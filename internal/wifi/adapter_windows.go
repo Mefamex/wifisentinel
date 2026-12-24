@@ -324,6 +324,14 @@ func (a *windowsAdapter) VisibleSSIDs(ctx context.Context, device string) ([]str
 	return ssids, nil
 }
 
+func (a *windowsAdapter) VisibleNetworks(ctx context.Context, device string) ([]VisibleNetwork, error) {
+	out, err := runCmd(ctx, "netsh", "wlan", "show", "networks", "mode=bssid")
+	if err != nil {
+		return nil, err
+	}
+	return parseNetshVisibleNetworks(out), nil
+}
+
 func (a *windowsAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, error) {
 	out, err := runCmd(ctx, "netsh", "wlan", "show", "profiles")
 	if err != nil {

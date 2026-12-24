@@ -22,7 +22,7 @@
 - **Rationale:** Cross-platform code exists; no real-device verification on Windows/macOS; honesty.
 - **Raw Answer:** none for this question. Delegation only: "sen benim yerime kararı ver. ne istediğimi ne yaptığımı nasıl istediğimi zaten biliyorusun" (Mefamex, 2026-12-09 04:08). (source: instructions say apply assumptions + log pending; feedback rejects unverified "developer approved".)
 - **Decided By:** Agent (Claude orchestrator), under delegation
-- **Status:** Superseded — changed by 2026-12-12 decision
+- **Status:** Superseded - changed by 2026-12-12 decision
 
 ### [Superseded] - Platform order decision (previously incorrectly marked approved)
 - **Status:** Superseded - changed by 2026-12-09 review correction. Prior entry claimed "Agent (developer approved)" + "Raw Answer: Option A from agent recommendation" without verified answer. Corrected to Pending.

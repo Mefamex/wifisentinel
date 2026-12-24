@@ -214,25 +214,25 @@ wifisentinel update [--json]
 
 Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
-- [`cmd/wifisentinel/`](./cmd/wifisentinel/) — CLI entry point.
-- [`docs/`](./docs/) — Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
-- [`internal/`](./internal/) — Core packages (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
-- [`launchers/`](./launchers/) — Platform launchers (Windows `.cmd`, macOS `.command`, Linux `.desktop` and `.sh`).
-- [`scripts/`](./scripts/) — Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`).
-- [`tools/build/`](./tools/build/) — Build helper scripts.
-- [`go.mod`](./go.mod) — Go module definition.
-- [`go.sum`](./go.sum) — Go module dependency checksums.
-- [`plugin.yaml`](./plugin.yaml) — Plugin contract manifest.
-- [`.goreleaser.yaml`](./.goreleaser.yaml) — Release build configuration.
-- [`Makefile`](./Makefile) — Developer build, verify, and dist targets.
-- [`config.example.yaml`](./config.example.yaml) — Tracked example configuration with all settings documented.
-- [`CHANGELOG.md`](./CHANGELOG.md) — User-facing release history.
-- [`LICENSE`](./LICENSE) — MIT license text.
-- [`README.tr.md`](./README.tr.md) — Turkish README.
-- [`.github/`](./.github/) — GitHub workflows and repository configuration.
-- [`.githooks/`](./.githooks/) — Local Git hooks.
-- [`.gitignore`](./.gitignore) — Ignored local and build artifacts.
-- [`.gitattributes`](./.gitattributes) — Line ending and Git file attributes.
+- [`cmd/wifisentinel/`](./cmd/wifisentinel/) - CLI entry point.
+- [`docs/`](./docs/) - Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
+- [`internal/`](./internal/) - Core packages (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`launchers/`](./launchers/) - Platform launchers (Windows `.cmd`, macOS `.command`, Linux `.desktop` and `.sh`).
+- [`scripts/`](./scripts/) - Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`).
+- [`tools/build/`](./tools/build/) - Build helper scripts.
+- [`go.mod`](./go.mod) - Go module definition.
+- [`go.sum`](./go.sum) - Go module dependency checksums.
+- [`plugin.yaml`](./plugin.yaml) - Plugin contract manifest.
+- [`.goreleaser.yaml`](./.goreleaser.yaml) - Release build configuration.
+- [`Makefile`](./Makefile) - Developer build, verify, and dist targets.
+- [`config.example.yaml`](./config.example.yaml) - Tracked example configuration with all settings documented.
+- [`CHANGELOG.md`](./CHANGELOG.md) - User-facing release history.
+- [`LICENSE`](./LICENSE) - MIT license text.
+- [`README.tr.md`](./README.tr.md) - Turkish README.
+- [`.github/`](./.github/) - GitHub workflows and repository configuration.
+- [`.githooks/`](./.githooks/) - Local Git hooks.
+- [`.gitignore`](./.gitignore) - Ignored local and build artifacts.
+- [`.gitattributes`](./.gitattributes) - Line ending and Git file attributes.
 
 ---
 

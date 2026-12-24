@@ -1,4 +1,4 @@
-# Historical Questions and Agent Decisions — December 2026
+# Historical Questions and Agent Decisions - December 2026
 
 Archived verbatim from [`docs/ASK.md`](../ASK.md) after all user questions (`S1`-`S10`) and agent decisions (`V1`-`V12`, `Naming E3`-`J1 update`) were answered and closed.
 

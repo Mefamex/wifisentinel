@@ -244,6 +244,14 @@ func (a *linuxAdapter) VisibleSSIDs(ctx context.Context, device string) ([]strin
 	return ssids, nil
 }
 
+func (a *linuxAdapter) VisibleNetworks(ctx context.Context, device string) ([]VisibleNetwork, error) {
+	out, err := runCmd(ctx, "nmcli", "-t", "-f", "SSID,SIGNAL", "device", "wifi", "list")
+	if err != nil {
+		return nil, err
+	}
+	return parseNMCLIVisibleNetworks(out), nil
+}
+
 func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, error) {
 	out, err := runCmd(ctx, "nmcli", "-t", "-f", "NAME,TYPE", "connection", "show")
 	if err != nil {

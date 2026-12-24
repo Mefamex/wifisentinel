@@ -26,14 +26,23 @@ func markMetered(profiles []wifi.SavedProfile, names []string) []wifi.SavedProfi
 // Filters: current network, exclude_ssids, metered_ssids, per-network cooldown,
 // invisible networks (when scan data is available), and, unless listed in
 // priority, metered networks and networks with auto-connect off. Ordering:
-// configured `priority` list first, then OS autoconnect priority, then stable
-// name order. Among visible networks an unknown scan result does not remove a
-// candidate.
+// configured `priority` list first, then OS autoconnect priority, then
+// auto-connect enabled, then strongest known RSSI, then stable name order.
+// Among visible networks an unknown scan result does not remove a candidate.
 func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns map[string]time.Time, current string, at time.Time, visible []string) *wifi.SavedProfile {
+	return SelectCandidateWithSignals(profiles, cfg, cooldowns, current, at, visible, nil)
+}
+
+// SelectCandidateWithSignals is like SelectCandidate, using optional RSSI
+// readings (negative dBm; 0 or missing means unknown) to break ties after
+// configured priority, OS priority, and auto-connect status before falling back
+// to alphabetical order. Signal keys are matched case-insensitively.
+func SelectCandidateWithSignals(profiles []wifi.SavedProfile, cfg config.Config, cooldowns map[string]time.Time, current string, at time.Time, visible []string, signals map[string]int) *wifi.SavedProfile {
 	excluded := lowercaseSet(cfg.ExcludeSSIDs)
 	metered := lowercaseSet(cfg.MeteredSSIDs)
 	priorityRank := buildPriorityRank(cfg.Priority)
 	cooling := activeCooldowns(cooldowns, at)
+	normSignals := normalizeSignals(signals)
 
 	var visibleSet map[string]bool
 	if visible != nil {
@@ -68,7 +77,7 @@ func SelectCandidate(profiles []wifi.SavedProfile, cfg config.Config, cooldowns 
 		return nil
 	}
 
-	sortCandidates(candidates, priorityRank)
+	sortCandidates(candidates, priorityRank, normSignals)
 	out := candidates[0]
 	return &out
 }
@@ -104,21 +113,49 @@ func activeCooldowns(cooldowns map[string]time.Time, at time.Time) map[string]bo
 	return cooling
 }
 
+func normalizeSignals(signals map[string]int) map[string]int {
+	if len(signals) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(signals))
+	for ssid, rssi := range signals {
+		if rssi >= 0 {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(ssid))
+		if key == "" {
+			continue
+		}
+		if cur, exists := out[key]; !exists || rssi > cur {
+			out[key] = rssi
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // sortCandidates ranks by configured priority (lower index wins), then OS
-// priority (higher wins), then autoconnect, then stable alphabetical order.
-func sortCandidates(candidates []wifi.SavedProfile, priorityRank map[string]int) {
-	rank := func(p wifi.SavedProfile) (int, int, bool, string) {
+// priority (higher wins), then autoconnect, then strongest known RSSI, then
+// stable alphabetical order.
+func sortCandidates(candidates []wifi.SavedProfile, priorityRank map[string]int, signals map[string]int) {
+	rank := func(p wifi.SavedProfile) (int, int, bool, int, string) {
 		key := strings.ToLower(strings.TrimSpace(p.SSID))
 		r, ok := priorityRank[key]
 		if !ok {
 			r = len(priorityRank) + 1
 		}
-		return r, p.Priority, p.Autoconnect, key
+		rssi := 0
+		if signals != nil {
+			rssi = signals[key]
+		}
+		return r, p.Priority, p.Autoconnect, rssi, key
 	}
 
 	sort.SliceStable(candidates, func(i, j int) bool {
-		ri, pi, ai, ki := rank(candidates[i])
-		rj, pj, aj, kj := rank(candidates[j])
+		ri, pi, ai, si, ki := rank(candidates[i])
+		rj, pj, aj, sj, kj := rank(candidates[j])
 		if ri != rj {
 			return ri < rj
 		}
@@ -127,6 +164,14 @@ func sortCandidates(candidates []wifi.SavedProfile, priorityRank map[string]int)
 		}
 		if ai != aj {
 			return ai
+		}
+		if si != sj {
+			if (si < 0) != (sj < 0) {
+				return si < 0
+			}
+			if si < 0 && sj < 0 {
+				return si > sj
+			}
 		}
 		return ki < kj
 	})
