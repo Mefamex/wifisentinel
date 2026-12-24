@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 func TestExportStandardStrictAndCancel(t *testing.T) {
@@ -116,5 +118,84 @@ func TestHelpersParseLevelDiscardStripANSIHumanBytes(t *testing.T) {
 	var lv slog.LogValuer = SSID("MyNet")
 	if lv.LogValue().String() == "" {
 		t.Fatal("SafeSSIDValue.LogValue empty")
+	}
+}
+
+func TestExportTurkishPreviewPromptAndEnglishBundle(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "wifisentinel.log")
+	content := "2026-12-24T10:00:00Z INFO connected ssid=\"EvWiFi\" ip=192.168.1.10\n"
+	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Cancel with "h" in Turkish mode.
+	var cancelOut bytes.Buffer
+	_, err := Export(ExportOptions{
+		LogPath:    logPath,
+		Level:      "standard",
+		OutputPath: filepath.Join(dir, "cancelled.log"),
+		Yes:        false,
+		In:         strings.NewReader("h\n"),
+		Out:        &cancelOut,
+		Version:    "0.6.0",
+		Lang:       i18n.LangTR,
+	})
+	if err != ErrCancelled {
+		t.Fatalf("cancel Export = %v, want ErrCancelled", err)
+	}
+	if !strings.Contains(cancelOut.String(), "Destek paketi önizlemesi") || !strings.Contains(cancelOut.String(), "[e/H]") {
+		t.Errorf("Turkish preview/prompt missing expected strings:\n%s", cancelOut.String())
+	}
+
+	// Confirm with "e", "evet", and "y" in Turkish mode.
+	for _, ans := range []string{"e\n", "EVET\n", "y\n"} {
+		outPath := filepath.Join(dir, "bundle-"+strings.TrimSpace(strings.ToLower(ans))+".log")
+		var out bytes.Buffer
+		written, err := Export(ExportOptions{
+			LogPath:    logPath,
+			Level:      "standard",
+			OutputPath: outPath,
+			Yes:        false,
+			In:         strings.NewReader(ans),
+			Out:        &out,
+			Version:    "0.6.0",
+			OS:         "linux",
+			Arch:       "amd64",
+			Lang:       i18n.LangTR,
+		})
+		if err != nil {
+			t.Fatalf("Export(ans=%q): %v", ans, err)
+		}
+		if written != outPath {
+			t.Fatalf("written = %q, want %q", written, outPath)
+		}
+		if !strings.Contains(out.String(), "Yazıldı: "+outPath) {
+			t.Errorf("terminal output missing Turkish wrote line:\n%s", out.String())
+		}
+
+		// Exported bundle file header must stay 100% English.
+		raw, err := os.ReadFile(outPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundle := string(raw)
+		for _, wantEN := range []string{
+			"# WiFi Sentinel support bundle",
+			"# redaction: standard",
+			"# standard: SSIDs pseudonymized with a per-export salt",
+			"# --- Summary ---",
+			"Total lines: 1",
+			"Redacted lines: 1",
+		} {
+			if !strings.Contains(bundle, wantEN) {
+				t.Errorf("exported bundle missing English header %q:\n%s", wantEN, bundle)
+			}
+		}
+		for _, forbidTR := range []string{"Destek paketi", "maskelenir", "toplam satır"} {
+			if strings.Contains(bundle, forbidTR) {
+				t.Errorf("exported bundle leaked Turkish %q:\n%s", forbidTR, bundle)
+			}
+		}
 	}
 }
