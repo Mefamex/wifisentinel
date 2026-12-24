@@ -55,7 +55,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 
 **Captive portal:** on newly joined or portal networks, disruptive actions pause. Portal-marked networks receive at most one `renew_dhcp` per cooldown; never `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, no shell) reports JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
-**Safety:** per-network `cooldown`, exponential backoff, `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID roaming, portal passwords, randomized-MAC toggling, metered/excluded failover.
+**Safety:** per-network `cooldown`, exponential backoff, `max_recovery_attempts` (alias `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID roaming, portal passwords, randomized-MAC toggling, metered/excluded failover.
 
 ---
 
@@ -64,7 +64,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **Layered checks** L2/L3/L7, per-URL expectations; always direct, never through `HTTP_PROXY`; `probe` doesn't change anything.
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
 - **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
-- **Failover** on by default: switches to another visible saved network after `max_retries` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
+- **Failover** on by default: switches to another visible saved network after `max_recovery_attempts` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
 - **No-IP failover** if a network still has no IP after DHCP renewals and reconnect attempts (or after a failed renewal on a portal network with `portal_failover_enabled`), failover tries another saved network.
 - **IPv6-only support** L3 checks accept either an IPv4 or a global unicast IPv6 address.
 - **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
@@ -138,7 +138,7 @@ Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel he
 | `portal_failover_enabled` | `false` | Also leave a network that waits for a login page |
 | `exclude_ssids`, `metered_ssids` | empty | Networks never used as a backup |
 | `offline_limit` | 3 | Failed internet checks in a row before recovery starts |
-| `max_retries`, `cooldown_sec` | 3, 300 | Attempts (after 10, 20, 40 s ...) before a network rests |
+| `max_recovery_attempts`, `cooldown_sec` | 3, 300 | Attempts (after 10, 20, 40 s ...) before a network rests (`max_retries` accepted as legacy alias) |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Oldest log files are deleted above either limit |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | see file | Internet check addresses and timeouts |
 
@@ -149,7 +149,7 @@ Every setting is explained in [`config.example.yaml`](./config.example.yaml).
 - Windows `%LOCALAPPDATA%\wifisentinel\...`. 
 - macOS `~/Library/Application Support/wifisentinel`, logs `~/Library/Logs/wifisentinel`. 
 
-**`max_retries`:** same-network **L7 recovery attempts**; also the number of failed reconnects before failover or cooldown; Bash `WIFI_L7_MAX_RECOVER`. 
+**`max_recovery_attempts` (legacy alias: `max_retries`):** same-network **L7 recovery attempts**; also the number of failed reconnects before failover or cooldown; env `WIFISENTINEL_MAX_RECOVERY_ATTEMPTS` (alias `WIFISENTINEL_MAX_RETRIES`); Bash `WIFI_L7_MAX_RECOVER`. 
 
 **Bash→Go map:** `WIFI_POLL`→`interval_sec`, `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
 

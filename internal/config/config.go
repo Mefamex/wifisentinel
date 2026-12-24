@@ -38,7 +38,7 @@ type Config struct {
 
 	// Recovery thresholds.
 	OfflineLimit  int `yaml:"offline_limit" json:"offline_limit"`
-	MaxRetries    int `yaml:"max_retries" json:"max_retries"`
+	MaxRetries    int `yaml:"max_recovery_attempts" json:"max_recovery_attempts"`
 	RadioAfter    int `yaml:"radio_after" json:"radio_after"`
 	MaxBackoffSec int `yaml:"max_backoff_sec" json:"max_backoff_sec"`
 	SlowRetrySec  int `yaml:"slow_retry_sec" json:"slow_retry_sec"`
@@ -155,10 +155,26 @@ func LoadFile(path string) (Config, string, error) {
 		data, err := os.ReadFile(path)
 		switch {
 		case err == nil:
-			dec := yaml.NewDecoder(bytes.NewReader(data))
-			dec.KnownFields(true)
-			if err := dec.Decode(&cfg); err != nil && !errors.Is(err, io.EOF) {
+			var doc yaml.Node
+			if err := yaml.Unmarshal(data, &doc); err != nil {
 				return cfg, path, fmt.Errorf("parse config %s: %w", path, err)
+			}
+			if doc.Kind != 0 {
+				var wrapped struct {
+					Config        `yaml:",inline"`
+					LegacyRetries *int `yaml:"max_retries"`
+				}
+				wrapped.Config = cfg
+				dec := yaml.NewDecoder(bytes.NewReader(data))
+				dec.KnownFields(true)
+				if err := dec.Decode(&wrapped); err != nil && !errors.Is(err, io.EOF) {
+					return cfg, path, fmt.Errorf("parse config %s: %w", path, err)
+				}
+				cfg = wrapped.Config
+				// Canonical max_recovery_attempts wins when both keys are present.
+				if wrapped.LegacyRetries != nil && !yamlHasKey(&doc, "max_recovery_attempts") {
+					cfg.MaxRetries = *wrapped.LegacyRetries
+				}
 			}
 		case errors.Is(err, os.ErrNotExist):
 			// Defaults are intentional for first run.
@@ -201,7 +217,7 @@ func (c Config) Validate() error {
 	rangeInt("http_timeout_sec", c.HTTPTimeoutSec, 1, 60)
 	rangeInt("keepalive_sec", c.KeepAliveSec, 0, 3600)
 	rangeInt("offline_limit", c.OfflineLimit, 1, 100)
-	rangeInt("max_retries", c.MaxRetries, 0, 50)
+	rangeInt("max_recovery_attempts", c.MaxRetries, 0, 50)
 	rangeInt("radio_after", c.RadioAfter, 1, 100)
 	rangeInt("max_backoff_sec", c.MaxBackoffSec, 5, 3600)
 	rangeInt("slow_retry_sec", c.SlowRetrySec, 60, 86400)
@@ -266,6 +282,22 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string {
 	return "invalid configuration:\n  - " + strings.Join(e.Problems, "\n  - ")
+}
+
+func yamlHasKey(doc *yaml.Node, key string) bool {
+	if doc == nil || len(doc.Content) == 0 {
+		return false
+	}
+	m := doc.Content[0]
+	if m.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return true
+		}
+	}
+	return false
 }
 
 func validSSID(s string) error {

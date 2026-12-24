@@ -132,7 +132,7 @@ func TestSetAllSupportedKeysAndErrors(t *testing.T) {
 		"http_timeout_sec":          "5",
 		"keepalive_sec":             "30",
 		"offline_limit":             "3",
-		"max_retries":               "4",
+		"max_recovery_attempts":     "4",
 		"radio_after":               "3",
 		"max_backoff_sec":           "60",
 		"slow_retry_sec":            "600",

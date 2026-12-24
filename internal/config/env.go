@@ -36,7 +36,6 @@ func ApplyEnv(cfg *Config) error {
 		"WIFISENTINEL_HTTP_TIMEOUT_SEC":          &cfg.HTTPTimeoutSec,
 		"WIFISENTINEL_KEEPALIVE_SEC":             &cfg.KeepAliveSec,
 		"WIFISENTINEL_OFFLINE_LIMIT":             &cfg.OfflineLimit,
-		"WIFISENTINEL_MAX_RETRIES":               &cfg.MaxRetries,
 		"WIFISENTINEL_RADIO_AFTER":               &cfg.RadioAfter,
 		"WIFISENTINEL_MAX_BACKOFF_SEC":           &cfg.MaxBackoffSec,
 		"WIFISENTINEL_SLOW_RETRY_SEC":            &cfg.SlowRetrySec,
@@ -59,6 +58,26 @@ func ApplyEnv(cfg *Config) error {
 			return fmt.Errorf("environment %s: expected integer, got %q", key, v)
 		}
 		*dst = n
+	}
+
+	// Process legacy WIFISENTINEL_MAX_RETRIES before canonical
+	// WIFISENTINEL_MAX_RECOVERY_ATTEMPTS so the canonical name always wins.
+	for _, entry := range []struct {
+		key string
+		dst *int
+	}{
+		{"WIFISENTINEL_MAX_RETRIES", &cfg.MaxRetries},
+		{"WIFISENTINEL_MAX_RECOVERY_ATTEMPTS", &cfg.MaxRetries},
+	} {
+		v, ok := os.LookupEnv(entry.key)
+		if !ok {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil {
+			return fmt.Errorf("environment %s: expected integer, got %q", entry.key, v)
+		}
+		*entry.dst = n
 	}
 
 	for key, dst := range map[string]*int64{

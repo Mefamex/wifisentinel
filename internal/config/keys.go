@@ -54,7 +54,7 @@ func Set(cfg *Config, key, value string) error {
 		return parseInt(&cfg.KeepAliveSec)
 	case "offline_limit":
 		return parseInt(&cfg.OfflineLimit)
-	case "max_retries":
+	case "max_recovery_attempts", "max_retries":
 		return parseInt(&cfg.MaxRetries)
 	case "radio_after":
 		return parseInt(&cfg.RadioAfter)
@@ -119,7 +119,7 @@ func Keys() []string {
 	return []string{
 		"ssid", "device", "interval_sec", "connect_timeout_sec",
 		"dns_timeout_sec", "http_timeout_sec", "keepalive_sec",
-		"offline_limit", "max_retries", "radio_after", "max_backoff_sec",
+		"offline_limit", "max_recovery_attempts", "radio_after", "max_backoff_sec",
 		"slow_retry_sec", "rssi_warn_dbm", "log_max_bytes", "log_max_total_bytes", "log_max_files", "log_path",
 		"log_level", "log_json", "portal_grace_sec",
 		"portal_helper_status_cmd", "portal_ssids", "failover_enabled", "portal_failover_enabled",
