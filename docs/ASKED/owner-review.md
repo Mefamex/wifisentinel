@@ -21,7 +21,7 @@ One file holds all 11 answers because they came in one message. The questions ar
 | 5 | Start without a command (S6, V6) | A, read-only | In force |
 | 6 | Login page networks (V11) | A, keep | In force |
 | 7 | Language (V7) | A, English for now | Done, v0.3.0; option planned |
-| 8 | Name of `max_retries` (V8) | B, later | Planned |
+| 8 | Name of `max_retries` (V8) | B, later | Done (`max_recovery_attempts`, alias `max_retries`, 2026-12-24) |
 | 9 | NerveDispatch (V10) | Not now | After wifiSentinel is finished |
 | 10 | opencode permissions (V1) | A, keep | In force |
 | 11 | Technical layout (S2, S5/V4, V5, V9, V12) | All fine | In force |
@@ -67,7 +67,8 @@ One file holds all 11 answers because they came in one message. The questions ar
 #### 8. Should `max_retries` get a clearer name?
 - **Options:** A (recommended): keep the name. B: a clearer name, and the old one keeps working.
 - **Raw Answer:** "B (ama ileride yaparız. bugün yapmayalım. tüm programı tarayıp dikkatlice yapmamız gerekiyor evet)"
-- **Decision:** B, later, after a scan of the whole program (`docs/TODO.md` Backlog).
+- **Decision:** B, later, after a scan of the whole program.
+- **Applied (2026-12-24):** canonical name is now `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`); `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains accepted as a compatible alias.
 
 #### 9. How does NerveDispatch connect to wifiSentinel?
 - **Options:** A (recommended): commands and JSON only, no open port. B: add a web interface or API to wifiSentinel.

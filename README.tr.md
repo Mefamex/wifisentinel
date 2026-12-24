@@ -45,7 +45,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 
 **Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
-**Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
+**Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_recovery_attempts` (eski ad `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
 
 ---
 
@@ -54,7 +54,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - Katmanlı L2/L3/L7; URL başına katı kontrol; `HTTP_PROXY` kullanılmaz, hep doğrudan; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
 - `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
-- `failover` varsayılan açık: `max_retries` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır.
+- `failover` varsayılan açık: `max_recovery_attempts` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır.
 - IP alınamıyorsa failover: DHCP yenilemeleri ve yeniden bağlanma denemelerinden sonra (veya `portal_failover_enabled` açıkken portal ağında başarısız yenileme sonrası) başka bir kayıtlı ağa geçer.
 - IPv6-only desteği: L3 kontrolü IPv4 veya genel unicast IPv6 adresini kabul eder.
 - DNS-only atlama: DNS başarısız olup doğrudan IP erişimi (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) çalışıyorsa DNS/VPN uyarısı yazar, Wi-Fi kurtarma ve failover çalıştırmaz. 
@@ -127,7 +127,7 @@ make dist
 | `portal_failover_enabled` | `false` | Giriş sayfası bekleyen ağdan da ayrılır |
 | `exclude_ssids`, `metered_ssids` | boş | Yedek olarak hiç kullanılmayacak ağlar |
 | `offline_limit` | 3 | Kurtarma başlamadan önceki üst üste başarısız internet kontrolü |
-| `max_retries`, `cooldown_sec` | 3, 300 | Ağ dinlenmeye alınmadan önceki deneme (10, 20, 40 sn ... arayla) |
+| `max_recovery_attempts`, `cooldown_sec` | 3, 300 | Ağ dinlenmeye alınmadan önceki deneme (10, 20, 40 sn ... arayla; `max_retries` eski ad olarak kabul edilir) |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Sınırlardan biri aşılınca en eski loglar silinir |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | dosyada | İnternet kontrol adresleri ve süre sınırları |
 
@@ -135,9 +135,9 @@ Bütün ayarların açıklaması: [`config.example.yaml`](./config.example.yaml)
 
 **Yollar** (`wifisentinel paths`): Linux `~/.config/wifisentinel`, `~/.local/state/wifisentinel`, logs, `$XDG_RUNTIME_DIR`. Windows `%LOCALAPPDATA%`. macOS `~/Library/Application Support`, `~/Library/Logs`. 
 
-**`max_retries`:** aynı ağda **L7 kurtarma denemesi**; yedeğe geçmeden veya bekletmeden önceki başarısız bağlantı sayısı da budur; Bash `WIFI_L7_MAX_RECOVER`. 
+**`max_recovery_attempts` (eski ad: `max_retries`):** aynı ağda **L7 kurtarma denemesi**; yedeğe geçmeden veya bekletmeden önceki başarısız bağlantı sayısı da budur; ortam değişkeni `WIFISENTINEL_MAX_RECOVERY_ATTEMPTS` (eski ad `WIFISENTINEL_MAX_RETRIES`); Bash `WIFI_L7_MAX_RECOVER`. 
 
-**Bash→Go eşleme:** `WIFI_POLL`→`interval_sec`, `WIFI_L7_MAX_RECOVER`→`max_retries`, `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
+**Bash→Go eşleme:** `WIFI_POLL`→`interval_sec`, `WIFI_L7_MAX_RECOVER`→`max_recovery_attempts` (eski ad `max_retries`), `WIFI_RSSI_WARN`→`rssi_warn_dbm`, `WIFI_KEEPALIVE`→`keepalive_sec`, `WIFI_LOG_MAX`→`log_max_bytes`, `WIFI_SENTINEL_CONFIG`→`WIFISENTINEL_CONFIG`, `WIFI_SENTINEL_LOG`→`WIFISENTINEL_LOG_PATH`, `WIFI_SSID`→`WIFISENTINEL_SSID`, `WIFI_DEVICE`→`WIFISENTINEL_DEVICE`. 
 
 ---
 

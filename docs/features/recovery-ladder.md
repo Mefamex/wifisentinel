@@ -7,7 +7,7 @@
 > **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown|NoDevice|DNS' -count=1`
 
 ## Invariants (DO NOT)
-- Never exceed `max_retries`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
+- Never exceed `max_recovery_attempts` (legacy alias `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`.
 - Never run disruptive recovery on portal-marked networks.
 - Never run Wi-Fi recovery or failover on a DNS-only failure (`probe.KindDNSOnly`, where DNS fails but direct IP reachability succeeds): log a DNS/VPN warning and wait (`docs/ASKED/dns-failure.md`). If direct IP reachability also fails (`probe.KindDNSDead`), run the normal L7 ladder.
 - `l7_recover` resets only after L7 OK, not on DHCP/IP alone.
@@ -43,10 +43,10 @@ Starts after `offline_limit` failed checks in a row, on every kind of network. P
 3. `disconnect_connect` (or `cycle_radio` when `attempt >= radio_after`)
 
 ## Backoff
-`10s → 20s → 40s → ... → max_backoff_sec`. A lost network gets `cooldown_sec` only after `max_retries` failed reconnects, or at once when the hourly limit refuses the action (`docs/ASK.md` S10). `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
+`10s → 20s → 40s → ... → max_backoff_sec`. A lost network gets `cooldown_sec` only after `max_recovery_attempts` failed reconnects, or at once when the hourly limit refuses the action (`docs/ASK.md` S10). `l7_exhausted` slow retry doubling per network `slow_retry_sec → 2x → 4x → 8x`, cap 4h.
 
 ## Settings
-`offline_limit`, `max_retries`, `radio_after`, `max_backoff_sec`, `slow_retry_sec`, `cooldown_sec`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
+`offline_limit`, `max_recovery_attempts` (legacy alias `max_retries`), `radio_after`, `max_backoff_sec`, `slow_retry_sec`, `cooldown_sec`, `max_actions_per_hour`, `max_radio_cycles_per_hour`.
 
 ## How to Test
 Run the verification command above.

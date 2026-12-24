@@ -14,6 +14,14 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 03:14 +03:00] - Rename `max_retries` to `max_recovery_attempts` (compatible alias)
+- **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set` / `settings show`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
+- **Verification:** `go test -race -count=1 ./internal/config ./internal/cli ./internal/state ./internal/flow && go vet ./...` exit 0; `bash scripts/check.sh` 34 PASS / 0 FAIL.
+
+### [2026-12-24 03:14 +03:00] - Local GoReleaser verification (`v2.20.7`)
+- **Changes:** installed `goreleaser v2.20.7` locally (`go install github.com/goreleaser/goreleaser/v2@latest`), validated `.goreleaser.yaml`, ran snapshot build (6 platform archives + `checksums.txt`), and cleaned `dist/` with `make clean`.
+- **Verification:** `goreleaser check` exit 0 (0 errors / 0 warnings); `goreleaser release --snapshot --clean` exit 0 (2s).
+
 ### [2026-12-24 02:57 +03:00] - Staticcheck cleanup (ST1008, SA4000) and gocyclo decision
 - **Changes:** moved `statusErr error` to the last return value in `internal/flow/daemon.go` (`readStatus`, `ST1008`); split the two stateful `RateLimiter.Allow` checks in `internal/recover/recover_test.go` (`SA4000`). Left `internal/wifi/cmdlog.go` (`ofScript`) untouched because it is used on Windows (`adapter_windows.go:435,487`). Dropped the standalone `gocyclo` backlog item (PR #27 already reduced complexity; `gocyclo` is kept as an optional signal only, not a gate). `goreleaser` remains in `TODO.md` until installed locally.
 - **Verification:** `staticcheck` (`linux`/`windows`/`darwin`) — zero `ST1008`/`SA4000` warnings (only `U1000 ofScript` on non-Windows); `go test -race -count=1 ./internal/flow ./internal/recover` exit 0.
@@ -66,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-13 00:33 +03:00] - Linux check of the contributor code + Linux adapter fixes
 - **Changes:** re-read the shared (non-Windows) code of PRs #7, #8, #9, #11 and #12 for Linux: nothing Linux-specific to fix. Two older bugs of our own found in `internal/wifi/adapter_linux.go`: `renew_dhcp` never renewed, and a device that was still connecting counted as connected (with the profile name as SSID). Also fixed: names with `:`, gateway of the wrong interface, BSSID with ` (on wlan0)`. New Linux tests with scripted `nmcli` and `iw`. No open issues or PRs.
 - **Verification:** live on Linux: link cut -> online again after 8 s; `run --replace` -> first instance stopped; unreachable probes on a portal-marked network -> exactly one renewal, new lease in the NetworkManager journal after 40 ms, link and portal session kept. `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`.
-
-### [2026-12-13 00:21 +03:00] - Contributor PR #12 merged + follow-up fixes
-- **Changes:** PR #12 from `yusufyasincelik2-sys`: probes ignore the proxy variables, IPv6 redirect hosts, `explorer.exe` without `cmd`, no disconnect or radio cycle on portal networks without an IPv4 address. Merge allowed by Mefamex (2026-12-13: "incele pr'ı eğer uygunsa merge edebilirsin"). Fixed right after the merge: the PR stopped asking for an address after `offline_limit` tries and then waited forever; it also kept the user on a backup without an address when the main network was a portal; its proxy test passed without the fix; decoded invisible characters could reach the log. Every md file reviewed.
-- **Verification:** two-hour simulation of a network without an address, before and after; each new test fails when its fix is removed; `go vet` linux/windows/darwin, `go test -race -count=1 ./... -> ok`; `make verify -> 34 PASS, 0 FAIL`. `explorer.exe` not tried on a real Windows device.

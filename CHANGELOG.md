@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Renamed (compatible) :** `max_retries` is now `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`). The old name `max_retries` (`WIFISENTINEL_MAX_RETRIES`) continues to work as an alias in YAML, environment variables, and `settings set` / `settings show`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
 
 ## 2026-12-24 | v0.4.0 | IPv6-only support, DNS/VPN guard, no-IP failover, Windows/macOS fixes
 

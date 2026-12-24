@@ -15,8 +15,8 @@
 - Never pull the user away from a network they chose: joining another network ends the backup mode. This holds with `ssid` set too ([decision](../ASKED/chosen-network.md)).
 
 ## When it switches
-- **Link lost:** after `max_retries` failed reconnects, even if the lost network is in cooldown.
-- **No IP address:** after `offline_limit` DHCP renewals and `max_retries` reconnect attempts; on a portal-marked network (only when `portal_failover_enabled` is on), after a DHCP renewal fails to produce an address.
+- **Link lost:** after `max_recovery_attempts` failed reconnects, even if the lost network is in cooldown.
+- **No IP address:** after `offline_limit` DHCP renewals and `max_recovery_attempts` reconnect attempts; on a portal-marked network (only when `portal_failover_enabled` is on), after a DHCP renewal fails to produce an address.
 - **No internet:** after the L7 ladder is exhausted.
 
 ## A chosen network while `ssid` is set
