@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
 func TestTurkishHelpAnd80RuneLimit(t *testing.T) {
@@ -86,9 +90,14 @@ func TestTurkishStatusHumanVsJSONContract(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("status code=%d err=%q", code, errOut)
 	}
-	for _, want := range []string{"durum", "çalışıyor", "hedef", "(mevcut)"} {
+	for _, want := range []string{"durum       : Başlatılmadı", "çalışıyor   : hayır", "hedef       : (şu an bağlı olunan ağ)"} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("status human missing Turkish %q: %q", want, errOut)
+		}
+	}
+	for _, bad := range []string{"durum       : init", "çalışıyor   : false", "(mevcut)"} {
+		if strings.Contains(errOut, bad) {
+			t.Errorf("status human should not contain raw %q: %q", bad, errOut)
 		}
 	}
 
@@ -108,14 +117,57 @@ func TestTurkishDoctorPathsUpdateArgsAndConfigErrors(t *testing.T) {
 	isolateEnv(t)
 	t.Setenv("WIFISENTINEL_LANGUAGE", "tr")
 
-	// paths human vs JSON
-	code, _, errOut := run("paths")
-	if code != ExitOK || !strings.Contains(errOut, "ayar_dosyası") || !strings.Contains(errOut, "log_klasörü") {
-		t.Errorf("paths human TR failed: code=%d err=%q", code, errOut)
+	// version line stays English in Turkish mode (CLI/update contract)
+	code, _, errOut := run("version")
+	if code != ExitOK || !strings.HasPrefix(strings.TrimSpace(errOut), "wifisentinel version ") {
+		t.Errorf("version line must stay English in TR mode: code=%d err=%q", code, errOut)
+	}
+
+	// paths human vs JSON (no artificial underscores in Turkish)
+	code, _, errOut = run("paths")
+	for _, want := range []string{"ayar dosyası", "log klasörü", "durum klasörü", "kilit dosyası"} {
+		if code != ExitOK || !strings.Contains(errOut, want) {
+			t.Errorf("paths human TR missing %q: code=%d err=%q", want, code, errOut)
+		}
+	}
+	if strings.Contains(errOut, "ayar_dosyası") || strings.Contains(errOut, "kilit_dosyası") {
+		t.Errorf("paths human TR must not use underscores: %q", errOut)
 	}
 	code, out, _ := run("paths", "--json")
 	if code != ExitOK || !strings.Contains(out, `"config_file"`) || !strings.Contains(out, `"log_dir"`) {
 		t.Errorf("paths --json must stay English: code=%d out=%q", code, out)
+	}
+
+	// current human in Turkish: "sinyal : -55 dBm" instead of "rssi_dbm : -55"
+	var curOut, curErr bytes.Buffer
+	app := &App{Out: &curOut, ErrOut: &curErr, In: strings.NewReader("")}
+	app.setLang("tr")
+	mock := &wifi.MockAdapter{
+		StatusValue: wifi.LinkStatus{
+			Device:    "wlan0",
+			Connected: true,
+			SSID:      "EvWiFi",
+			BSSID:     "aa:bb:cc:dd:ee:ff",
+			IPv4:      "192.168.1.10",
+			Gateway:   "192.168.1.1",
+			RSSIDBM:   -55,
+		},
+	}
+	if c := app.cmdCurrentWithDevice(context.Background(), mock, "wlan0", false); c != ExitOK {
+		t.Fatalf("cmdCurrentWithDevice TR code=%d err=%q", c, curErr.String())
+	}
+	if !strings.Contains(curErr.String(), "sinyal    : -55 dBm") || strings.Contains(curErr.String(), "rssi_dbm") {
+		t.Errorf("current TR should show 'sinyal : -55 dBm': %q", curErr.String())
+	}
+
+	// settings set errors in Turkish (no English leak)
+	code, _, errOut = run("settings", "set", "language", "de")
+	if code != ExitUsage || !strings.Contains(errOut, "geçersiz ayar:") || !strings.Contains(errOut, "language şunlardan biri olmalıdır") || strings.Contains(errOut, "invalid configuration") {
+		t.Errorf("settings set language de TR failed: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = run("settings", "set", "interval_sec", "x")
+	if code != ExitUsage || !strings.Contains(errOut, "tam sayı bekleniyordu") || strings.Contains(errOut, "expected integer") {
+		t.Errorf("settings set interval_sec x TR failed: code=%d err=%q", code, errOut)
 	}
 
 	// doctor in Turkish

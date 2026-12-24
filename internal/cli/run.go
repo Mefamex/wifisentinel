@@ -17,6 +17,7 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/contract"
 	"github.com/Mefamex/wifisentinel/internal/flow"
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/open"
@@ -31,7 +32,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		return ExitUsage
 	}
 	if warn := configFilePermissionWarning(); warn != "" {
-		a.printf("%s", a.t("cli.settings.warning", warn))
+		a.printf("%s", a.t("cli.settings.warning", translateConfigErr(a.cat(), warn)))
 	}
 
 	paths, err := contract.Resolve(version())
@@ -260,8 +261,13 @@ func (a *App) cmdStatus(ctx context.Context, args []string) int {
 		return a.emitJSON(snap)
 	}
 	noneVal := a.t("cli.status.none")
-	a.printf("%s", a.t("cli.status.state", snap.State))
-	a.printf("%s", a.t("cli.status.running", snap.Running))
+	stateLabel := statusStateLabel(a.cat(), snap.State)
+	runningLabel := a.t("cli.status.running_false")
+	if snap.Running {
+		runningLabel = a.t("cli.status.running_true")
+	}
+	a.printf("%s", a.t("cli.status.state", stateLabel))
+	a.printf("%s", a.t("cli.status.running", runningLabel))
 	a.printf("%s", a.t("cli.status.network", orDefault(snap.Details.CurrentSSID, noneVal)))
 	a.printf("%s", a.t("cli.status.target", orDefault(snap.Details.TargetSSID, a.t("cli.status.target_current"))))
 	a.printf("%s", a.t("cli.status.ipv4", orDefault(snap.Details.IPv4, noneVal)))
@@ -573,3 +579,11 @@ func formatLinkIP(ipv4, ipv6, fallback string) string {
 func jsonUnmarshal(data []byte, v any) error { return json.Unmarshal(data, v) }
 
 const stateInit = "init"
+
+func statusStateLabel(cat *i18n.Catalog, st string) string {
+	key := "cli.status.state." + st
+	if val := cat.T(key); val != key {
+		return val
+	}
+	return st
+}

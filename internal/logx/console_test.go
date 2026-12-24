@@ -215,10 +215,10 @@ func TestConsoleTurkishEvents(t *testing.T) {
 		}, "UYARI  DNS/VPN hatası; Wi-Fi çalışıyor, kurtarma atlanıyor  Kafeçi Ev, DNS: zaman aşımı"},
 		{"unknown_locale", func(l *slog.Logger) {
 			l.Warn("cannot parse Wi-Fi status: unrecognized system locale; skipping recovery", "state", "init")
-		}, "UYARI  Wi-Fi durumu ayrıştırılamıyor: tanınmayan sistem dili; kurtarma atlanıyor"},
+		}, "UYARI  Wi-Fi durumu okunamıyor: tanınmayan sistem dili; kurtarma atlanıyor"},
 		{"portal", func(l *slog.Logger) {
 			l.Info("captive portal detected; waiting for login", "state", "portal_grace", "network", SafeSSID("OtelWiFi"))
-		}, "BİLGİ  Giriş portalı algılandı; giriş bekleniyor  OtelWiFi"},
+		}, "BİLGİ  Giriş sayfası algılandı; oturum açılması bekleniyor  OtelWiFi"},
 		{"failover", func(l *slog.Logger) {
 			l.Warn("failing over to backup network", "state", "failover", "reason", "target network unavailable")
 		}, "UYARI  Yedek ağa geçiliyor  hedef ağ kullanılamıyor"},
