@@ -192,6 +192,7 @@ var trCatalog = map[string]string{
 	"cli.cmd.status":           "mevcut koruma durumunu göster",
 	"cli.cmd.current":          "şu an bağlı olunan ağı göster",
 	"cli.cmd.doctor":           "gereksinimleri denetle ve çözüm öner",
+	"cli.cmd.self_test":        "yerleşik çevrimdışı doğrulama testlerini çalıştır",
 	"cli.cmd.probe":            "ağı değiştirmeden L2/L3/L7 ölçümü yap",
 	"cli.cmd.reconnect":        "hedef ağın bağlantısını kesip yeniden bağlan",
 	"cli.cmd.priority":         "kayıtlı ağ önceliğini listele veya ayarla",
@@ -479,6 +480,12 @@ var trCatalog = map[string]string{
 	"cli.doctor.captive_portal_det":     "giriş sayfasından oturum açmak gerekli",
 	"cli.doctor.captive_portal_fix":     "ağınızın açtığı giriş sayfasında oturum açın; wifisentinel bekler",
 	"cli.doctor.internet_fail_fix":      "yönlendirici, DNS ve giriş sayfasını kontrol edin; ayrıntılar için `wifisentinel probe`",
+
+	// cli: self-test
+	"cli.selftest.pass":         "[tamam]",
+	"cli.selftest.fail":         "[hata] ",
+	"cli.selftest.summary_ok":   "öz-sınama başarılı (%d/%d kontrol)",
+	"cli.selftest.summary_fail": "öz-sınama başarısız (%d/%d kontrol geçti)",
 
 	// cli: konsol
 	"cli.console.press_enter": "Bu pencereyi kapatmak için Enter'a basın...",

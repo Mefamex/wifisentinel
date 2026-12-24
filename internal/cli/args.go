@@ -28,6 +28,7 @@ var argSpecs = map[string]argSpec{
 	"probe":           {flags: []string{"--json"}},
 	"reconnect":       {},
 	"doctor":          {},
+	"self-test":       {flags: []string{"--json"}},
 	"update":          {flags: []string{"--json", "check"}},
 	"open":            {max: 1},
 	"logs":            {flags: []string{"--detail"}, values: []string{"--tail"}, max: 1},

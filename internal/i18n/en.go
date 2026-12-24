@@ -192,6 +192,7 @@ var enCatalog = map[string]string{
 	"cli.cmd.status":           "show current protection state",
 	"cli.cmd.current":          "show the currently connected network",
 	"cli.cmd.doctor":           "check requirements and suggest fixes",
+	"cli.cmd.self_test":        "run built-in offline verification checks",
 	"cli.cmd.probe":            "measure L2/L3/L7 without changing the network",
 	"cli.cmd.reconnect":        "disconnect and reconnect the target network",
 	"cli.cmd.priority":         "list or set saved-network priority",
@@ -479,6 +480,12 @@ var enCatalog = map[string]string{
 	"cli.doctor.captive_portal_det":     "portal login required",
 	"cli.doctor.captive_portal_fix":     "open the portal page printed by your network; wifisentinel waits before touching anything",
 	"cli.doctor.internet_fail_fix":      "check router, DNS, portal login; `wifisentinel probe` shows details",
+
+	// cli: self-test
+	"cli.selftest.pass":         "[ok]  ",
+	"cli.selftest.fail":         "[fail]",
+	"cli.selftest.summary_ok":   "self-test passed (%d/%d checks)",
+	"cli.selftest.summary_fail": "self-test failed (%d/%d checks passed)",
 
 	// cli: console
 	"cli.console.press_enter": "Press Enter to close this window...",

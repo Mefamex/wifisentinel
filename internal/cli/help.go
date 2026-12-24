@@ -28,6 +28,7 @@ var commands = []commandHelp{
 	{name: "status", summaryKey: "cli.cmd.status", usage: "wifisentinel status [--json]", example: []string{"wifisentinel status", "wifisentinel status --json"}, groupKey: "cli.help.group.everyday"},
 	{name: "current", summaryKey: "cli.cmd.current", usage: "wifisentinel current [--json]", example: []string{"wifisentinel current"}, groupKey: "cli.help.group.everyday"},
 	{name: "doctor", summaryKey: "cli.cmd.doctor", usage: "wifisentinel doctor", example: []string{"wifisentinel doctor"}, groupKey: "cli.help.group.diag"},
+	{name: "self-test", summaryKey: "cli.cmd.self_test", usage: "wifisentinel self-test [--json]", example: []string{"wifisentinel self-test", "wifisentinel self-test --json"}, groupKey: "cli.help.group.diag"},
 	{name: "probe", aliases: []string{"--probe"}, summaryKey: "cli.cmd.probe", usage: "wifisentinel probe [--json]", example: []string{"wifisentinel probe --json"}, groupKey: "cli.help.group.diag"},
 	{name: "reconnect", summaryKey: "cli.cmd.reconnect", usage: "wifisentinel reconnect", example: []string{"wifisentinel reconnect"}, groupKey: "cli.help.group.everyday"},
 	{name: "priority", summaryKey: "cli.cmd.priority", usage: "wifisentinel priority list [--json] | priority set <ssid> <rank>", example: []string{"wifisentinel priority list", `wifisentinel priority set "MyWiFi" 1`}, groupKey: "cli.help.group.settings"},
