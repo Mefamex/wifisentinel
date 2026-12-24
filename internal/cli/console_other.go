@@ -6,6 +6,8 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // shouldPause reports whether to wait for Enter before closing. On non-Windows
@@ -13,11 +15,11 @@ import (
 // (shells) must not be blocked.
 func shouldPause(processCount int, _ bool) bool { return processCount == 1 }
 
-func pauseBeforeClose() {
+func pauseBeforeClose(cat *i18n.Catalog) {
 	if !shouldPause(consoleProcessCount(), os.Stdin != nil) {
 		return
 	}
-	fmt.Print("Press Enter to close this window...")
+	fmt.Print(cat.T("cli.console.press_enter"))
 	bufio.NewReader(os.Stdin).ReadString('\n')
 }
 

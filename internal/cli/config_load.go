@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // loadConfigTolerant loads config, returning an error instead of exiting.
@@ -20,6 +21,7 @@ func (a *App) loadConfigOrExit() (config.Config, string, bool) {
 		printConfigError(a, path, err)
 		return cfg, path, false
 	}
+	a.setLang(cfg.Language)
 	return cfg, path, true
 }
 
@@ -29,22 +31,31 @@ func printConfigError(a *App, path string, err error) {
 			path = p
 		}
 	}
-	msg := friendlyConfigError(path, err.Error())
+	msg := friendlyConfigErrorCat(a.cat(), path, err.Error())
 	fmt.Fprintln(a.ErrOut, msg)
 }
 
 func friendlyConfigError(path, errMsg string) string {
-	// Convert Go/yaml internals into actionable user messages.
+	return friendlyConfigErrorCat(i18n.For(i18n.Resolve("")), path, errMsg)
+}
+
+func friendlyConfigErrorCat(cat *i18n.Catalog, path, errMsg string) string {
+	// Parse raw English Go/yaml/config internals first, then render the
+	// friendly message and hint in the active catalog language.
 	out := errMsg
 	out = strings.Replace(out, "yaml: unmarshal errors:\n  ", "", 1)
 	out = strings.Replace(out, "yaml: unmarshal errors:", "", 1)
+
+	hasUnknownSetting := false
 	reLineField := regexp.MustCompile(`line (\d+): field (\w+) not found in type config\.Config`)
 	if m := reLineField.FindStringSubmatch(out); len(m) == 3 {
-		out = reLineField.ReplaceAllString(out, `line `+m[1]+`: unknown setting "`+m[2]+`".`)
+		hasUnknownSetting = true
+		out = reLineField.ReplaceAllString(out, cat.T("cli.cfg.unknown_setting_line", m[1], m[2]))
 	}
 	reLineField2 := regexp.MustCompile(`line (\d+): field (\w+) not found`)
 	if m := reLineField2.FindStringSubmatch(out); len(m) == 3 {
-		out = reLineField2.ReplaceAllString(out, `line `+m[1]+`: unknown setting "`+m[2]+`".`)
+		hasUnknownSetting = true
+		out = reLineField2.ReplaceAllString(out, cat.T("cli.cfg.unknown_setting_line", m[1], m[2]))
 	}
 	// Strip the known path first so paths containing spaces are not half-trimmed.
 	if path != "" {
@@ -55,7 +66,7 @@ func friendlyConfigError(path, errMsg string) string {
 
 	location := path
 	if location == "" {
-		location = "(unknown path)"
+		location = cat.T("cli.cfg.unknown_path")
 	}
 
 	// Final rendering: `error: config file X ...` + hint.
@@ -66,28 +77,28 @@ func friendlyConfigError(path, errMsg string) string {
 		body = strings.TrimPrefix(out, "parse config")
 		body = strings.TrimPrefix(body, ":")
 		body = strings.TrimSpace(body)
-		return fmt.Sprintf("error: config file %s %s\nhint: run \"wifisentinel settings keys\" to list valid settings, or \"wifisentinel settings init --force\" to recreate the file.", location, body)
+		return cat.T("cli.cfg.file_err_hint", location, body)
 	}
-	if strings.Contains(out, "unknown setting") || strings.Contains(out, "field") {
-		return fmt.Sprintf("error: config file %s %s\nhint: run \"wifisentinel settings keys\" to list valid settings, or \"wifisentinel settings init --force\" to recreate the file.", location, body)
+	if hasUnknownSetting || strings.Contains(out, "unknown setting") || strings.Contains(out, "field") {
+		return cat.T("cli.cfg.file_err_hint", location, body)
 	}
 	if strings.Contains(out, "environment ") {
 		varName := ""
 		if m := regexp.MustCompile(`environment (\w+):`).FindStringSubmatch(out); len(m) == 2 {
 			varName = m[1]
 		}
-		hint := "hint: unset the variable or set it to a valid value."
+		hint := cat.T("cli.cfg.env_hint_generic")
 		if varName != "" {
 			if strings.Contains(out, "integer") {
-				hint = "hint: unset " + varName + " or set it to a whole number."
+				hint = cat.T("cli.cfg.env_hint_int", varName)
 			} else {
-				hint = "hint: unset " + varName + " or set it to a valid value."
+				hint = cat.T("cli.cfg.env_hint_var", varName)
 			}
 		}
-		return fmt.Sprintf("error: %s\n%s", body, hint)
+		return cat.T("cli.cfg.env_err", body, hint)
 	}
 	if strings.HasPrefix(out, "invalid configuration") {
-		return fmt.Sprintf("error: config file %s\n%s\nhint: run \"wifisentinel settings keys\" to list valid settings.", location, out)
+		return cat.T("cli.cfg.invalid_err", location, out)
 	}
-	return "error: " + body
+	return cat.T("common.error_fmt", body)
 }

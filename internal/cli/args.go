@@ -1,9 +1,11 @@
 package cli
 
 import (
-	"fmt"
+	"errors"
 	"slices"
 	"strings"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // argSpec lists what a command accepts. Everything else is refused, so a typo
@@ -80,12 +82,12 @@ func wantsHelp(name string, rest []string) bool {
 }
 
 // checkArgs returns an error for an argument the command does not know.
-func checkArgs(name string, rest []string) error {
+func checkArgs(cat *i18n.Catalog, name string, rest []string) error {
 	full, spec, args := specFor(name, rest)
 	if spec.raw {
 		return nil
 	}
-	hint := fmt.Sprintf("Run \"wifisentinel help %s\".", name)
+	hint := cat.T("cli.args.hint", name)
 	positional := 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -99,15 +101,15 @@ func checkArgs(name string, rest []string) error {
 				value = args[i]
 			}
 			if value == "" || strings.HasPrefix(value, "--") {
-				return fmt.Errorf("%s: %s needs a value. %s", full, flag, hint)
+				return errors.New(cat.T("cli.args.needs_value", full, flag, hint))
 			}
 			continue
 		}
 		if strings.HasPrefix(arg, "-") {
-			return fmt.Errorf("%s: unknown option %q. %s", full, arg, hint)
+			return errors.New(cat.T("cli.args.unknown_opt", full, arg, hint))
 		}
 		if positional++; positional > spec.max {
-			return fmt.Errorf("%s: unexpected argument %q. %s", full, arg, hint)
+			return errors.New(cat.T("cli.args.unexpected", full, arg, hint))
 		}
 	}
 	return nil

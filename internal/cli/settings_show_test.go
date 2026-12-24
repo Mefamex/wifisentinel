@@ -79,6 +79,7 @@ func TestSettingsMaxRecoveryAttemptsAndLegacyAlias(t *testing.T) {
 func TestSettingsLanguage(t *testing.T) {
 	cfgPath := t.TempDir() + "/config.yaml"
 	t.Setenv("WIFISENTINEL_CONFIG", cfgPath)
+	unsetEnv(t, "WIFISENTINEL_LANGUAGE")
 
 	var stdout, stderr bytes.Buffer
 	a := &App{Out: &stdout, ErrOut: &stderr}
