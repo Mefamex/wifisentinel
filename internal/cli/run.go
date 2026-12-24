@@ -22,11 +22,32 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/open"
 	"github.com/Mefamex/wifisentinel/internal/probe"
+	"github.com/Mefamex/wifisentinel/internal/supervisor"
 	"github.com/Mefamex/wifisentinel/internal/update"
 	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
-func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
+func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode int) {
+	// Record startup attempt BEFORE loading config or touching Wi-Fi adapters
+	// so even an early crash or config-parse failure is counted for rollback.
+	earlyPaths, earlyErr := contract.Resolve(version())
+	recordedAttempt := false
+	if earlyErr == nil && !once {
+		if rolled, fromVer, rbErr := update.RecordStartupAttempt(earlyPaths.StateDir, version()); rolled {
+			if rbErr == nil {
+				a.printf("%s", a.t("cli.update.rolled_back", version(), fromVer))
+			}
+			return ExitError
+		}
+		recordedAttempt = true
+		defer func() {
+			// Clean exits (0, already running, or handoff) never count as crashes.
+			if recordedAttempt && (exitCode == ExitOK || exitCode == ExitAlreadyRunning || exitCode == supervisor.ExitUpdateHandoff) {
+				update.DecrementStartupAttempt(earlyPaths.StateDir, version())
+			}
+		}()
+	}
+
 	cfg, _, ok := a.loadConfigOrExit()
 	if !ok {
 		return ExitUsage
@@ -89,6 +110,23 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	runCtx, stop := signal.NotifyContext(ctx, signals...)
 	defer stop()
 
+	// macOS: if running under the foreground supervisor, exit cleanly if the
+	// parent supervisor dies unexpectedly.
+	supervisor.WatchParentPipe(runCtx, stop)
+
+	// If this process started with a pending update (e.g. after a reboot
+	// without the original supervisor), mark it healthy once the 90s window
+	// elapses without crashing.
+	if !once {
+		if p, ok := update.LoadPending(paths.StateDir); ok && p.ToVersion == version() {
+			hw := update.EffectiveHealthWindow(0)
+			healthTimer := time.AfterFunc(hw, func() {
+				_ = update.CompletePending(paths.StateDir)
+			})
+			defer healthTimer.Stop()
+		}
+	}
+
 	replace := false
 	if !once {
 		replace = hasFlag(args, "--replace")
@@ -104,7 +142,46 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		UpdateCheck: func(c context.Context) update.Result {
 			return update.Check(c, version(), paths.StateDir, false, version())
 		},
+		AutoUpdate: func(c context.Context) flow.AutoUpdateResult {
+			res, auErr := update.StageAndApply(c, update.ApplyOptions{
+				CurrentVersion: version(),
+				StateDir:       paths.StateDir,
+				ApplyNow:       false,
+			})
+			if auErr != nil {
+				return flow.AutoUpdateResult{Error: auErr.Error()}
+			}
+			return flow.AutoUpdateResult{
+				Applied:     res.Applied,
+				FromVersion: res.FromVersion,
+				ToVersion:   res.ToVersion,
+				Warning:     res.Warning,
+			}
+		},
 	})
+
+	if errors.Is(err, flow.ErrUpdateHandoff) {
+		closer.Close()
+		if os.Getenv(supervisor.EnvSupervised) == "1" {
+			return supervisor.ExitUpdateHandoff
+		}
+		exePath, exeErr := os.Executable()
+		if exeErr != nil {
+			return a.failf(ExitError, "%v", exeErr)
+		}
+		childArgs := append([]string{"run"}, args...)
+		return supervisor.Run(ctx, supervisor.Options{
+			BinaryPath: exePath,
+			Args:       childArgs,
+			StateDir:   paths.StateDir,
+			Stdin:      a.In,
+			Stdout:     a.Out,
+			Stderr:     a.ErrOut,
+			OnRollback: func(failedVer, restoredVer string) {
+				a.printf("%s", a.t("cli.update.rolled_back", failedVer, restoredVer))
+			},
+		})
+	}
 
 	if err == flow.ErrAlreadyRunning {
 		return a.failf(ExitAlreadyRunning, "%s", a.t("cli.run.already_running"))

@@ -26,6 +26,20 @@ var ErrAlreadyRunning = lockfile.ErrLocked
 // ErrNoConnection means no Wi-Fi network and no target SSID (CLI exit 3).
 var ErrNoConnection = fmt.Errorf("no wireless connection and no target SSID configured")
 
+// ErrUpdateHandoff means a verified update was staged and swapped onto disk;
+// the caller should hand off execution to the foreground supervisor (or return
+// exit 75 if already supervised).
+var ErrUpdateHandoff = fmt.Errorf("update ready; handoff requested")
+
+// AutoUpdateResult is returned by Options.AutoUpdate.
+type AutoUpdateResult struct {
+	Applied     bool
+	FromVersion string
+	ToVersion   string
+	Warning     string
+	Error       string
+}
+
 // Options configures a run.
 type Options struct {
 	Cfg            config.Config
@@ -43,6 +57,11 @@ type Options struct {
 	// UpdateCheck, when non-nil, is called at most once per 24h while the
 	// state is Healthy and Cfg.UpdateCheckEnabled is true. nil disables it.
 	UpdateCheck func(ctx context.Context) update.Result
+
+	// AutoUpdate, when non-nil and Cfg.UpdateCheckEnabled && Cfg.AutoUpdateEnabled,
+	// runs at most once per 24h while Healthy (never in --once) to evaluate the
+	// 72h soak window, verify SHA-256 + self-test, and swap the binary.
+	AutoUpdate func(ctx context.Context) AutoUpdateResult
 
 	// Diagnose collects the extra evidence after a failed check. nil runs the
 	// real tests. It is not called when nothing records the result.
@@ -161,6 +180,10 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			return nil
 		}
 		r.runPeriodicTasks(daemonCtx, at, status, obs.L7)
+		if r.updateHandoff {
+			saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, false, "")
+			return ErrUpdateHandoff
+		}
 
 		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, !opts.Once, probeErr(pres))
 
@@ -203,6 +226,7 @@ type daemonRunner struct {
 	lastPortalReminder time.Time
 	lastKeepalive      time.Time
 	lastUpdateCheck    time.Time
+	updateHandoff      bool
 }
 
 func acquireDaemonLock(ctx context.Context, opts Options) (*lockfile.Lock, lockfile.InstanceMeta, error) {
@@ -486,16 +510,29 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 		r.lastKeepalive = at
 	}
 
-	// Update check: healthy only, at most once per 24h, never in --once.
-	if r.opts.UpdateCheck != nil && r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
+	// Update check / auto-update: healthy only, at most once per 24h, never in --once.
+	if r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
 		r.m.State() == state.Healthy && (r.lastUpdateCheck.IsZero() || at.Sub(r.lastUpdateCheck) >= 24*time.Hour) {
 		r.lastUpdateCheck = at
-		res := r.opts.UpdateCheck(ctx)
-		switch {
-		case res.Error != "":
-			r.logger.Debug("update check failed", "err", res.Error)
-		case res.UpdateAvailable:
-			r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
+		if r.opts.AutoUpdate != nil && r.opts.Cfg.AutoUpdateEnabled {
+			au := r.opts.AutoUpdate(ctx)
+			switch {
+			case au.Warning != "":
+				r.logger.Warn("update checksums changed; resetting 72h wait", "detail", au.Warning)
+			case au.Applied:
+				r.logger.Info("update ready; restarting into new version", "from", au.FromVersion, "to", au.ToVersion)
+				r.updateHandoff = true
+				return
+			}
+		}
+		if r.opts.UpdateCheck != nil {
+			res := r.opts.UpdateCheck(ctx)
+			switch {
+			case res.Error != "":
+				r.logger.Debug("update check failed", "err", res.Error)
+			case res.UpdateAvailable:
+				r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
+			}
 		}
 	}
 }
