@@ -1,9 +1,14 @@
 package update
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -124,5 +129,218 @@ func TestSwapRollbackMachineBackupAndEarlyAttempts(t *testing.T) {
 	}
 	if _, ok := LoadPending(stateDir); ok {
 		t.Fatal("update-pending.json should be removed after rollback")
+	}
+}
+
+func TestCleanupStaleFilesNeverDeletesOtherTools(t *testing.T) {
+	dir := t.TempDir()
+	mustCreate := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+	mustCreate("othertool.old-1.2")
+	mustCreate("othertool.old-1.2.3")
+	mustCreate("notes.new-0.7.1.999")
+	mustCreate("wifisentinel-custom.old-0.6.0")
+	mustCreate("wifisentinel.old-0.6.0")
+	mustCreate("wifisentinel.old-0.6.1")
+	mustCreate("wifisentinel.new-0.7.1.1234")
+	mustCreate("wifisentinel.failed-0.7.1.1234")
+
+	CleanupStaleFiles(dir, "wifisentinel", filepath.Join(dir, "wifisentinel.old-0.6.1"))
+
+	for _, mustKeep := range []string{
+		"othertool.old-1.2",
+		"othertool.old-1.2.3",
+		"notes.new-0.7.1.999",
+		"wifisentinel-custom.old-0.6.0",
+		"wifisentinel.old-0.6.1",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, mustKeep)); err != nil {
+			t.Errorf("CleanupStaleFiles deleted file it should have kept: %s", mustKeep)
+		}
+	}
+	for _, mustRemove := range []string{
+		"wifisentinel.old-0.6.0",
+		"wifisentinel.new-0.7.1.1234",
+		"wifisentinel.failed-0.7.1.1234",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, mustRemove)); !os.IsNotExist(err) {
+			t.Errorf("CleanupStaleFiles did not remove owned stale file: %s", mustRemove)
+		}
+	}
+}
+
+func TestCleanExitDoesNotCountTowardRollbackAndFromVersionCleansStalePending(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	exePath := filepath.Join(dir, "wifisentinel")
+	candPath := filepath.Join(dir, "wifisentinel.new-0.7.1.1")
+	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
+	_ = os.WriteFile(candPath, []byte("NEW"), 0o755)
+	_ = os.MkdirAll(stateDir, 0o700)
+	_ = os.WriteFile(filepath.Join(stateDir, "machine.json"), []byte(`{}`), 0o600)
+
+	if _, err := SwapBinary(exePath, candPath, "0.7.0", "0.7.1", stateDir, 5*time.Second); err != nil {
+		t.Fatalf("SwapBinary: %v", err)
+	}
+
+	// Simulate 5 clean start/stop cycles (Ctrl+C / exit 0 / exit 4) before 90s:
+	// Attempts must stay 0 and the version must NOT be rolled back or blacklisted.
+	for i := 0; i < 5; i++ {
+		rolled, _, err := RecordStartupAttempt(stateDir, "0.7.1")
+		if err != nil || rolled {
+			t.Fatalf("clean cycle %d: rolled=%v err=%v", i, rolled, err)
+		}
+		DecrementStartupAttempt(stateDir, "0.7.1")
+	}
+	if IsBlacklisted(stateDir, "0.7.1") {
+		t.Fatal("healthy version was blacklisted after clean stops")
+	}
+
+	// Simulate stale pending left when old FromVersion starts after power cut
+	// between SavePending and SwapBinary.
+	rolled, _, err := RecordStartupAttempt(stateDir, "0.7.0")
+	if err != nil || rolled {
+		t.Fatalf("from_version start: rolled=%v err=%v", rolled, err)
+	}
+	if _, ok := LoadPending(stateDir); ok {
+		t.Fatal("stale update-pending.json should be cleaned when FromVersion starts")
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, machineBackupName)); !os.IsNotExist(err) {
+		t.Fatal("stale machine.json.pre-update should be cleaned when FromVersion starts")
+	}
+}
+
+func TestRollbackFailsLoudlyWhenBackupMissingOrBlacklistUnwritable(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	exePath := filepath.Join(dir, "wifisentinel")
+	candPath := filepath.Join(dir, "wifisentinel.new-0.7.1.1")
+	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
+	_ = os.WriteFile(candPath, []byte("NEW"), 0o755)
+
+	pending, err := SwapBinary(exePath, candPath, "0.7.0", "0.7.1", stateDir, 5*time.Second)
+	if err != nil {
+		t.Fatalf("SwapBinary: %v", err)
+	}
+
+	// 1. Delete backup binary -> RollbackPending MUST return ErrBackupMissing
+	// and MUST keep update-pending.json on disk.
+	if err := os.Remove(pending.BackupBinaryPath); err != nil {
+		t.Fatalf("remove backup: %v", err)
+	}
+	if _, err := RollbackPending(stateDir, "crash"); !errors.Is(err, ErrBackupMissing) {
+		t.Fatalf("RollbackPending(missing backup) = %v, want ErrBackupMissing", err)
+	}
+	if _, ok := LoadPending(stateDir); !ok {
+		t.Fatal("update-pending.json was deleted even though rollback failed")
+	}
+
+	// 2. Make failed-updates.json unwritable (turn it into a directory) ->
+	// RollbackPending MUST fail and keep update-pending.json.
+	stateDir2 := filepath.Join(dir, "state2")
+	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
+	_ = os.WriteFile(candPath, []byte("NEW"), 0o755)
+	if _, err := SwapBinary(exePath, candPath, "0.7.0", "0.7.1", stateDir2, 5*time.Second); err != nil {
+		t.Fatalf("SwapBinary 2: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(stateDir2, failedUpdatesFile), 0o700); err != nil {
+		t.Fatalf("mkdir failed-updates.json: %v", err)
+	}
+	if _, err := RollbackPending(stateDir2, "crash"); err == nil {
+		t.Fatal("RollbackPending must return error when BlacklistVersion fails")
+	}
+	if _, ok := LoadPending(stateDir2); !ok {
+		t.Fatal("update-pending.json was deleted when BlacklistVersion failed")
+	}
+}
+
+func TestExactVersionLineMatching(t *testing.T) {
+	if matchesExactVersionLine("wifisentinel version 0.7.10\n", "", "wifisentinel version 0.7.1") {
+		t.Fatal("0.7.10 must NOT match 0.7.1")
+	}
+	if !matchesExactVersionLine("wifisentinel version 0.7.1\n", "", "wifisentinel version 0.7.1") {
+		t.Fatal("exact 0.7.1 should match")
+	}
+	if !matchesExactVersionLine("", "wifisentinel version 0.7.1\r\n", "wifisentinel version 0.7.1") {
+		t.Fatal("exact 0.7.1 on stderr with CRLF should match")
+	}
+}
+
+func TestSoakChecksumsDigestBoundToInstall(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	exePath := filepath.Join(dir, "wifisentinel")
+	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
+
+	tgz := makeTarGz(t, map[string][]byte{"wifisentinel": []byte("NEW")})
+	csOriginal := SHA256Bytes(tgz) + "  wifisentinel_0.7.1_linux_amd64.tar.gz\n"
+	csTampered := SHA256Bytes([]byte("other")) + "  wifisentinel_0.7.1_linux_amd64.tar.gz\n"
+
+	var csFetches atomic.Int32
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			_ = json.NewEncoder(w).Encode(ReleaseFull{
+				TagName: "v0.7.1",
+				HTMLURL: srvURL + "/releases/tag/v0.7.1",
+				Assets: []Asset{
+					{Name: "checksums.txt", BrowserDownloadURL: srvURL + "/dl/checksums.txt"},
+					{Name: "wifisentinel_0.7.1_linux_amd64.tar.gz", BrowserDownloadURL: srvURL + "/dl/linux.tar.gz"},
+				},
+			})
+		case "/dl/checksums.txt":
+			// First two fetches (initial soak sight + soak ready check) return original;
+			// third fetch (during DownloadAndVerifyRelease) returns tampered checksums.txt.
+			if csFetches.Add(1) >= 3 {
+				_, _ = w.Write([]byte(csTampered))
+				return
+			}
+			_, _ = w.Write([]byte(csOriginal))
+		case "/dl/linux.tar.gz":
+			_, _ = w.Write(tgz)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	opts := ApplyOptions{
+		CurrentVersion:   "0.7.0",
+		ExePath:          exePath,
+		StateDir:         stateDir,
+		AllowNonOfficial: true,
+		Now:              func() time.Time { return now },
+		SoakDuration:     72 * time.Hour,
+		Download: DownloadOptions{
+			BaseURL:              srv.URL + "/releases/latest",
+			AllowInsecureTestURL: true,
+			GOOS:                 "linux",
+			GOARCH:               "amd64",
+		},
+	}
+
+	// Sight 1: starts soak.
+	res, err := StageAndApply(context.Background(), opts)
+	if err != nil || res.Decision != SoakWaiting {
+		t.Fatalf("sight 1 = (%+v, %v), want SoakWaiting", res, err)
+	}
+
+	// After 72h: EvaluateSoak succeeds (fetch 2), then DownloadAndVerifyRelease
+	// sees altered checksums.txt (fetch 3) and MUST reject with ErrChecksumMismatch.
+	now = now.Add(73 * time.Hour)
+	_, err = StageAndApply(context.Background(), opts)
+	if !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("tampered checksums.txt between soak and download: err = %v, want ErrChecksumMismatch", err)
+	}
+	gotBin, _ := os.ReadFile(exePath)
+	if string(gotBin) != "OLD" {
+		t.Fatalf("exePath was modified despite checksum mismatch: %q", gotBin)
 	}
 }

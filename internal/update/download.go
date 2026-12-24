@@ -29,10 +29,11 @@ const (
 	// builds this value is fixed and cannot be overridden by config or env.
 	DefaultSoakDuration = 72 * time.Hour
 
-	maxChecksumsBytes = 256 * 1024       // 256 KiB
-	maxArchiveBytes   = 32 * 1024 * 1024 // 32 MiB
-	maxBinaryBytes    = 64 * 1024 * 1024 // 64 MiB decompressed cap
-	downloadTimeout   = 30 * time.Second
+	maxChecksumsBytes      = 256 * 1024       // 256 KiB
+	maxArchiveBytes        = 32 * 1024 * 1024 // 32 MiB
+	maxBinaryBytes         = 64 * 1024 * 1024 // 64 MiB decompressed cap
+	downloadTimeout        = 30 * time.Second
+	archiveDownloadTimeout = 5 * time.Minute
 
 	officialReleasesURL = "https://api.github.com/repos/Mefamex/wifisentinel/releases/latest"
 )
@@ -77,12 +78,13 @@ type ReleaseFull struct {
 // are ignored so no environment variable or caller option can bypass HTTPS,
 // host allowlisting, or the 72-hour soak window.
 type DownloadOptions struct {
-	BaseURL              string
-	AllowInsecureTestURL bool
-	UserAgent            string
-	GOOS                 string
-	GOARCH               string
-	Client               *http.Client
+	BaseURL                 string
+	AllowInsecureTestURL    bool
+	UserAgent               string
+	GOOS                    string
+	GOARCH                  string
+	Client                  *http.Client
+	ExpectedChecksumsSHA256 string // when non-empty, downloaded checksums.txt must match this SHA-256
 }
 
 // effectiveReleasesURL returns the release metadata endpoint.
@@ -252,19 +254,20 @@ func FindAsset(rel ReleaseFull, name string) (Asset, bool) {
 // DownloadBytes fetches a release asset (at most 1 allowlisted redirect) up to maxBytes.
 func DownloadBytes(ctx context.Context, rawURL string, maxBytes int64, opts DownloadOptions) ([]byte, error) {
 	var buf bytes.Buffer
-	if err := downloadToWriter(ctx, rawURL, maxBytes, opts, &buf); err != nil {
+	if err := downloadToWriter(ctx, rawURL, maxBytes, downloadTimeout, opts, &buf); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
 }
 
-// DownloadToFile downloads a release asset directly into destPath with size cap.
+// DownloadToFile downloads a release archive directly into destPath with size cap
+// and a generous timeout suitable for slow Wi-Fi links.
 func DownloadToFile(ctx context.Context, rawURL, destPath string, maxBytes int64, opts DownloadOptions) error {
 	f, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	err = downloadToWriter(ctx, rawURL, maxBytes, opts, f)
+	err = downloadToWriter(ctx, rawURL, maxBytes, archiveDownloadTimeout, opts, f)
 	closeErr := f.Close()
 	if err != nil {
 		_ = os.Remove(destPath)
@@ -277,13 +280,13 @@ func DownloadToFile(ctx context.Context, rawURL, destPath string, maxBytes int64
 	return nil
 }
 
-func downloadToWriter(ctx context.Context, rawURL string, maxBytes int64, opts DownloadOptions, dst io.Writer) error {
+func downloadToWriter(ctx context.Context, rawURL string, maxBytes int64, timeout time.Duration, opts DownloadOptions, dst io.Writer) error {
 	allowTest := allowTestHTTP(opts)
 	if _, err := validateURL(rawURL, allowTest); err != nil {
 		return err
 	}
 
-	reqCtx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	client := newDirectHTTPClient(opts)
@@ -527,6 +530,12 @@ func DownloadAndVerifyRelease(ctx context.Context, rel ReleaseFull, destBinaryPa
 	csBytes, err := DownloadBytes(ctx, csAsset.BrowserDownloadURL, maxChecksumsBytes, opts)
 	if err != nil {
 		return fmt.Errorf("download checksums.txt: %w", err)
+	}
+	if opts.ExpectedChecksumsSHA256 != "" {
+		gotCS := SHA256Bytes(csBytes)
+		if gotCS != strings.ToLower(strings.TrimSpace(opts.ExpectedChecksumsSHA256)) {
+			return fmt.Errorf("%w: checksums.txt digest changed (%s != %s)", ErrChecksumMismatch, gotCS, opts.ExpectedChecksumsSHA256)
+		}
 	}
 	checksums, err := ParseChecksums(csBytes)
 	if err != nil {

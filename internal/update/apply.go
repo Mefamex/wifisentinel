@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -36,6 +37,7 @@ var (
 	ErrDirNotWritable     = errors.New("binary directory is not writable")
 	ErrBlacklistedVersion = errors.New("version is blacklisted after a previous failure")
 	ErrCandidateInvalid   = errors.New("downloaded candidate failed verification")
+	ErrBackupMissing      = errors.New("backup binary is missing; cannot roll back")
 )
 
 // PendingUpdate is persisted atomically in state_dir/update-pending.json
@@ -155,9 +157,9 @@ func VerifyCandidateBinary(ctx context.Context, candidatePath, expectedVersion s
 	if err := verCmd.Run(); err != nil {
 		return fmt.Errorf("%w: version command failed: %v", ErrCandidateInvalid, err)
 	}
-	combined := strings.TrimSpace(verOut.String() + "\n" + verErr.String())
-	if !strings.Contains(combined, wantVer) {
-		return fmt.Errorf("%w: version output %q does not match %q", ErrCandidateInvalid, combined, wantVer)
+	if !matchesExactVersionLine(verOut.String(), verErr.String(), wantVer) {
+		combined := strings.TrimSpace(verOut.String() + "\n" + verErr.String())
+		return fmt.Errorf("%w: version output %q does not exactly match %q", ErrCandidateInvalid, combined, wantVer)
 	}
 
 	stCtx, stCancel := context.WithTimeout(ctx, 30*time.Second)
@@ -176,6 +178,19 @@ func VerifyCandidateBinary(ctx context.Context, candidatePath, expectedVersion s
 		return fmt.Errorf("%w: self-test JSON did not report ok=true", ErrCandidateInvalid)
 	}
 	return nil
+}
+
+// matchesExactVersionLine checks that at least one trimmed output line equals
+// wantVer verbatim (so "0.7.10" never matches "0.7.1").
+func matchesExactVersionLine(stdout, stderr, wantVer string) bool {
+	for _, stream := range []string{stdout, stderr} {
+		for _, line := range strings.Split(stream, "\n") {
+			if strings.TrimSpace(line) == wantVer {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // LoadPending reads state_dir/update-pending.json if present.
@@ -197,16 +212,27 @@ func SavePending(stateDir string, p PendingUpdate) error {
 }
 
 // RecordStartupAttempt MUST be called at the very start of `wifisentinel run`
-// before loading config or touching Wi-Fi adapters. If update-pending.json
-// targets currentVersion, Attempts is incremented and persisted immediately so
-// even an early crash is counted. If Attempts exceeds maxStartupAttempts, it
-// triggers an automatic rollback and returns (rolledBack=true, prevVersion, err).
+// before loading config or touching Wi-Fi adapters.
+//   - If update-pending.json targets currentVersion (ToVersion), Attempts is
+//     incremented and persisted immediately so even an early crash is counted.
+//     If Attempts exceeds maxStartupAttempts, an automatic rollback runs.
+//   - If currentVersion matches FromVersion (e.g. power failed between
+//     SavePending and the binary swap, or the user rolled back manually), the
+//     stale update-pending.json and machine.json.pre-update are cleaned up.
 func RecordStartupAttempt(stateDir, currentVersion string) (bool, string, error) {
 	p, ok := LoadPending(stateDir)
 	if !ok {
 		return false, "", nil
 	}
-	if normalizeTag(p.ToVersion) != normalizeTag(currentVersion) {
+	cur := normalizeTag(currentVersion)
+	if normalizeTag(p.FromVersion) == cur && normalizeTag(p.ToVersion) != cur {
+		if p.MachineBackupPath != "" {
+			_ = os.Remove(p.MachineBackupPath)
+		}
+		_ = os.Remove(filepath.Join(stateDir, pendingFile))
+		return false, "", nil
+	}
+	if normalizeTag(p.ToVersion) != cur {
 		return false, "", nil
 	}
 	p.Attempts++
@@ -218,6 +244,22 @@ func RecordStartupAttempt(stateDir, currentVersion string) (bool, string, error)
 		return true, fromVer, err
 	}
 	return false, "", nil
+}
+
+// DecrementStartupAttempt undoes the attempt increment recorded by
+// RecordStartupAttempt when the process exits cleanly (exit 0, user signal,
+// or exit 4 already-running) before the 90-second health window elapses, so
+// clean restarts never cause a healthy version to be rolled back or blacklisted.
+func DecrementStartupAttempt(stateDir, currentVersion string) {
+	p, ok := LoadPending(stateDir)
+	if !ok {
+		return
+	}
+	if normalizeTag(p.ToVersion) != normalizeTag(currentVersion) || p.Attempts <= 0 {
+		return
+	}
+	p.Attempts--
+	_ = SavePending(stateDir, p)
 }
 
 // CompletePending marks an active update healthy: removes update-pending.json
@@ -232,7 +274,7 @@ func CompletePending(stateDir string) error {
 	}
 	_ = os.Remove(filepath.Join(stateDir, pendingFile))
 	if p.BinaryPath != "" {
-		CleanupStaleFiles(filepath.Dir(p.BinaryPath), "")
+		CleanupStaleFiles(filepath.Dir(p.BinaryPath), filepath.Base(p.BinaryPath), "")
 	}
 	return nil
 }
@@ -352,32 +394,47 @@ func swapExecutableFiles(exePath, candidatePath, backupPath string) error {
 
 // RollbackPending restores the backup binary and machine.json.pre-update,
 // blacklists the failed target version, and removes update-pending.json.
+// If the backup binary is missing, binary restore fails, or blacklisting fails,
+// RollbackPending returns an error and leaves update-pending.json on disk so
+// recovery metadata is never lost.
 func RollbackPending(stateDir, reason string) (string, error) {
 	p, ok := LoadPending(stateDir)
 	if !ok {
 		return "", fmt.Errorf("no pending update to roll back")
 	}
 
-	_ = BlacklistVersion(stateDir, p.ToVersion, reason)
+	if err := BlacklistVersion(stateDir, p.ToVersion, reason); err != nil {
+		return p.FromVersion, fmt.Errorf("blacklist failed version v%s: %w", p.ToVersion, err)
+	}
 
-	var restoreErr error
-	if p.BackupBinaryPath != "" && p.BinaryPath != "" {
-		if _, err := os.Stat(p.BackupBinaryPath); err == nil {
-			if runtime.GOOS == "windows" {
-				failedCopy := fmt.Sprintf("%s.failed-%s.%d", p.BinaryPath, normalizeTag(p.ToVersion), os.Getpid())
-				_ = os.Rename(p.BinaryPath, failedCopy)
-				if err := os.Rename(p.BackupBinaryPath, p.BinaryPath); err != nil {
-					restoreErr = fmt.Errorf("restore backup binary: %w", err)
-				}
-				_ = os.Remove(failedCopy)
-			} else {
-				if err := copyFileAtomic(p.BackupBinaryPath, p.BinaryPath, 0o755); err != nil {
-					restoreErr = fmt.Errorf("restore backup binary: %w", err)
-				} else {
-					syncDir(filepath.Dir(p.BinaryPath))
-				}
-			}
+	if p.BackupBinaryPath == "" || p.BinaryPath == "" {
+		return p.FromVersion, ErrBackupMissing
+	}
+	if _, err := os.Stat(p.BackupBinaryPath); err != nil {
+		return p.FromVersion, fmt.Errorf("%w: %s", ErrBackupMissing, p.BackupBinaryPath)
+	}
+
+	if runtime.GOOS == "windows" {
+		failedCopy := fmt.Sprintf("%s.failed-%s.%d", p.BinaryPath, normalizeTag(p.ToVersion), os.Getpid())
+		movedCur := false
+		if err := os.Rename(p.BinaryPath, failedCopy); err == nil {
+			movedCur = true
 		}
+		if err := os.Rename(p.BackupBinaryPath, p.BinaryPath); err != nil {
+			// Put the moved executable back so the user is never left without a binary.
+			if movedCur {
+				_ = os.Rename(failedCopy, p.BinaryPath)
+			}
+			return p.FromVersion, fmt.Errorf("restore backup binary: %w", err)
+		}
+		if movedCur {
+			_ = os.Remove(failedCopy)
+		}
+	} else {
+		if err := copyFileAtomic(p.BackupBinaryPath, p.BinaryPath, 0o755); err != nil {
+			return p.FromVersion, fmt.Errorf("restore backup binary: %w", err)
+		}
+		syncDir(filepath.Dir(p.BinaryPath))
 	}
 
 	if p.MachineBackupPath != "" && p.MachinePath != "" {
@@ -388,12 +445,35 @@ func RollbackPending(stateDir, reason string) (string, error) {
 	}
 
 	_ = os.Remove(filepath.Join(stateDir, pendingFile))
-	return p.FromVersion, restoreErr
+	return p.FromVersion, nil
 }
 
-// CleanupStaleFiles removes leftover *.new-* temp binaries and unlocked *.old-*
-// backups (never removing keepBackupPath). Errors are ignored (Windows locks).
-func CleanupStaleFiles(dir, keepBackupPath string) {
+var (
+	reOldSuffix    = regexp.MustCompile(`^\.old-[0-9]+\.[0-9]+\.[0-9]+$`)
+	reNewSuffix    = regexp.MustCompile(`^\.new-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$`)
+	reFailedSuffix = regexp.MustCompile(`^\.failed-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$`)
+)
+
+// isOwnedStaleFile reports whether name is a stale temp/backup file created by
+// wifisentinel for binaryBase (e.g. "wifisentinel.old-0.6.0",
+// "wifisentinel.new-0.7.1.1234", "wifisentinel.exe.failed-0.7.1.1234").
+// Files belonging to other tools in shared directories such as ~/.local/bin
+// are never matched.
+func isOwnedStaleFile(name, binaryBase string) bool {
+	if binaryBase == "" || !strings.HasPrefix(name, binaryBase) {
+		return false
+	}
+	suffix := strings.TrimPrefix(name, binaryBase)
+	return reOldSuffix.MatchString(suffix) || reNewSuffix.MatchString(suffix) || reFailedSuffix.MatchString(suffix)
+}
+
+// CleanupStaleFiles removes leftover temp/backup files owned by binaryBase
+// (never removing keepBackupPath or files belonging to other programs).
+// Errors are ignored (e.g. Windows locks on an active supervisor binary).
+func CleanupStaleFiles(dir, binaryBase, keepBackupPath string) {
+	if binaryBase == "" {
+		return
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -407,7 +487,7 @@ func CleanupStaleFiles(dir, keepBackupPath string) {
 		if keepBackupPath != "" && name == keepBase {
 			continue
 		}
-		if strings.Contains(name, ".new-") || strings.Contains(name, ".old-") || strings.Contains(name, ".failed-") {
+		if isOwnedStaleFile(name, binaryBase) {
 			_ = os.Remove(filepath.Join(dir, name))
 		}
 	}
@@ -493,9 +573,10 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 
 	var rel ReleaseFull
 	var targetVer string
+	dlOpts := opts.Download
 
 	if opts.ApplyNow {
-		rel, err = FetchRelease(ctx, opts.Download)
+		rel, err = FetchRelease(ctx, dlOpts)
 		if err != nil {
 			return ApplyResult{}, err
 		}
@@ -512,7 +593,7 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 			StateDir:       opts.StateDir,
 			Now:            opts.Now,
 			SoakDuration:   opts.SoakDuration,
-			Download:       opts.Download,
+			Download:       dlOpts,
 		})
 		if err != nil {
 			return ApplyResult{}, err
@@ -528,6 +609,9 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 		}
 		rel = soakRes.Release
 		targetVer = soakRes.Version
+		// Bind the installation strictly to the exact checksums.txt digest
+		// that survived the 72-hour soak window.
+		dlOpts.ExpectedChecksumsSHA256 = soakRes.ChecksumsSHA256
 	}
 
 	if IsBlacklisted(opts.StateDir, targetVer) {
@@ -537,7 +621,7 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 	candidatePath := fmt.Sprintf("%s.new-%s.%d", exePath, targetVer, os.Getpid())
 	defer os.Remove(candidatePath) // no-op once renamed into place
 
-	if err := DownloadAndVerifyRelease(ctx, rel, candidatePath, opts.Download); err != nil {
+	if err := DownloadAndVerifyRelease(ctx, rel, candidatePath, dlOpts); err != nil {
 		return ApplyResult{}, err
 	}
 	if err := VerifyCandidateBinary(ctx, candidatePath, targetVer); err != nil {

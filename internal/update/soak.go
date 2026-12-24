@@ -37,11 +37,12 @@ type SoakState struct {
 
 // SoakResult is returned by EvaluateSoak.
 type SoakResult struct {
-	Decision  SoakDecision
-	Release   ReleaseFull
-	Version   string
-	Remaining time.Duration
-	Warning   string
+	Decision        SoakDecision
+	Release         ReleaseFull
+	Version         string
+	ChecksumsSHA256 string
+	Remaining       time.Duration
+	Warning         string
 }
 
 // SoakOptions configures EvaluateSoak.
@@ -158,9 +159,10 @@ func EvaluateSoak(ctx context.Context, opts SoakOptions) (SoakResult, error) {
 
 	// Soak window elapsed and checksums.txt digest still matches.
 	return SoakResult{
-		Decision: SoakReady,
-		Release:  rel,
-		Version:  latest,
+		Decision:        SoakReady,
+		Release:         rel,
+		Version:         latest,
+		ChecksumsSHA256: csDigest,
 	}, nil
 }
 
