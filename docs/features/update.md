@@ -3,7 +3,7 @@
 > **What It Does:** Keeps official GitHub Release installations of WiFi Sentinel up to date automatically (opt-out) after a 72-hour soak window, verifying `checksums.txt` SHA-256, exact `version` output, and built-in offline `wifisentinel self-test` before handing off to a foreground supervisor with automatic rollback.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24 (`53839b0`)  
+> **Last verified:** 2026-12-24 (`4daacb5`)  
 > **Verification command:** `go test -race -count=1 ./internal/update ./internal/selftest ./internal/supervisor ./internal/cli`
 
 ---
