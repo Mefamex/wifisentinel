@@ -137,4 +137,5 @@
 - **no-autostart (2026-12-23):** never a service, never started at login, no command for it → `docs/ASKED/no-autostart.md`
 - **chosen-network (2026-12-23):** with `ssid` set, a network the user joined is kept → `docs/ASKED/chosen-network.md`
 - **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; implemented (PR #26) → `docs/ASKED/dns-failure.md`
-- **update-check:** check-only; 24h; checksum rule before any self-update (J1 above, `docs/NOTES.md`)
+- **agent-decisions-review (2026-12-24):** all 9 remaining `2026-12-09` agent decisions reviewed (`Naming E3`–`J1 update`, zero `Pending`); RSSI ranking and J1 self-update tracked in `docs/TODO.md` → `docs/ASKED/agent-decisions-review.md`
+- **update-check:** check-only today; `J1 update` revised 2026-12-24 for SHA-256 + built-in `self-test` auto-update (`docs/ASKED/agent-decisions-review.md`, `docs/NOTES.md`)
