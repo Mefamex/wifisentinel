@@ -149,6 +149,10 @@ var enCatalog = map[string]string{
 	"logx.event.list_profiles_failed":      "List saved profiles failed",
 	"logx.event.keepalive_failed":          "Keepalive failed",
 	"logx.event.update_check_failed":       "Update check failed",
+	"logx.event.update_checksums_changed":  "Update checksums changed; resetting 72h wait",
+	"logx.event.update_ready_restart":      "Update ready; restarting into new version",
+	"logx.event.auto_update_skipped":       "Auto-update skipped",
+	"logx.event.update_rolled_back":        "Update rolled back",
 
 	// logx: support bundle export terminal UI
 	"logx.export.summary_strict":    "strict: all network names, interface names and local paths are masked",
@@ -192,6 +196,7 @@ var enCatalog = map[string]string{
 	"cli.cmd.status":           "show current protection state",
 	"cli.cmd.current":          "show the currently connected network",
 	"cli.cmd.doctor":           "check requirements and suggest fixes",
+	"cli.cmd.self_test":        "run built-in offline verification checks",
 	"cli.cmd.probe":            "measure L2/L3/L7 without changing the network",
 	"cli.cmd.reconnect":        "disconnect and reconnect the target network",
 	"cli.cmd.priority":         "list or set saved-network priority",
@@ -280,10 +285,17 @@ var enCatalog = map[string]string{
 	"cli.cfg.err.read_config":       "read config %s: %s",
 
 	// cli: update
-	"cli.update.err":       "could not check for updates: %s",
-	"cli.update.available": "A new version is available: v%s (you have v%s).",
-	"cli.update.download":  "Download: %s",
-	"cli.update.uptodate":  "wifisentinel v%s is up to date.",
+	"cli.update.err":              "could not check for updates: %s",
+	"cli.update.available":        "A new version is available: v%s (you have v%s).",
+	"cli.update.download":         "Download: %s",
+	"cli.update.uptodate":         "wifisentinel v%s is up to date.",
+	"cli.update.applied":          "Updated wifisentinel from v%s to v%s. Restart to use the new version.",
+	"cli.update.apply_err":        "could not apply update: %s",
+	"cli.update.not_official":     "self-update is only enabled on official GitHub Release builds; download manually or rebuild from source",
+	"cli.update.managed_install":  "wifisentinel is in a system or package-managed directory; update it through your package manager",
+	"cli.update.dir_not_writable": "cannot write to the wifisentinel installation directory",
+	"cli.update.rolled_back":      "Update v%s failed; rolled back to v%s",
+	"cli.update.rollback_err":     "automatic rollback failed: %v (restore the .old backup manually; see docs/features/update.md)",
 
 	// cli: settings & presets
 	"cli.settings.edit_requires":        "settings --edit requires key=value",
@@ -479,6 +491,12 @@ var enCatalog = map[string]string{
 	"cli.doctor.captive_portal_det":     "portal login required",
 	"cli.doctor.captive_portal_fix":     "open the portal page printed by your network; wifisentinel waits before touching anything",
 	"cli.doctor.internet_fail_fix":      "check router, DNS, portal login; `wifisentinel probe` shows details",
+
+	// cli: self-test
+	"cli.selftest.pass":         "[ok]  ",
+	"cli.selftest.fail":         "[fail]",
+	"cli.selftest.summary_ok":   "self-test passed (%d/%d checks)",
+	"cli.selftest.summary_fail": "self-test failed (%d/%d checks passed)",
 
 	// cli: console
 	"cli.console.press_enter": "Press Enter to close this window...",

@@ -285,6 +285,10 @@ var staticEventKeys = map[string]string{
 	"list saved profiles failed":                                                     "logx.event.list_profiles_failed",
 	"keepalive failed":                                                               "logx.event.keepalive_failed",
 	"update check failed":                                                            "logx.event.update_check_failed",
+	"update checksums changed; resetting 72h wait":                                   "logx.event.update_checksums_changed",
+	"update ready; restarting into new version":                                      "logx.event.update_ready_restart",
+	"auto-update skipped":                                                            "logx.event.auto_update_skipped",
+	"update rolled back":                                                             "logx.event.update_rolled_back",
 }
 
 // eventText turns a log message into a localized sentence. Values used in the

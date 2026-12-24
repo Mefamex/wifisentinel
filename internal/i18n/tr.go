@@ -149,6 +149,10 @@ var trCatalog = map[string]string{
 	"logx.event.list_profiles_failed":      "Kayıtlı ağ profilleri listelenemedi",
 	"logx.event.keepalive_failed":          "Oturum yenileme isteği başarısız",
 	"logx.event.update_check_failed":       "Güncelleme kontrolü başarısız",
+	"logx.event.update_checksums_changed":  "Güncelleme doğrulama dosyası değişti; 72 saatlik bekleme sıfırlandı",
+	"logx.event.update_ready_restart":      "Güncelleme hazır; yeni sürüm başlatılıyor",
+	"logx.event.auto_update_skipped":       "Otomatik güncelleme atlandı",
+	"logx.event.update_rolled_back":        "Güncelleme geri alındı",
 
 	// logx: destek paketi dışa aktarma terminal arayüzü
 	"logx.export.summary_strict":    "strict: tüm ağ adları, arayüz adları ve yerel dosya yolları maskelenir",
@@ -192,6 +196,7 @@ var trCatalog = map[string]string{
 	"cli.cmd.status":           "mevcut koruma durumunu göster",
 	"cli.cmd.current":          "şu an bağlı olunan ağı göster",
 	"cli.cmd.doctor":           "gereksinimleri denetle ve çözüm öner",
+	"cli.cmd.self_test":        "yerleşik çevrimdışı doğrulama testlerini çalıştır",
 	"cli.cmd.probe":            "ağı değiştirmeden L2/L3/L7 ölçümü yap",
 	"cli.cmd.reconnect":        "hedef ağın bağlantısını kesip yeniden bağlan",
 	"cli.cmd.priority":         "kayıtlı ağ önceliğini listele veya ayarla",
@@ -280,10 +285,17 @@ var trCatalog = map[string]string{
 	"cli.cfg.err.read_config":       "ayar dosyası okunamadı %s: %s",
 
 	// cli: güncelleme
-	"cli.update.err":       "güncelleme kontrol edilemedi: %s",
-	"cli.update.available": "Yeni bir sürüm mevcut: v%s (mevcut sürüm: v%s).",
-	"cli.update.download":  "İndirme bağlantısı: %s",
-	"cli.update.uptodate":  "wifisentinel v%s güncel.",
+	"cli.update.err":              "güncelleme kontrol edilemedi: %s",
+	"cli.update.available":        "Yeni bir sürüm mevcut: v%s (mevcut sürüm: v%s).",
+	"cli.update.download":         "İndirme bağlantısı: %s",
+	"cli.update.uptodate":         "wifisentinel v%s güncel.",
+	"cli.update.applied":          "wifisentinel v%s sürümünden v%s sürümüne güncellendi. Yeni sürüm için yeniden başlatın.",
+	"cli.update.apply_err":        "güncelleme uygulanamadı: %s",
+	"cli.update.not_official":     "otomatik güncelleme yalnızca resmi GitHub Release derlemelerinde etkindir; elle indirin veya kaynaktan derleyin",
+	"cli.update.managed_install":  "wifisentinel sistem veya paket yöneticisi klasöründe; paket yöneticinizle güncelleyin",
+	"cli.update.dir_not_writable": "wifisentinel kurulum klasörüne yazılamıyor",
+	"cli.update.rolled_back":      "v%s güncellemesi başarısız oldu; v%s sürümüne geri dönüldü",
+	"cli.update.rollback_err":     "otomatik geri alma başarısız: %v (.old yedeğini elle geri yükleyin; bkz. docs/features/update.md)",
 
 	// cli: ayarlar ve profiller
 	"cli.settings.edit_requires":        "settings --edit için key=value gereklidir",
@@ -479,6 +491,12 @@ var trCatalog = map[string]string{
 	"cli.doctor.captive_portal_det":     "giriş sayfasından oturum açmak gerekli",
 	"cli.doctor.captive_portal_fix":     "ağınızın açtığı giriş sayfasında oturum açın; wifisentinel bekler",
 	"cli.doctor.internet_fail_fix":      "yönlendirici, DNS ve giriş sayfasını kontrol edin; ayrıntılar için `wifisentinel probe`",
+
+	// cli: self-test
+	"cli.selftest.pass":         "[tamam]",
+	"cli.selftest.fail":         "[hata] ",
+	"cli.selftest.summary_ok":   "öz-sınama başarılı (%d/%d kontrol)",
+	"cli.selftest.summary_fail": "öz-sınama başarısız (%d/%d kontrol geçti)",
 
 	// cli: konsol
 	"cli.console.press_enter": "Bu pencereyi kapatmak için Enter'a basın...",

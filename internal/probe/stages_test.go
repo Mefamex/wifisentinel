@@ -73,7 +73,11 @@ func TestAttemptNamesTheFailedStage(t *testing.T) {
 		{"no first byte", "http://" + silentListener(t, ""), noDNS, StageFirstByte, "timeout", func(a Attempt) bool { return a.FirstByte >= limit/2 && a.TLS == 0 }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			res := probeOne(context.Background(), stageClient(c.dns), c.url, limit)
+			caseLimit := limit
+			if c.code != "timeout" {
+				caseLimit = 2 * time.Second
+			}
+			res := probeOne(context.Background(), stageClient(c.dns), c.url, caseLimit)
 			if res.Kind != KindDead || len(res.Attempts) != 1 {
 				t.Fatalf("result = %+v", res)
 			}

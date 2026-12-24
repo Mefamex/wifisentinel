@@ -9,15 +9,25 @@ import (
 
 // These values are overridden with -ldflags "-X ...".
 // Version is bumped with each release so plain source builds stay close.
+// OfficialRelease is set to "true" ONLY by official GitHub Release builds
+// (.goreleaser.yaml / release workflow). Local builds and `go install` leave
+// it "false", which restricts auto-update to check-only mode.
 var (
-	Version = "0.6.0"
-	Commit  = "dev"
-	Date    = "unknown"
+	Version         = "0.7.0"
+	Commit          = "dev"
+	Date            = "unknown"
+	OfficialRelease = "false"
 )
+
+// IsOfficialRelease reports whether this binary was built by the official
+// release pipeline (required before self-updating).
+func IsOfficialRelease() bool {
+	return OfficialRelease == "true"
+}
 
 // defaultVersion is the literal above; when ldflags did not change it, a
 // `go install module@vX.Y.Z` build can still report its real module version.
-const defaultVersion = "0.6.0"
+const defaultVersion = "0.7.0"
 
 func init() {
 	if Version != defaultVersion {

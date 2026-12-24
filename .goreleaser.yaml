@@ -21,6 +21,7 @@ builds:
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Version={{.Version}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Commit={{.Commit}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Date={{.Date}}
+      - -X github.com/Mefamex/wifisentinel/internal/buildinfo.OfficialRelease=true
 
   - id: wifisentinel-windows
     main: ./cmd/wifisentinel
@@ -34,6 +35,7 @@ builds:
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Version={{.Version}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Commit={{.Commit}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Date={{.Date}}
+      - -X github.com/Mefamex/wifisentinel/internal/buildinfo.OfficialRelease=true
 
   - id: wifisentinel-darwin
     main: ./cmd/wifisentinel
@@ -47,6 +49,7 @@ builds:
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Version={{.Version}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Commit={{.Commit}}
       - -X github.com/Mefamex/wifisentinel/internal/buildinfo.Date={{.Date}}
+      - -X github.com/Mefamex/wifisentinel/internal/buildinfo.OfficialRelease=true
 
 archives:
   - id: wifisentinel-linux

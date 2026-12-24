@@ -74,6 +74,7 @@ type Config struct {
 	Priority              []string `yaml:"priority" json:"priority"`
 
 	UpdateCheckEnabled bool `yaml:"update_check_enabled" json:"update_check_enabled"`
+	AutoUpdateEnabled  bool `yaml:"auto_update_enabled" json:"auto_update_enabled"`
 
 	// Interface language ("auto", "en", "tr").
 	Language string `yaml:"language" json:"language"`
@@ -124,6 +125,7 @@ func Default() Config {
 		MeteredSSIDs:          []string{},
 		Priority:              []string{},
 		UpdateCheckEnabled:    true,
+		AutoUpdateEnabled:     true,
 		Language:              i18n.LangAuto,
 		MaxActionsPerHour:     6,
 		MaxRadioCyclesPerHour: 2,

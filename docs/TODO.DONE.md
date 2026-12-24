@@ -14,6 +14,11 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-24 06:04 +03:00] - v0.7.0 release preparation (safe auto-update, self-test, SHA-pinned workflows)
+- **Feature:** update
+- **Changes:** merged `feat/auto-update` (`4daacb5`) adding `buildinfo.OfficialRelease`, `auto_update_enabled` (default `true`), 72h soak + `checksums.txt` SHA-256 pin, background download/verification, locked version-checked swap with `.old-<ver>` backups, built-in offline `wifisentinel self-test`, depth-1 foreground supervisor (Linux `Pdeathsig` + `LockOSThread`, Windows Job Object, macOS pipe EOF) with 90s rollback + disk WARN log + in-memory skip versions, startup debris cleanup, real-binary 3-OS E2E tests, SHA-pinned workflows + weekly Dependabot, and `docs/features/update.md`. Bumped version to `0.7.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
+- **Verification:** `make verify` (ALL_OK, 17/17 packages `-race`, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.7.0` PR (awaiting review before merge/tag).
+
 ### [2026-12-24 05:03 +03:00] - v0.6.0 release preparation
 - **Changes:** fixed YAML unmarshal internal struct/type leaks in `friendlyConfigError` (EN and TR), closed Turkish CLI/config/status/paths/current/gettext `LANGUAGE` gaps with AST and disk-log regression tests (`5670b2e`), and bumped version to `0.6.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
 - **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.6.0` PR before annotated tag `v0.6.0`.
@@ -69,8 +74,4 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-23 20:59 +03:00] - Every command checked, argument handling fixed
 - **Changes:** one table of allowed arguments for all commands (`internal/cli/args.go`). Fixed: `--help` ran the command, `settings` crashed, a preset replaced a broken config file with defaults, ignored typos, failed `update --json`, `null` list, `1abc` as a number, `open` on a missing file, wrong tip in the config template. Requested by Mefamex (2026-12-23: "`wifisentinel settings` gibi yazdığımız her şeyi kontrol et. düzelt onları da").
 - **Verification:** nine new tests seen failing first; 117 command lines run with the built program, an isolated home and scripted `nmcli`/`iw`, before and after; `make verify` ok. Windows and macOS only compiled.
-
-### [2026-12-23 20:50 +03:00] - v0.3.4-dev installed for a trial in real use
-- **Changes:** built from the fix branch (20:37), then from `feat/readable-console` (20:50), and started by hand in a terminal; the previous binary is kept as `wifisentinel.bak-0.3.3`. Install and watch requested by Mefamex (2026-12-23: "tamam kur çalıştır ve takibini de yap").
-- **Verification:** `doctor` all checks ok on the real network; first check online; the live line is rewritten in a real terminal. The result of the watch is still open (`TODO.md`).
 

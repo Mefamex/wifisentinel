@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.6.0** - Turkish and English interface (`language`: `auto`/`en`/`tr`), GNU gettext `LANGUAGE` precedence, and clean localized config/YAML error reporting. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.7.0** - safe opt-out auto-update (72h soak, `checksums.txt` SHA-256 pin, background download, foreground depth-1 supervisor with 90s rollback), built-in offline `wifisentinel self-test`, and SHA-pinned GitHub Actions + Dependabot. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 
@@ -54,7 +54,6 @@
 ## 5. Future Roadmap
 
 - NerveDispatch plugin end-to-end: only after WiFi Sentinel itself is finished. NerveDispatch must be able to read the current state and control WiFi Sentinel.
-- Self-update (target: v0.7.0; `auto_update_enabled`, default `true`, opt-out; [`history-2026-12.md`](./ASKED/history-2026-12.md) J1, Mefamex 2026-12-24): GitHub HTTPS + `ErrUseLastResponse` + `checksums.txt` SHA-256 verify first -> comprehensive built-in `wifisentinel self-test` (single binary, isolated temp dir, read-only) -> graceful `run --replace` handoff while `Healthy` with terminal notice -> `.old` backup + auto-rollback (60-120s) + failed-version blacklist (Windows file-lock safe).
 - More L7 probes; DNS-over-HTTPS checks.
 - Web dashboard.
 

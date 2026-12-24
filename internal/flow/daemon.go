@@ -26,6 +26,20 @@ var ErrAlreadyRunning = lockfile.ErrLocked
 // ErrNoConnection means no Wi-Fi network and no target SSID (CLI exit 3).
 var ErrNoConnection = fmt.Errorf("no wireless connection and no target SSID configured")
 
+// ErrUpdateHandoff means a verified update was staged and swapped onto disk;
+// the caller should hand off execution to the foreground supervisor (or return
+// exit 75 if already supervised).
+var ErrUpdateHandoff = fmt.Errorf("update ready; handoff requested")
+
+// AutoUpdateResult is returned by Options.AutoUpdate.
+type AutoUpdateResult struct {
+	Applied     bool
+	FromVersion string
+	ToVersion   string
+	Warning     string
+	Error       string
+}
+
 // Options configures a run.
 type Options struct {
 	Cfg            config.Config
@@ -43,6 +57,23 @@ type Options struct {
 	// UpdateCheck, when non-nil, is called at most once per 24h while the
 	// state is Healthy and Cfg.UpdateCheckEnabled is true. nil disables it.
 	UpdateCheck func(ctx context.Context) update.Result
+
+	// AutoUpdate, when non-nil and Cfg.UpdateCheckEnabled && Cfg.AutoUpdateEnabled,
+	// runs synchronously at most once per 24h while Healthy (never in --once).
+	// Prefer PrepareUpdate + CommitUpdate so downloads never block the monitor loop.
+	AutoUpdate func(ctx context.Context) AutoUpdateResult
+
+	// PrepareUpdate runs in a background goroutine (never blocking the Wi-Fi
+	// monitor loop) to check soak, download, verify SHA-256, and run self-test.
+	PrepareUpdate func(ctx context.Context) (*update.PreparedUpdate, error)
+
+	// CommitUpdate runs on the main loop ONLY while Healthy to acquire the apply
+	// lock, verify the on-disk binary version, and perform the atomic swap.
+	CommitUpdate func(ctx context.Context, prep *update.PreparedUpdate) (AutoUpdateResult, error)
+
+	// OnLockAcquired, when non-nil, runs once in daemon mode right after the
+	// single-instance lock is acquired (e.g. cleaning interrupted update debris).
+	OnLockAcquired func()
 
 	// Diagnose collects the extra evidence after a failed check. nil runs the
 	// real tests. It is not called when nothing records the result.
@@ -78,6 +109,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		lockfile.RemoveMetaIfMatch(opts.Paths.LockFile, meta.InstanceID)
 		_ = lock.Close()
 	}()
+	if !opts.Once && opts.OnLockAcquired != nil {
+		opts.OnLockAcquired()
+	}
 
 	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
 	defer detail.flush()
@@ -89,15 +123,22 @@ func RunDaemon(ctx context.Context, opts Options) error {
 
 	m, executor := initDaemonState(opts, device, logger)
 	r := &daemonRunner{
-		opts:        opts,
-		logger:      logger,
-		detail:      detail,
-		device:      device,
-		m:           m,
-		executor:    executor,
-		decisions:   decisionLogger{logger: logger, rssiWarn: opts.Cfg.RSSIWarnDBM},
-		saveStopped: func() {},
+		opts:         opts,
+		logger:       logger,
+		detail:       detail,
+		device:       device,
+		m:            m,
+		executor:     executor,
+		decisions:    decisionLogger{logger: logger, rssiWarn: opts.Cfg.RSSIWarnDBM},
+		saveStopped:  func() {},
+		updatePrepCh: make(chan preparedUpdateMsg, 1),
 	}
+	defer func() {
+		if r.pendingPrepared != nil {
+			r.pendingPrepared.Cleanup()
+			r.pendingPrepared = nil
+		}
+	}()
 
 	if r.device != "" {
 		r.disablePowerSave(daemonCtx)
@@ -161,6 +202,10 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			return nil
 		}
 		r.runPeriodicTasks(daemonCtx, at, status, obs.L7)
+		if r.updateHandoff {
+			saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, false, "")
+			return ErrUpdateHandoff
+		}
 
 		saveRuntime(opts, m, executor.Limiter, logger, at, status, obs, decision, layers, pres.L7.URL, !opts.Once, probeErr(pres))
 
@@ -203,6 +248,15 @@ type daemonRunner struct {
 	lastPortalReminder time.Time
 	lastKeepalive      time.Time
 	lastUpdateCheck    time.Time
+	updateHandoff      bool
+	updatePrepInFlight bool
+	updatePrepCh       chan preparedUpdateMsg
+	pendingPrepared    *update.PreparedUpdate
+}
+
+type preparedUpdateMsg struct {
+	prep *update.PreparedUpdate
+	err  error
 }
 
 func acquireDaemonLock(ctx context.Context, opts Options) (*lockfile.Lock, lockfile.InstanceMeta, error) {
@@ -486,16 +540,74 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 		r.lastKeepalive = at
 	}
 
-	// Update check: healthy only, at most once per 24h, never in --once.
-	if r.opts.UpdateCheck != nil && r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
+	// Collect any completed background update preparation without blocking.
+	select {
+	case msg := <-r.updatePrepCh:
+		r.updatePrepInFlight = false
+		switch {
+		case msg.err != nil:
+			r.logger.Debug("auto-update skipped", "err", msg.err.Error())
+		case msg.prep != nil && msg.prep.Warning != "":
+			r.logger.Warn("update checksums changed; resetting 72h wait", "detail", msg.prep.Warning)
+		case msg.prep != nil && msg.prep.Ready:
+			if r.pendingPrepared != nil {
+				r.pendingPrepared.Cleanup()
+			}
+			r.pendingPrepared = msg.prep
+		}
+	default:
+	}
+
+	// Commit a prepared update on the main loop ONLY while Healthy.
+	if r.pendingPrepared != nil && r.m.State() == state.Healthy && r.opts.CommitUpdate != nil {
+		prep := r.pendingPrepared
+		r.pendingPrepared = nil
+		au, err := r.opts.CommitUpdate(ctx, prep)
+		switch {
+		case err != nil:
+			r.logger.Debug("auto-update skipped", "err", err.Error())
+		case au.Applied:
+			r.logger.Info("update ready; restarting into new version", "from", au.FromVersion, "to", au.ToVersion)
+			r.updateHandoff = true
+			return
+		}
+	}
+
+	// Update check / auto-update: healthy only, at most once per 24h, never in --once.
+	if r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
 		r.m.State() == state.Healthy && (r.lastUpdateCheck.IsZero() || at.Sub(r.lastUpdateCheck) >= 24*time.Hour) {
 		r.lastUpdateCheck = at
-		res := r.opts.UpdateCheck(ctx)
-		switch {
-		case res.Error != "":
-			r.logger.Debug("update check failed", "err", res.Error)
-		case res.UpdateAvailable:
-			r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
+		if r.opts.PrepareUpdate != nil && r.opts.Cfg.AutoUpdateEnabled {
+			if !r.updatePrepInFlight && r.pendingPrepared == nil {
+				r.updatePrepInFlight = true
+				prepFn := r.opts.PrepareUpdate
+				ch := r.updatePrepCh
+				go func() {
+					p, err := prepFn(ctx)
+					ch <- preparedUpdateMsg{prep: p, err: err}
+				}()
+			}
+		} else if r.opts.AutoUpdate != nil && r.opts.Cfg.AutoUpdateEnabled {
+			au := r.opts.AutoUpdate(ctx)
+			switch {
+			case au.Warning != "":
+				r.logger.Warn("update checksums changed; resetting 72h wait", "detail", au.Warning)
+			case au.Applied:
+				r.logger.Info("update ready; restarting into new version", "from", au.FromVersion, "to", au.ToVersion)
+				r.updateHandoff = true
+				return
+			case au.Error != "":
+				r.logger.Debug("auto-update skipped", "err", au.Error)
+			}
+		}
+		if r.opts.UpdateCheck != nil {
+			res := r.opts.UpdateCheck(ctx)
+			switch {
+			case res.Error != "":
+				r.logger.Debug("update check failed", "err", res.Error)
+			case res.UpdateAvailable:
+				r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
+			}
 		}
 	}
 }

@@ -209,9 +209,16 @@ func Render(cfg Config) string {
 	fmt.Fprintf(&b, "max_actions_per_hour: %d\nmax_radio_cycles_per_hour: %d\n\n", cfg.MaxActionsPerHour, cfg.MaxRadioCyclesPerHour)
 
 	b.WriteString(`# Check GitHub Releases for a newer version, at most once per day,
-# only while healthy. Never installs anything. Env: WIFISENTINEL_UPDATE_CHECK_ENABLED
+# only while healthy. Env: WIFISENTINEL_UPDATE_CHECK_ENABLED
 `)
 	fmt.Fprintf(&b, "update_check_enabled: %t\n\n", cfg.UpdateCheckEnabled)
+
+	b.WriteString(`# Automatically download, verify (SHA-256 + built-in self-test), and apply
+# official GitHub Releases after a 72-hour soak window while healthy.
+# Only active on official release binaries; ignored if update_check_enabled is false.
+# Env: WIFISENTINEL_AUTO_UPDATE_ENABLED
+`)
+	fmt.Fprintf(&b, "auto_update_enabled: %t\n\n", cfg.AutoUpdateEnabled)
 
 	b.WriteString(`# Interface language: auto (detect from system), en, or tr.
 # Disk logs and JSON outputs always remain English.

@@ -41,7 +41,7 @@
 **In the terminal** (`wifisentinel run`):
 
 ```text
-WiFi Sentinel 0.6.0 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.7.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Home
 20:46:07  OK     Internet works  Home, -50 dBm
@@ -76,7 +76,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - **Terminal** short readable lines and a live status line; no colors with `NO_COLOR` or when the output is not a terminal.
 - **Logs** `slog`, RFC3339, `version`,`os`,`arch`, two files per day (short + `--detail`), size and count limits, levels, JSON; `SafeSSID`; `--detail` names the probable cause of an outage; for that, short extra tests contact the gateway, its DNS server, `1.1.1.1` and `8.8.8.8` while a check fails; `logs`, `logs export [--level standard|strict] [--yes] [--out]`; per-export salt.
 - **Contracts** `status --json`, `paths --json`, `schema_version`, `untrusted_fields`, `plugin.yaml`.
-- **Update check** check-only; 24h; only when `healthy`; `update`, `version --check`, `update_check_enabled`. No self-update.
+- **Automatic updates (opt-out)** enabled by default on official GitHub Release builds (`auto_update_enabled: true`). Waits **72 hours (3 days)** after first seeing a new stable release, pins `checksums.txt` SHA-256 across the wait, verifies archive SHA-256, exact `version`, and built-in offline `wifisentinel self-test`, then swaps and hands off in the same terminal with 90s automatic rollback. Local builds, `go install`, and package-managed paths stay check-only. Disable anytime with `wifisentinel settings set auto_update_enabled false`. **Residual risk:** v0.7.0 does not use a separate offline signing key; a compromised GitHub account, token, or release workflow could publish a release that rolls out automatically if not noticed and deleted within 72 hours (see [`docs/features/update.md`](./docs/features/update.md)).
 - **Single instance** + cooperative `run --replace` (last-run-wins, graceful stop, no hard kill); restored `cooldowns`, portal state, slow-retry, and rolling-hour rate limits.
 
 ---
@@ -179,7 +179,8 @@ wifisentinel settings keys
 wifisentinel logs [--tail N] [--detail]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state|export]
-wifisentinel update [--json]
+wifisentinel self-test [--json]
+wifisentinel update [--json] [--apply]
 ```
 
 **Aliases (hidden):** `--daemon`,`--once`,`--probe`,`--current`,`--version`,`-v`,`--help`,`-h`,`logs --export`,`settings --show`,`settings --edit key=value`,`settings --preset name`. 
@@ -217,7 +218,7 @@ Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 
 - [`cmd/wifisentinel/`](./cmd/wifisentinel/) - CLI entry point.
 - [`docs/`](./docs/) - Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
-- [`internal/`](./internal/) - Core packages (`cli`, `config`, `contract`, `flow`, `probe`, `diag`, `state`, `recover`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
+- [`internal/`](./internal/) - Core packages (`cli`, `config`, `contract`, `flow`, `i18n`, `probe`, `diag`, `state`, `recover`, `selftest`, `supervisor`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
 - [`launchers/`](./launchers/) - Platform launchers (Windows `.cmd`, macOS `.command`, Linux `.desktop` and `.sh`).
 - [`scripts/`](./scripts/) - Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`).
 - [`tools/build/`](./tools/build/) - Build helper scripts.
