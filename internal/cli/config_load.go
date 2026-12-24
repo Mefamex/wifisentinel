@@ -40,28 +40,28 @@ func friendlyConfigError(path, errMsg string) string {
 }
 
 var (
-	reLineField    = regexp.MustCompile(`line (\d+): field (\w+) not found in type config\.Config`)
-	reLineField2   = regexp.MustCompile(`line (\d+): field (\w+) not found`)
-	reParsePrefix  = regexp.MustCompile(`parse config [^\s:]+`)
-	reEnvVar       = regexp.MustCompile(`environment (\w+):`)
-	reEnvFull      = regexp.MustCompile(`^environment (\w+): (.+)$`)
-	reCfgBetween   = regexp.MustCompile(`^(\S+) must be between (-?\d+) and (-?\d+) \(got (-?\d+)\)$`)
-	reCfgAtLeast   = regexp.MustCompile(`^(\S+) must be at least (\d+) \(got (-?\d+)\)$`)
-	reCfgLogLevel  = regexp.MustCompile(`^log_level must be one of debug, info, warn, error \(got (".*")\)$`)
-	reCfgLanguage  = regexp.MustCompile(`^language must be one of auto, en, tr \(got (".*")\)$`)
-	reCfgProbesURL = regexp.MustCompile(`^probes\[(\d+)\] is not a valid http\(s\) URL: (".*")$`)
-	reCfgMaxBytes  = regexp.MustCompile(`^(\S+) must be at most (\d+) bytes$`)
-	reCfgCtrlChars = regexp.MustCompile(`^(?:ssid: )?(\S+) must not contain control characters$`)
-	reCfgExpIntKey = regexp.MustCompile(`^(\S+): expected integer, got (".*")$`)
-	reCfgExpInt    = regexp.MustCompile(`^expected integer, got (".*")$`)
-	reCfgExpBoolK  = regexp.MustCompile(`^(\S+): expected boolean, got (".*")$`)
-	reCfgExpBool   = regexp.MustCompile(`^expected boolean, got (".*")$`)
-	reCfgUnkSet    = regexp.MustCompile(`^unknown setting (".*")$`)
-	reCfgUnkPreset = regexp.MustCompile(`^unknown preset (".*") \(available: (.+)\)$`)
-	reCfgExists    = regexp.MustCompile(`^config already exists: (.+) \(use --force to overwrite\)$`)
-	reCfgPermWarn  = regexp.MustCompile(`^config (.+) is readable by other users \(mode ([0-7]+)\); run: chmod 600 (.+)$`)
-	reCfgCreateDir = regexp.MustCompile(`^create config directory: (.+)$`)
-	reCfgRead      = regexp.MustCompile(`^read config (.+): (.+)$`)
+	reLineField     = regexp.MustCompile(`line (\d+): field (\w+) not found(?: in type [^\n]+)?`)
+	reLineUnmarshal = regexp.MustCompile("line (\\d+): cannot unmarshal !!(\\w+)(?: `([^`]*)`)? into (int64|int|bool|\\[\\]string|config\\.Cmd|string)")
+	reParsePrefix   = regexp.MustCompile(`parse config [^\s:]+`)
+	reEnvVar        = regexp.MustCompile(`environment (\w+):`)
+	reEnvFull       = regexp.MustCompile(`^environment (\w+): (.+)$`)
+	reCfgBetween    = regexp.MustCompile(`^(\S+) must be between (-?\d+) and (-?\d+) \(got (-?\d+)\)$`)
+	reCfgAtLeast    = regexp.MustCompile(`^(\S+) must be at least (\d+) \(got (-?\d+)\)$`)
+	reCfgLogLevel   = regexp.MustCompile(`^log_level must be one of debug, info, warn, error \(got (".*")\)$`)
+	reCfgLanguage   = regexp.MustCompile(`^language must be one of auto, en, tr \(got (".*")\)$`)
+	reCfgProbesURL  = regexp.MustCompile(`^probes\[(\d+)\] is not a valid http\(s\) URL: (".*")$`)
+	reCfgMaxBytes   = regexp.MustCompile(`^(\S+) must be at most (\d+) bytes$`)
+	reCfgCtrlChars  = regexp.MustCompile(`^(?:ssid: )?(\S+) must not contain control characters$`)
+	reCfgExpIntKey  = regexp.MustCompile(`^(\S+): expected integer, got (".*")$`)
+	reCfgExpInt     = regexp.MustCompile(`^expected integer, got (".*")$`)
+	reCfgExpBoolK   = regexp.MustCompile(`^(\S+): expected boolean, got (".*")$`)
+	reCfgExpBool    = regexp.MustCompile(`^expected boolean, got (".*")$`)
+	reCfgUnkSet     = regexp.MustCompile(`^unknown setting (".*")$`)
+	reCfgUnkPreset  = regexp.MustCompile(`^unknown preset (".*") \(available: (.+)\)$`)
+	reCfgExists     = regexp.MustCompile(`^config already exists: (.+) \(use --force to overwrite\)$`)
+	reCfgPermWarn   = regexp.MustCompile(`^config (.+) is readable by other users \(mode ([0-7]+)\); run: chmod 600 (.+)$`)
+	reCfgCreateDir  = regexp.MustCompile(`^create config directory: (.+)$`)
+	reCfgRead       = regexp.MustCompile(`^read config (.+): (.+)$`)
 )
 
 // translateConfigErr localizes raw English errors from package config at the
@@ -155,13 +155,31 @@ func friendlyConfigErrorCat(cat *i18n.Catalog, path, errMsg string) string {
 	out = strings.Replace(out, "yaml: unmarshal errors:", "", 1)
 
 	hasUnknownSetting := false
-	if m := reLineField.FindStringSubmatch(out); len(m) == 3 {
+	if reLineField.MatchString(out) {
 		hasUnknownSetting = true
-		out = reLineField.ReplaceAllString(out, cat.T("cli.cfg.unknown_setting_line", m[1], m[2]))
+		out = reLineField.ReplaceAllStringFunc(out, func(match string) string {
+			m := reLineField.FindStringSubmatch(match)
+			return cat.T("cli.cfg.unknown_setting_line", m[1], m[2])
+		})
 	}
-	if m := reLineField2.FindStringSubmatch(out); len(m) == 3 {
-		hasUnknownSetting = true
-		out = reLineField2.ReplaceAllString(out, cat.T("cli.cfg.unknown_setting_line", m[1], m[2]))
+	if reLineUnmarshal.MatchString(out) {
+		out = reLineUnmarshal.ReplaceAllStringFunc(out, func(match string) string {
+			m := reLineUnmarshal.FindStringSubmatch(match)
+			lineNo, yamlTag, val, target := m[1], m[2], m[3], m[4]
+			if val == "" {
+				val = yamlTag
+			}
+			switch target {
+			case "int", "int64":
+				return cat.T("cli.cfg.yaml_expected_int", lineNo, val)
+			case "bool":
+				return cat.T("cli.cfg.yaml_expected_bool", lineNo, val)
+			case "[]string", "config.Cmd":
+				return cat.T("cli.cfg.yaml_expected_list", lineNo, val)
+			default:
+				return cat.T("cli.cfg.yaml_expected_str", lineNo, val)
+			}
+		})
 	}
 	// Strip the known path first so paths containing spaces are not half-trimmed.
 	if path != "" {

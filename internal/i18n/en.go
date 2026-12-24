@@ -243,6 +243,10 @@ var enCatalog = map[string]string{
 	// cli: friendly config errors
 	"cli.cfg.unknown_path":          "(unknown path)",
 	"cli.cfg.unknown_setting_line":  "line %s: unknown setting %q.",
+	"cli.cfg.yaml_expected_int":     "line %s: expected integer, got %q",
+	"cli.cfg.yaml_expected_bool":    "line %s: expected boolean, got %q",
+	"cli.cfg.yaml_expected_list":    "line %s: expected list, got %q",
+	"cli.cfg.yaml_expected_str":     "line %s: expected text, got %q",
 	"cli.cfg.file_err_hint":         "error: config file %s %s\nhint: run \"wifisentinel settings keys\" to list valid settings, or \"wifisentinel settings init --force\" to recreate the file.",
 	"cli.cfg.env_hint_generic":      "hint: unset the variable or set it to a valid value.",
 	"cli.cfg.env_hint_int":          "hint: unset %s or set it to a whole number.",

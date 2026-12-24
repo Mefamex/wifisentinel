@@ -243,6 +243,10 @@ var trCatalog = map[string]string{
 	// cli: dostça ayar hataları
 	"cli.cfg.unknown_path":          "(bilinmeyen yol)",
 	"cli.cfg.unknown_setting_line":  "satır %s: bilinmeyen ayar %q.",
+	"cli.cfg.yaml_expected_int":     "satır %s: tam sayı bekleniyordu, alınan: %q",
+	"cli.cfg.yaml_expected_bool":    "satır %s: mantıksal değer (true/false) bekleniyordu, alınan: %q",
+	"cli.cfg.yaml_expected_list":    "satır %s: liste bekleniyordu, alınan: %q",
+	"cli.cfg.yaml_expected_str":     "satır %s: metin bekleniyordu, alınan: %q",
 	"cli.cfg.file_err_hint":         "hata: ayar dosyası %s %s\nipucu: geçerli ayarları görmek için \"wifisentinel settings keys\", dosyayı yeniden oluşturmak için \"wifisentinel settings init --force\" çalıştırın.",
 	"cli.cfg.env_hint_generic":      "ipucu: değişkeni kaldırın veya geçerli bir değer atayın.",
 	"cli.cfg.env_hint_int":          "ipucu: %s değişkenini kaldırın veya bir tam sayı atayın.",

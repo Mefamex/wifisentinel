@@ -259,3 +259,59 @@ func TestLanguagePrecedenceEnvVsConfig(t *testing.T) {
 		t.Fatalf("config=tr should take effect when env unset: code=%d err=%q", code, errOut)
 	}
 }
+
+func TestYAMLUnmarshalFriendlyErrorsNoInternalStructLeak(t *testing.T) {
+	dir := isolateEnv(t)
+	cfgPath := filepath.Join(dir, "bad.yaml")
+	content := "interval_sec: abc\nfoo: 1\nfailover_enabled: maybe\nprobes: not-a-list\n"
+	if err := os.WriteFile(cfgPath, []byte(content), 0o600); err != nil {
+		t.Fatalf("write bad.yaml: %v", err)
+	}
+	t.Setenv("WIFISENTINEL_CONFIG", cfgPath)
+
+	leaks := []string{"cannot unmarshal", "!!str", "in type struct", "LegacyRetries", "config.Config"}
+
+	// Turkish
+	t.Setenv("WIFISENTINEL_LANGUAGE", "tr")
+	code, _, errOut := run("status")
+	if code != ExitUsage {
+		t.Fatalf("TR bad.yaml code=%d, want %d: %q", code, ExitUsage, errOut)
+	}
+	for _, want := range []string{
+		`satır 1: tam sayı bekleniyordu, alınan: "abc"`,
+		`satır 2: bilinmeyen ayar "foo".`,
+		`satır 3: mantıksal değer (true/false) bekleniyordu, alınan: "maybe"`,
+		`satır 4: liste bekleniyordu, alınan: "not-a-list"`,
+	} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("TR YAML error missing %q:\n%s", want, errOut)
+		}
+	}
+	for _, leak := range leaks {
+		if strings.Contains(errOut, leak) {
+			t.Errorf("TR YAML error leaked internal %q:\n%s", leak, errOut)
+		}
+	}
+
+	// English
+	t.Setenv("WIFISENTINEL_LANGUAGE", "en")
+	code, _, errOut = run("status")
+	if code != ExitUsage {
+		t.Fatalf("EN bad.yaml code=%d, want %d: %q", code, ExitUsage, errOut)
+	}
+	for _, want := range []string{
+		`line 1: expected integer, got "abc"`,
+		`line 2: unknown setting "foo".`,
+		`line 3: expected boolean, got "maybe"`,
+		`line 4: expected list, got "not-a-list"`,
+	} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("EN YAML error missing %q:\n%s", want, errOut)
+		}
+	}
+	for _, leak := range leaks {
+		if strings.Contains(errOut, leak) {
+			t.Errorf("EN YAML error leaked internal %q:\n%s", leak, errOut)
+		}
+	}
+}
