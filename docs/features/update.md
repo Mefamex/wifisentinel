@@ -61,7 +61,24 @@ If a binary fails at the OS level before the program can start (e.g. power loss 
 
 ---
 
-## 6. Related Files
+## 6. Verification Matrix (10 Proof Scenarios)
+
+| # | Scenario | Automated Test |
+| :--- | :--- | :--- |
+| 1 | Successful transition (`v1 -> v2`, same terminal, pending cleaned, `config.yaml` untouched) | `internal/cli/e2e_real_binary_test.go` (`real_binary_auto_handoff_and_health_completion`), `internal/supervisor/e2e_update_test.go` (`apply_and_healthy_completion`) |
+| 2 | Crashing new release (`exit 1` -> rollback `.old`, restore `machine.json`, blacklist, disk WARN log, restart `v1`) | `internal/cli/e2e_real_binary_test.go` (`real_binary_crash_rollback_and_disk_log`), `internal/supervisor/e2e_update_test.go` (`crash_triggers_rollback_and_blacklist`), `internal/update/apply_test.go` (`TestRollbackWritesWarnToDiskLog`) |
+| 3 | Corrupted SHA-256 or mismatched `version` output (candidate rejected, old binary untouched) | `internal/update/download_test.go` (`TestDownloadAndExtractSHA256MatchAndMismatch`), `internal/update/apply_test.go` (`TestExactVersionLineMatching`) |
+| 4 | Assets not yet uploaded (`404` -> not blacklisted, retried later) | `internal/update/download_test.go` (`TestDownloadAndExtractSHA256MatchAndMismatch` -> `ErrAssetsIncomplete`) |
+| 5 | Interrupted/truncated download (EOF -> partial file removed, old binary untouched) | `internal/update/download_test.go` (`TestDownloadTruncatedEOFLeavesNoDestFile`) |
+| 6 | Consecutive updates (`v1 -> v2 -> v3`, depth-1 supervisor, versioned `.old-<ver>`, Windows lock safe) | `internal/cli/e2e_real_binary_test.go` (`real_binary_consecutive_v1_v2_v3`), `internal/supervisor/e2e_update_test.go` (`consecutive_v1_v2_v3_handoff`) |
+| 7 | 72-hour soak window not yet elapsed (waits until >= 72h) | `internal/update/download_test.go` (`TestSoak72HourWaitChecksumChangeReleaseDeletedAndNewerVersion`) |
+| 8 | `checksums.txt` digest changed during soak or before install (aborts, warns, resets 72h) | `internal/update/download_test.go` (`TestSoak72HourWaitChecksumChangeReleaseDeletedAndNewerVersion`), `internal/update/apply_test.go` (`TestSoakChecksumsDigestBoundToInstall`) |
+| 9 | Release deleted (`404`) during soak (cancels install) | `internal/update/download_test.go` (`TestSoak72HourWaitChecksumChangeReleaseDeletedAndNewerVersion`) |
+| 10 | Manual `wifisentinel update --apply` (skips 72h wait; running daemon preserves `.old-<fromVer>`) | `internal/cli/e2e_real_binary_test.go` (`real_binary_apply_while_running_preserves_backup`), `internal/update/apply_test.go` (`TestSwapDoesNotOverwriteBackupWhenDiskAlreadyUpdated`) |
+
+---
+
+## 7. Related Files
 
 - `internal/buildinfo/buildinfo.go` - `OfficialRelease` flag and `IsOfficialRelease()`.
 - `internal/update/download.go`, `soak.go`, `apply.go` - HTTPS allowlist download, 72h soak, checksum pin, swap, rollback, blacklist.
@@ -71,7 +88,7 @@ If a binary fails at the OS level before the program can start (e.g. power loss 
 
 ---
 
-## 7. Links
+## 8. Links
 
 - **Decisions:** `docs/ASKED/history-2026-12.md` (J1), `docs/ASKED/no-autostart.md`
 - **History:** Search `docs/TODO.DONE.md` for `**Feature:** update`

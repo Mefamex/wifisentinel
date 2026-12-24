@@ -220,6 +220,35 @@ func TestDownloadAndExtractSHA256MatchAndMismatch(t *testing.T) {
 	}
 }
 
+func TestDownloadTruncatedEOFLeavesNoDestFile(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Advertise 1000 bytes but close connection after writing only 10 bytes.
+		w.Header().Set("Content-Length", "1000")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("0123456789"))
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
+		if hj, ok := w.(http.Hijacker); ok {
+			if conn, _, err := hj.Hijack(); err == nil {
+				_ = conn.Close()
+			}
+		}
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "archive.tar.gz")
+	err := DownloadToFile(context.Background(), srv.URL+"/archive.tar.gz", dest, maxArchiveBytes, DownloadOptions{
+		AllowInsecureTestURL: true,
+	})
+	if err == nil {
+		t.Fatal("expected error on truncated download, got nil")
+	}
+	if _, statErr := os.Stat(dest); !os.IsNotExist(statErr) {
+		t.Fatalf("truncated destination file should be removed, statErr=%v", statErr)
+	}
+}
+
 func TestSoak72HourWaitChecksumChangeReleaseDeletedAndNewerVersion(t *testing.T) {
 	stateDir := t.TempDir()
 	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)

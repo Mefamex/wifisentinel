@@ -152,6 +152,7 @@ var trCatalog = map[string]string{
 	"logx.event.update_checksums_changed":  "Güncelleme doğrulama dosyası değişti; 72 saatlik bekleme sıfırlandı",
 	"logx.event.update_ready_restart":      "Güncelleme hazır; yeni sürüm başlatılıyor",
 	"logx.event.auto_update_skipped":       "Otomatik güncelleme atlandı",
+	"logx.event.update_rolled_back":        "Güncelleme geri alındı",
 
 	// logx: destek paketi dışa aktarma terminal arayüzü
 	"logx.export.summary_strict":    "strict: tüm ağ adları, arayüz adları ve yerel dosya yolları maskelenir",

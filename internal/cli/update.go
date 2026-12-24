@@ -24,9 +24,11 @@ func (a *App) cmdUpdateApply(ctx context.Context, args []string) int {
 	}
 
 	res, err := update.StageAndApply(ctx, update.ApplyOptions{
-		CurrentVersion: version(),
-		StateDir:       stateDir,
-		ApplyNow:       true,
+		CurrentVersion:   version(),
+		StateDir:         stateDir,
+		ApplyNow:         true,
+		AllowNonOfficial: testAllowNonOfficial(),
+		HealthWindow:     testOverrideHealthWindow(),
 	})
 	if err != nil {
 		if errors.Is(err, update.ErrNoUpdateAvailable) {

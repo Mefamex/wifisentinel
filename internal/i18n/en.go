@@ -152,6 +152,7 @@ var enCatalog = map[string]string{
 	"logx.event.update_checksums_changed":  "Update checksums changed; resetting 72h wait",
 	"logx.event.update_ready_restart":      "Update ready; restarting into new version",
 	"logx.event.auto_update_skipped":       "Auto-update skipped",
+	"logx.event.update_rolled_back":        "Update rolled back",
 
 	// logx: support bundle export terminal UI
 	"logx.export.summary_strict":    "strict: all network names, interface names and local paths are masked",

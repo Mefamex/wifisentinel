@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -240,7 +241,9 @@ func TestRollbackFailsLoudlyWhenBackupMissingOrBlacklistUnwritable(t *testing.T)
 	}
 
 	// 2. Make failed-updates.json unwritable (turn it into a directory) ->
-	// RollbackPending MUST fail and keep update-pending.json.
+	// RollbackPending MUST STILL restore the healthy backup binary FIRST,
+	// and return ErrBlacklistWriteFailed so the caller can log it and still
+	// restart the restored old version.
 	stateDir2 := filepath.Join(dir, "state2")
 	_ = os.WriteFile(exePath, []byte("OLD"), 0o755)
 	_ = os.WriteFile(candPath, []byte("NEW"), 0o755)
@@ -250,11 +253,71 @@ func TestRollbackFailsLoudlyWhenBackupMissingOrBlacklistUnwritable(t *testing.T)
 	if err := os.Mkdir(filepath.Join(stateDir2, failedUpdatesFile), 0o700); err != nil {
 		t.Fatalf("mkdir failed-updates.json: %v", err)
 	}
-	if _, err := RollbackPending(stateDir2, "crash"); err == nil {
-		t.Fatal("RollbackPending must return error when BlacklistVersion fails")
+	if _, err := RollbackPending(stateDir2, "crash"); !errors.Is(err, ErrBlacklistWriteFailed) {
+		t.Fatalf("RollbackPending(unwritable blacklist) = %v, want ErrBlacklistWriteFailed", err)
 	}
-	if _, ok := LoadPending(stateDir2); !ok {
-		t.Fatal("update-pending.json was deleted when BlacklistVersion failed")
+	restoredOnFullDisk, _ := os.ReadFile(exePath)
+	if string(restoredOnFullDisk) != "OLD" {
+		t.Fatalf("healthy binary MUST be restored even if blacklist write fails, got %q", restoredOnFullDisk)
+	}
+}
+
+func TestSwapDoesNotOverwriteBackupWhenDiskAlreadyUpdated(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	exePath := filepath.Join(dir, "wifisentinel")
+	cand1 := filepath.Join(dir, "cand1")
+	cand2 := filepath.Join(dir, "cand2")
+
+	// Write minimal scripts/files representing 0.7.0 and 0.7.1 (use a stub version reader).
+	_ = os.WriteFile(exePath, []byte("BIN-0.7.0"), 0o755)
+	_ = os.WriteFile(cand1, []byte("BIN-0.7.1"), 0o755)
+	_ = os.WriteFile(cand2, []byte("BIN-0.7.1-SECOND"), 0o755)
+
+	// First swap (e.g. `update --apply`) replaces 0.7.0 with 0.7.1 and creates .old-0.7.0.
+	p1, err := SwapBinary(exePath, cand1, "0.7.0", "0.7.1", stateDir, 5*time.Second)
+	if err != nil {
+		t.Fatalf("first SwapBinary: %v", err)
+	}
+
+	// Simulate running 0.7.0 attempting to swap 0.7.1 again while disk already has 0.7.1.
+	prevReader := diskVersionReader
+	diskVersionReader = func(context.Context, string) (string, error) { return "0.7.1", nil }
+	t.Cleanup(func() { diskVersionReader = prevReader })
+
+	alreadyOnDisk, _, err := SwapBinaryChecked(context.Background(), exePath, cand2, "0.7.0", "0.7.1", stateDir, 5*time.Second)
+	if err != nil {
+		t.Fatalf("SwapBinaryChecked when already on disk: %v", err)
+	}
+	if !alreadyOnDisk {
+		t.Fatal("expected alreadyOnDisk=true when disk already holds target version 0.7.1")
+	}
+	// Backup .old-0.7.0 MUST still contain BIN-0.7.0 (never overwritten with 0.7.1!).
+	backupBytes, _ := os.ReadFile(p1.BackupBinaryPath)
+	if string(backupBytes) != "BIN-0.7.0" {
+		t.Fatalf("backup .old-0.7.0 was overwritten: got %q, want BIN-0.7.0", backupBytes)
+	}
+}
+
+func TestRollbackWritesWarnToDiskLog(t *testing.T) {
+	logDir := t.TempDir()
+	logPath := filepath.Join(logDir, "wifisentinel.log")
+	WriteRollbackDiskLog(logPath, "0.7.1", "0.7.0", "exited with code 1 before health window elapsed")
+
+	entries, err := os.ReadDir(logDir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("expected disk log file in %s, err=%v", logDir, err)
+	}
+	var content string
+	for _, e := range entries {
+		if b, err := os.ReadFile(filepath.Join(logDir, e.Name())); err == nil {
+			content += string(b)
+		}
+	}
+	for _, want := range []string{"level=WARN", `msg="update rolled back"`, "failed_version=0.7.1", "restored_version=0.7.0", "exited with code 1"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("rollback disk log missing %q:\n%s", want, content)
+		}
 	}
 }
 

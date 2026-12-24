@@ -40,6 +40,7 @@ type Options struct {
 	BinaryPath   string
 	Args         []string
 	StateDir     string
+	LogPath      string
 	HealthWindow time.Duration
 	Stdin        io.Reader
 	Stdout       io.Writer
@@ -73,8 +74,13 @@ func Run(ctx context.Context, opts Options) int {
 			// Failed to even spawn the new binary (e.g. corrupt executable):
 			// roll back if an update is pending.
 			if hasPending {
-				fromVer, rbErr := update.RollbackPending(opts.StateDir, fmt.Sprintf("start failed: %v", startErr))
-				if rbErr == nil {
+				reason := fmt.Sprintf("start failed: %v", startErr)
+				fromVer, rbErr := update.RollbackPending(opts.StateDir, reason)
+				if rbErr == nil || errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
+					if rbErr != nil {
+						fmt.Fprintf(opts.Stderr, "warning: %v\n", rbErr)
+					}
+					update.WriteRollbackDiskLog(opts.LogPath, pending.ToVersion, fromVer, reason)
 					if opts.OnRollback != nil {
 						opts.OnRollback(pending.ToVersion, fromVer)
 					}
@@ -114,7 +120,11 @@ func Run(ctx context.Context, opts Options) int {
 		if curPending, stillPending := update.LoadPending(opts.StateDir); stillPending {
 			reason := fmt.Sprintf("exited with code %d before health window elapsed", exitCode)
 			fromVer, rbErr := update.RollbackPending(opts.StateDir, reason)
-			if rbErr == nil {
+			if rbErr == nil || errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
+				if rbErr != nil {
+					fmt.Fprintf(opts.Stderr, "warning: %v\n", rbErr)
+				}
+				update.WriteRollbackDiskLog(opts.LogPath, curPending.ToVersion, fromVer, reason)
 				if opts.OnRollback != nil {
 					opts.OnRollback(curPending.ToVersion, fromVer)
 				}

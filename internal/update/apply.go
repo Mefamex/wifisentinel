@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
+	"github.com/Mefamex/wifisentinel/internal/logx"
 )
 
 const (
@@ -26,18 +28,22 @@ const (
 	pendingFile       = "update-pending.json"
 	failedUpdatesFile = "failed-updates.json"
 	machineBackupName = "machine.json.pre-update"
+	applyLockFile     = "update-apply.lock"
 
 	maxStartupAttempts = 2
 )
 
 // Sentinel errors for eligibility, candidate verification, and apply.
 var (
-	ErrNotOfficialRelease = errors.New("auto-update is only enabled on official release binaries")
-	ErrManagedInstall     = errors.New("binary is in a package-managed or system directory")
-	ErrDirNotWritable     = errors.New("binary directory is not writable")
-	ErrBlacklistedVersion = errors.New("version is blacklisted after a previous failure")
-	ErrCandidateInvalid   = errors.New("downloaded candidate failed verification")
-	ErrBackupMissing      = errors.New("backup binary is missing; cannot roll back")
+	ErrNotOfficialRelease   = errors.New("auto-update is only enabled on official release binaries")
+	ErrManagedInstall       = errors.New("binary is in a package-managed or system directory")
+	ErrDirNotWritable       = errors.New("binary directory is not writable")
+	ErrBlacklistedVersion   = errors.New("version is blacklisted after a previous failure")
+	ErrCandidateInvalid     = errors.New("downloaded candidate failed verification")
+	ErrBackupMissing        = errors.New("backup binary is missing; cannot roll back")
+	ErrBlacklistWriteFailed = errors.New("binary restored, but writing failed-updates.json failed")
+	ErrDiskVersionMismatch  = errors.New("on-disk binary version differs from running version")
+	ErrApplyInProgress      = errors.New("another update operation is already in progress")
 )
 
 // PendingUpdate is persisted atomically in state_dir/update-pending.json
@@ -319,6 +325,68 @@ func loadBlacklist(stateDir string) []FailedUpdate {
 	return list
 }
 
+// diskVersionReader executes `<exePath> version` to learn what version is
+// currently installed on disk before swapping. Overridable in unit tests.
+var diskVersionReader = readBinaryVersion
+
+func readBinaryVersion(ctx context.Context, exePath string) (string, error) {
+	vCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var out, errBuf bytes.Buffer
+	cmd := exec.CommandContext(vCtx, exePath, "version")
+	cmd.Stdout = &out
+	cmd.Stderr = &errBuf
+	if err := cmd.Run(); err != nil {
+		return "", err
+	}
+	for _, stream := range []string{out.String(), errBuf.String()} {
+		for _, line := range strings.Split(stream, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "wifisentinel version ") {
+				return normalizeTag(strings.TrimPrefix(line, "wifisentinel version ")), nil
+			}
+		}
+	}
+	return "", fmt.Errorf("version line not found")
+}
+
+// SwapBinaryChecked acquires state_dir/update-apply.lock, checks the on-disk
+// binary's reported version BEFORE touching any backup or executable, and then
+// performs the atomic swap.
+//   - If the on-disk binary already reports toVersion (e.g. `update --apply`
+//     already installed it while `run` was active), it does NOT overwrite the
+//     existing backup and returns (alreadyOnDisk=true, existingPending, nil).
+//   - If the on-disk binary reports some other version different from
+//     fromVersion, it refuses to overwrite the backup and returns ErrDiskVersionMismatch.
+func SwapBinaryChecked(ctx context.Context, exePath, candidatePath, fromVersion, toVersion, stateDir string, healthWindow time.Duration) (bool, PendingUpdate, error) {
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return false, PendingUpdate{}, err
+	}
+	lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile))
+	if err != nil {
+		if errors.Is(err, lockfile.ErrLocked) {
+			return false, PendingUpdate{}, ErrApplyInProgress
+		}
+		return false, PendingUpdate{}, err
+	}
+	defer lock.Close()
+
+	fromNorm := normalizeTag(fromVersion)
+	toNorm := normalizeTag(toVersion)
+	if diskVer, err := diskVersionReader(ctx, exePath); err == nil && diskVer != "" {
+		if diskVer == toNorm {
+			existing, _ := LoadPending(stateDir)
+			return true, existing, nil
+		}
+		if diskVer != fromNorm {
+			return false, PendingUpdate{}, fmt.Errorf("%w: disk has v%s, running v%s", ErrDiskVersionMismatch, diskVer, fromNorm)
+		}
+	}
+
+	p, err := SwapBinary(exePath, candidatePath, fromVersion, toVersion, stateDir, healthWindow)
+	return false, p, err
+}
+
 // SwapBinary backs up machine.json, writes update-pending.json BEFORE touching
 // the installed executable, then swaps candidatePath into exePath using a
 // versioned backup `<exePath>.old-<fromVersion>`.
@@ -392,19 +460,20 @@ func swapExecutableFiles(exePath, candidatePath, backupPath string) error {
 	return nil
 }
 
-// RollbackPending restores the backup binary and machine.json.pre-update,
-// blacklists the failed target version, and removes update-pending.json.
-// If the backup binary is missing, binary restore fails, or blacklisting fails,
-// RollbackPending returns an error and leaves update-pending.json on disk so
-// recovery metadata is never lost.
+// RollbackPending restores the backup binary and machine.json.pre-update FIRST,
+// removes update-pending.json, and then records the failed target version in
+// failed-updates.json.
+//   - If the backup binary is missing or binary restore fails, RollbackPending
+//     returns an error and leaves update-pending.json on disk so recovery
+//     metadata is never lost.
+//   - If the binary is restored successfully but writing failed-updates.json
+//     fails (e.g. disk full), the healthy binary is STILL restored on disk and
+//     ErrBlacklistWriteFailed is returned so the supervisor can log the error
+//     and still restart the restored previous version.
 func RollbackPending(stateDir, reason string) (string, error) {
 	p, ok := LoadPending(stateDir)
 	if !ok {
 		return "", fmt.Errorf("no pending update to roll back")
-	}
-
-	if err := BlacklistVersion(stateDir, p.ToVersion, reason); err != nil {
-		return p.FromVersion, fmt.Errorf("blacklist failed version v%s: %w", p.ToVersion, err)
 	}
 
 	if p.BackupBinaryPath == "" || p.BinaryPath == "" {
@@ -414,6 +483,8 @@ func RollbackPending(stateDir, reason string) (string, error) {
 		return p.FromVersion, fmt.Errorf("%w: %s", ErrBackupMissing, p.BackupBinaryPath)
 	}
 
+	// 1. Restore the healthy backup binary FIRST (never leave a broken binary
+	// on disk just because disk is full or failed-updates.json cannot be written).
 	if runtime.GOOS == "windows" {
 		failedCopy := fmt.Sprintf("%s.failed-%s.%d", p.BinaryPath, normalizeTag(p.ToVersion), os.Getpid())
 		movedCur := false
@@ -437,6 +508,7 @@ func RollbackPending(stateDir, reason string) (string, error) {
 		syncDir(filepath.Dir(p.BinaryPath))
 	}
 
+	// 2. Restore machine.json if backed up; only remove backup on success.
 	if p.MachineBackupPath != "" && p.MachinePath != "" {
 		if _, err := os.Stat(p.MachineBackupPath); err == nil {
 			if err := copyFileAtomic(p.MachineBackupPath, p.MachinePath, 0o600); err == nil {
@@ -445,8 +517,40 @@ func RollbackPending(stateDir, reason string) (string, error) {
 		}
 	}
 
+	// 3. Remove update-pending.json now that the healthy binary is back in place.
 	_ = os.Remove(filepath.Join(stateDir, pendingFile))
+
+	// 4. Record the failed version in the blacklist last; report failure without
+	// undoing the already-succeeded binary restore.
+	if err := BlacklistVersion(stateDir, p.ToVersion, reason); err != nil {
+		return p.FromVersion, fmt.Errorf("%w: v%s: %v", ErrBlacklistWriteFailed, p.ToVersion, err)
+	}
 	return p.FromVersion, nil
+}
+
+// WriteRollbackDiskLog appends a WARN record to the daily disk log file so
+// rollbacks are preserved in logs (not only printed to the terminal).
+func WriteRollbackDiskLog(logPath, failedVer, restoredVer, reason string) {
+	if strings.TrimSpace(logPath) == "" {
+		return
+	}
+	logger, closer, err := logx.New(logx.Options{
+		LogPath: logPath,
+		Level:   "info",
+		Version: buildinfo.Version,
+		OS:      runtime.GOOS,
+		Arch:    runtime.GOARCH,
+		Console: false,
+	})
+	if err != nil {
+		return
+	}
+	defer closer.Close()
+	logger.Warn("update rolled back",
+		"failed_version", normalizeTag(failedVer),
+		"restored_version", normalizeTag(restoredVer),
+		"reason", reason,
+	)
 }
 
 var (
@@ -552,24 +656,51 @@ type ApplyOptions struct {
 	Download         DownloadOptions
 }
 
-// ApplyResult summarizes StageAndApply.
+// ApplyResult summarizes StageAndApply / CommitPreparedUpdate.
 type ApplyResult struct {
-	Applied      bool
-	Decision     SoakDecision
-	FromVersion  string
-	ToVersion    string
-	Pending      PendingUpdate
-	SoakWaitLeft time.Duration
-	Warning      string
+	Applied       bool
+	AlreadyOnDisk bool
+	Decision      SoakDecision
+	FromVersion   string
+	ToVersion     string
+	Pending       PendingUpdate
+	SoakWaitLeft  time.Duration
+	Warning       string
 }
 
-// StageAndApply orchestrates eligibility check, soak/release check, blacklist
-// check, SHA-256 download, candidate `version` + `self-test` verification, and
-// atomic binary swap.
-func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) {
+// PreparedUpdate holds a downloaded and verified candidate binary ready to be
+// committed on the main loop while Healthy. Safe to produce in a background
+// goroutine without touching the installed executable.
+type PreparedUpdate struct {
+	Ready         bool
+	AlreadyOnDisk bool
+	Decision      SoakDecision
+	FromVersion   string
+	ToVersion     string
+	ExePath       string
+	CandidatePath string
+	StateDir      string
+	HealthWindow  time.Duration
+	SoakWaitLeft  time.Duration
+	Warning       string
+}
+
+// Cleanup removes any unconsumed staged candidate binary.
+func (p *PreparedUpdate) Cleanup() {
+	if p != nil && p.CandidatePath != "" {
+		_ = os.Remove(p.CandidatePath)
+		p.CandidatePath = ""
+	}
+}
+
+// PrepareUpdate runs eligibility, soak/release check, blacklist check, SHA-256
+// download, and candidate `version` + `self-test` verification without touching
+// the installed binary. Intended to run in a background goroutine so the main
+// Wi-Fi monitor loop is never blocked during slow downloads.
+func PrepareUpdate(ctx context.Context, opts ApplyOptions) (PreparedUpdate, error) {
 	exePath, err := CheckSelfUpdateEligible(opts.ExePath, opts.AllowNonOfficial)
 	if err != nil {
-		return ApplyResult{}, err
+		return PreparedUpdate{}, err
 	}
 
 	var rel ReleaseFull
@@ -579,14 +710,14 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 	if opts.ApplyNow {
 		rel, err = FetchRelease(ctx, dlOpts)
 		if err != nil {
-			return ApplyResult{}, err
+			return PreparedUpdate{}, err
 		}
 		if rel.Draft || rel.Prerelease || !IsStableSemver(rel.TagName) {
-			return ApplyResult{Decision: SoakNoUpdate}, ErrNoUpdateAvailable
+			return PreparedUpdate{Decision: SoakNoUpdate}, ErrNoUpdateAvailable
 		}
 		targetVer = normalizeTag(rel.TagName)
 		if !semverLess(opts.CurrentVersion, targetVer) {
-			return ApplyResult{Decision: SoakNoUpdate, FromVersion: opts.CurrentVersion, ToVersion: targetVer}, ErrNoUpdateAvailable
+			return PreparedUpdate{Decision: SoakNoUpdate, FromVersion: opts.CurrentVersion, ToVersion: targetVer}, ErrNoUpdateAvailable
 		}
 	} else {
 		soakRes, err := EvaluateSoak(ctx, SoakOptions{
@@ -597,10 +728,10 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 			Download:       dlOpts,
 		})
 		if err != nil {
-			return ApplyResult{}, err
+			return PreparedUpdate{}, err
 		}
 		if soakRes.Decision != SoakReady {
-			return ApplyResult{
+			return PreparedUpdate{
 				Decision:     soakRes.Decision,
 				FromVersion:  opts.CurrentVersion,
 				ToVersion:    soakRes.Version,
@@ -610,35 +741,108 @@ func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) 
 		}
 		rel = soakRes.Release
 		targetVer = soakRes.Version
-		// Bind the installation strictly to the exact checksums.txt digest
-		// that survived the 72-hour soak window.
 		dlOpts.ExpectedChecksumsSHA256 = soakRes.ChecksumsSHA256
 	}
 
+	// If another process (e.g. `update --apply`) already installed targetVer
+	// onto disk, skip re-downloading and let the running daemon hand off.
+	if diskVer, err := diskVersionReader(ctx, exePath); err == nil && diskVer == targetVer {
+		return PreparedUpdate{
+			Ready:         true,
+			AlreadyOnDisk: true,
+			Decision:      SoakReady,
+			FromVersion:   normalizeTag(opts.CurrentVersion),
+			ToVersion:     targetVer,
+			ExePath:       exePath,
+			StateDir:      opts.StateDir,
+			HealthWindow:  opts.HealthWindow,
+		}, nil
+	}
+
 	if IsBlacklisted(opts.StateDir, targetVer) {
-		return ApplyResult{FromVersion: opts.CurrentVersion, ToVersion: targetVer}, fmt.Errorf("%w: v%s", ErrBlacklistedVersion, targetVer)
+		return PreparedUpdate{FromVersion: opts.CurrentVersion, ToVersion: targetVer}, fmt.Errorf("%w: v%s", ErrBlacklistedVersion, targetVer)
 	}
 
 	candidatePath := fmt.Sprintf("%s.new-%s.%d", exePath, targetVer, os.Getpid())
-	defer os.Remove(candidatePath) // no-op once renamed into place
-
 	if err := DownloadAndVerifyRelease(ctx, rel, candidatePath, dlOpts); err != nil {
-		return ApplyResult{}, err
+		_ = os.Remove(candidatePath)
+		return PreparedUpdate{}, err
 	}
 	if err := VerifyCandidateBinary(ctx, candidatePath, targetVer); err != nil {
-		return ApplyResult{}, err
+		_ = os.Remove(candidatePath)
+		return PreparedUpdate{}, err
 	}
 
-	pending, err := SwapBinary(exePath, candidatePath, opts.CurrentVersion, targetVer, opts.StateDir, opts.HealthWindow)
+	return PreparedUpdate{
+		Ready:         true,
+		Decision:      SoakReady,
+		FromVersion:   normalizeTag(opts.CurrentVersion),
+		ToVersion:     targetVer,
+		ExePath:       exePath,
+		CandidatePath: candidatePath,
+		StateDir:      opts.StateDir,
+		HealthWindow:  opts.HealthWindow,
+	}, nil
+}
+
+// CommitPreparedUpdate performs the locked, version-checked binary swap for a
+// PreparedUpdate. Must run on the main loop while Healthy (or in `--apply`).
+func CommitPreparedUpdate(ctx context.Context, prep *PreparedUpdate) (ApplyResult, error) {
+	if prep == nil || !prep.Ready {
+		return ApplyResult{}, fmt.Errorf("no prepared update ready")
+	}
+	defer prep.Cleanup()
+
+	if prep.AlreadyOnDisk {
+		existing, _ := LoadPending(prep.StateDir)
+		return ApplyResult{
+			Applied:       true,
+			AlreadyOnDisk: true,
+			Decision:      SoakReady,
+			FromVersion:   prep.FromVersion,
+			ToVersion:     prep.ToVersion,
+			Pending:       existing,
+		}, nil
+	}
+
+	alreadyOnDisk, pending, err := SwapBinaryChecked(ctx, prep.ExePath, prep.CandidatePath, prep.FromVersion, prep.ToVersion, prep.StateDir, prep.HealthWindow)
 	if err != nil {
 		return ApplyResult{}, err
 	}
-
+	if !alreadyOnDisk {
+		prep.CandidatePath = "" // renamed into place
+	}
 	return ApplyResult{
-		Applied:     true,
-		Decision:    SoakReady,
-		FromVersion: normalizeTag(opts.CurrentVersion),
-		ToVersion:   targetVer,
-		Pending:     pending,
+		Applied:       true,
+		AlreadyOnDisk: alreadyOnDisk,
+		Decision:      SoakReady,
+		FromVersion:   prep.FromVersion,
+		ToVersion:     prep.ToVersion,
+		Pending:       pending,
 	}, nil
+}
+
+// StageAndApply runs PrepareUpdate and CommitPreparedUpdate sequentially
+// (used by `wifisentinel update --apply` and synchronous tests).
+func StageAndApply(ctx context.Context, opts ApplyOptions) (ApplyResult, error) {
+	prep, err := PrepareUpdate(ctx, opts)
+	if err != nil {
+		return ApplyResult{
+			Decision:     prep.Decision,
+			FromVersion:  prep.FromVersion,
+			ToVersion:    prep.ToVersion,
+			SoakWaitLeft: prep.SoakWaitLeft,
+			Warning:      prep.Warning,
+		}, err
+	}
+	if !prep.Ready {
+		return ApplyResult{
+			Decision:     prep.Decision,
+			FromVersion:  prep.FromVersion,
+			ToVersion:    prep.ToVersion,
+			SoakWaitLeft: prep.SoakWaitLeft,
+			Warning:      prep.Warning,
+		}, nil
+	}
+	return CommitPreparedUpdate(ctx, &prep)
 }
