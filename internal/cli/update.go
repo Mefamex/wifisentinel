@@ -40,13 +40,13 @@ func (a *App) cmdUpdateCheck(ctx context.Context, args []string, force bool) int
 	}
 
 	if result.Error != "" {
-		return a.failf(ExitError, "could not check for updates: %s", result.Error)
+		return a.failf(ExitError, "%s", a.t("cli.update.err", result.Error))
 	}
 	if result.UpdateAvailable {
-		a.printf("A new version is available: v%s (you have v%s).", result.Latest, result.Current)
-		a.printf("Download: %s", result.URL)
+		a.printf("%s", a.t("cli.update.available", result.Latest, result.Current))
+		a.printf("%s", a.t("cli.update.download", result.URL))
 		return ExitOK
 	}
-	a.printf("wifisentinel v%s is up to date.", result.Current)
+	a.printf("%s", a.t("cli.update.uptodate", result.Current))
 	return ExitOK
 }

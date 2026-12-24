@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **New (i18n) :** added `language` setting (`auto`, `en`, `tr`, default `auto`) and `WIFISENTINEL_LANGUAGE` environment override (`env > config.yaml > OS locale > en`). CLI output, `--help`, `doctor`, `settings`, `status`, live terminal status/events, and `logs export` preview/prompt now localize to English or Turkish, while CLI commands/flags, config keys, JSON outputs, and on-disk log files remain English.
 
 ## 2026-12-24 | v0.5.0 | stronger backup network choice, safer Windows language handling, clearer setting name
 

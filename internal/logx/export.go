@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // ErrCancelled means the user rejected the export preview.
@@ -27,7 +29,8 @@ type ExportOptions struct {
 	Arch        string
 	MaxPreview  int
 	CreatedAt   time.Time
-	ShowDetails bool // Show detailed line counts and stats
+	ShowDetails bool   // Show detailed line counts and stats
+	Lang        string // resolved terminal language ("en" or "tr"); empty defaults to "en"
 }
 
 type exportFileInfo struct {
@@ -77,15 +80,16 @@ func Export(opts ExportOptions) (string, error) {
 		outPath = filepath.Join(".", fmt.Sprintf("wifisentinel-support-%s.log", timestamp))
 	}
 
-	printExportPreview(opts, level, outPath, content, totalLines, totalRedacted)
+	cat := i18n.For(opts.Lang)
+	printExportPreview(opts, cat, level, outPath, content, totalLines, totalRedacted)
 
-	if err := confirmExport(opts); err != nil {
+	if err := confirmExport(opts, cat); err != nil {
 		return "", err
 	}
 	if err := writeExportFile(outPath, content); err != nil {
 		return "", err
 	}
-	fmt.Fprintf(opts.Out, "\nWrote %s (%s)\n", outPath, HumanBytes(int64(len(content))))
+	fmt.Fprint(opts.Out, cat.T("logx.export.wrote", outPath, HumanBytes(int64(len(content)))))
 	return outPath, nil
 }
 
@@ -156,42 +160,52 @@ func buildExportContent(opts ExportOptions, level string, fileDetails []exportFi
 	return strings.Join(append(header, body...), "\n") + "\n"
 }
 
-func printExportPreview(opts ExportOptions, level, outPath, content string, totalLines, totalRedacted int) {
-	fmt.Fprintf(opts.Out, "Support bundle preview\n")
-	fmt.Fprintf(opts.Out, "  source      : %s\n", opts.LogPath)
-	fmt.Fprintf(opts.Out, "  destination : %s\n", outPath)
-	fmt.Fprintf(opts.Out, "  redaction   : %s\n", Summary(level))
-	fmt.Fprintf(opts.Out, "  total lines : %d\n", totalLines)
-	fmt.Fprintf(opts.Out, "  redacted    : %d\n\n", totalRedacted)
+func printExportPreview(opts ExportOptions, cat *i18n.Catalog, level, outPath, content string, totalLines, totalRedacted int) {
+	fmt.Fprintln(opts.Out, cat.T("logx.export.preview_title"))
+	fmt.Fprint(opts.Out, cat.T("logx.export.field_source", opts.LogPath))
+	fmt.Fprint(opts.Out, cat.T("logx.export.field_dest", outPath))
+	fmt.Fprint(opts.Out, cat.T("logx.export.field_redaction", SummaryForLang(level, cat.Lang())))
+	fmt.Fprint(opts.Out, cat.T("logx.export.field_total_lines", totalLines))
+	fmt.Fprint(opts.Out, cat.T("logx.export.field_redacted", totalRedacted))
 
 	preview := contentLines(content)
 	if len(preview) > opts.MaxPreview {
-		fmt.Fprintf(opts.Out, "Showing first %d of %d lines...\n", opts.MaxPreview, len(preview))
+		fmt.Fprint(opts.Out, cat.T("logx.export.showing_first", opts.MaxPreview, len(preview)))
 		preview = preview[:opts.MaxPreview]
 	}
 	for _, line := range preview {
 		fmt.Fprintln(opts.Out, line)
 	}
 	if len(preview) < totalLines {
-		fmt.Fprintf(opts.Out, "... (%d more lines)\n", totalLines-len(preview))
+		fmt.Fprint(opts.Out, cat.T("logx.export.more_lines", totalLines-len(preview)))
 	}
 }
 
-func confirmExport(opts ExportOptions) error {
+func confirmExport(opts ExportOptions, cat *i18n.Catalog) error {
 	if opts.Yes {
 		return nil
 	}
 	if opts.In == nil {
-		return fmt.Errorf("confirmation required: pass --yes to write the bundle")
+		return errors.New(cat.T("logx.export.confirm_required"))
 	}
-	fmt.Fprintf(opts.Out, "\nWrite this redacted bundle? [y/N] ")
+	fmt.Fprint(opts.Out, cat.T("logx.export.confirm_prompt"))
 	reader := bufio.NewReader(opts.In)
 	answer, _ := reader.ReadString('\n')
 	answer = strings.TrimSpace(strings.ToLower(answer))
-	if answer != "y" && answer != "yes" {
+	if !isExportConfirmed(answer, cat.Lang()) {
 		return ErrCancelled
 	}
 	return nil
+}
+
+func isExportConfirmed(answer, lang string) bool {
+	if answer == "y" || answer == "yes" {
+		return true
+	}
+	if lang == i18n.LangTR && (answer == "e" || answer == "evet") {
+		return true
+	}
+	return false
 }
 
 func writeExportFile(outPath, content string) error {
@@ -263,12 +277,20 @@ func SupportLogFiles(base string) []string {
 	return out
 }
 
-// Summary renders a short description of the redaction level.
+// Summary renders a short English description of the redaction level (used in
+// exported support bundle file headers).
 func Summary(level string) string {
+	return SummaryForLang(level, i18n.LangEN)
+}
+
+// SummaryForLang renders a localized short description of the redaction level
+// for terminal output.
+func SummaryForLang(level, lang string) string {
+	cat := i18n.For(lang)
 	if strings.EqualFold(level, LevelStrict) {
-		return "strict: all network names, interface names and local paths are masked"
+		return cat.T("logx.export.summary_strict")
 	}
-	return "standard: SSIDs pseudonymized with a per-export salt, MAC/IP/host/user masked"
+	return cat.T("logx.export.summary_standard")
 }
 
 // contentLines splits content into lines.

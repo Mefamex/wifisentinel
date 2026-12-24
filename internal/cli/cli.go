@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
+	"github.com/Mefamex/wifisentinel/internal/config"
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // Exit codes.
@@ -22,12 +24,28 @@ const (
 	ExitPermission     = 5
 )
 
-// App carries CLI I/O.
+// App carries CLI I/O and resolved language.
 type App struct {
 	In     io.Reader
 	Out    io.Writer
 	ErrOut io.Writer
 	Args   []string
+	Lang   string
+}
+
+func (a *App) setLang(configured string) {
+	a.Lang = i18n.Resolve(configured)
+}
+
+func (a *App) cat() *i18n.Catalog {
+	if a.Lang != "" {
+		return i18n.For(a.Lang)
+	}
+	return i18n.For(i18n.Resolve(""))
+}
+
+func (a *App) t(key string, args ...any) string {
+	return a.cat().T(key, args...)
 }
 
 // Main runs the CLI and returns a process exit code.
@@ -43,12 +61,20 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	pause := len(args) == 0
 	code := app.dispatch(ctx, args)
 	if pause {
-		pauseBeforeClose()
+		pauseBeforeClose(app.cat())
 	}
 	return code
 }
 
 func (a *App) dispatch(ctx context.Context, args []string) int {
+	if a.Lang == "" {
+		if cfg, _, err := config.Load(); err == nil {
+			a.setLang(cfg.Language)
+		} else {
+			a.setLang("")
+		}
+	}
+
 	// Global alias normalization (hidden back-compat).
 	if len(args) > 0 {
 		switch args[0] {
@@ -83,7 +109,7 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 			}
 			return a.cmdHelp(name)
 		}
-		if err := checkArgs(name, rest); err != nil {
+		if err := checkArgs(a.cat(), name, rest); err != nil {
 			return a.usageError("%v", err)
 		}
 	}
@@ -128,10 +154,9 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 		return a.cmdUpdate(ctx, rest)
 	default:
 		if i := strings.IndexByte(name, '='); i > 0 && !strings.HasPrefix(name, "-") {
-			return a.failf(ExitUsage, "unknown argument %q. This is an environment variable; use: WIFISENTINEL_%s=... wifisentinel run",
-				name, strings.ToUpper(name[:i]))
+			return a.failf(ExitUsage, "%s", a.t("cli.err.env_arg", name, strings.ToUpper(name[:i])))
 		}
-		return a.failf(ExitUsage, "unknown command %q. Run \"wifisentinel help\".", name)
+		return a.failf(ExitUsage, "%s", a.t("cli.err.unknown_cmd", name))
 	}
 }
 
@@ -140,7 +165,8 @@ func (a *App) usageError(format string, args ...any) int {
 }
 
 func (a *App) failf(code int, format string, args ...any) int {
-	fmt.Fprintf(a.ErrOut, "error: "+format+"\n", args...)
+	msg := fmt.Sprintf(format, args...)
+	fmt.Fprintln(a.ErrOut, a.t("common.error_fmt", msg))
 	return code
 }
 
@@ -155,7 +181,7 @@ func (a *App) emitf(format string, args ...any) {
 func (a *App) emitJSON(v any) int {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		return a.failf(ExitError, "marshal JSON: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.err.marshal_json", err))
 	}
 	fmt.Fprintln(a.Out, string(data))
 	return ExitOK

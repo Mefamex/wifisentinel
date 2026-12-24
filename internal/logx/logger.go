@@ -21,7 +21,8 @@ type Options struct {
 	Arch          string
 	Console       bool
 	ConsoleWriter io.Writer
-	SingleCheck   bool // `once`: no live status line
+	SingleCheck   bool   // `once`: no live status line
+	Lang          string // resolved terminal language ("en" or "tr"); empty defaults to "en"
 }
 
 // LogLevel represents the verbosity of logging.
@@ -117,7 +118,12 @@ func New(opts Options) (*slog.Logger, io.Closer, error) {
 			// A log collector reads the output: keep it machine readable.
 			handlers = append(handlers, newHandler(out, slogLevel(level), true))
 		} else {
-			console := NewConsoleHandler(out, slogLevel(level), opts.SingleCheck)
+			console := NewConsoleHandlerWithOptions(ConsoleOptions{
+				Out:    out,
+				Level:  slogLevel(level),
+				Single: opts.SingleCheck,
+				Lang:   opts.Lang,
+			})
 			handlers = append(handlers, console)
 			files = append(files, console)
 		}

@@ -140,6 +140,7 @@ Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel he
 | `offline_limit` | 3 | Failed internet checks in a row before recovery starts |
 | `max_recovery_attempts`, `cooldown_sec` | 3, 300 | Attempts (after 10, 20, 40 s ...) before a network rests (`max_retries` accepted as legacy alias) |
 | `log_max_total_bytes`, `log_max_files` | 50 MiB, 60 | Oldest log files are deleted above either limit |
+| `language` | `auto` | CLI and terminal language (`auto`, `en`, `tr`; env `WIFISENTINEL_LANGUAGE`). JSON and log files stay English |
 | `probes`, `connect_timeout_sec`, `dns_timeout_sec`, `http_timeout_sec` | see file | Internet check addresses and timeouts |
 
 Every setting is explained in [`config.example.yaml`](./config.example.yaml).

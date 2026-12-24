@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // Set assigns a configuration field from its string form. It is used by the
@@ -82,6 +84,8 @@ func Set(cfg *Config, key, value string) error {
 		cfg.PortalHelperStatusCmd = Cmd(strings.Fields(value))
 	case "update_check_enabled":
 		return parseBool(&cfg.UpdateCheckEnabled)
+	case "language":
+		cfg.Language = i18n.NormalizeSetting(value)
 	case "failover_enabled":
 		return parseBool(&cfg.FailoverEnabled)
 	case "portal_failover_enabled":
@@ -125,7 +129,7 @@ func Keys() []string {
 		"portal_helper_status_cmd", "portal_ssids", "failover_enabled", "portal_failover_enabled",
 		"failback_enabled", "failback_stable_polls", "failback_min_sec",
 		"cooldown_sec", "exclude_ssids", "metered_ssids", "priority",
-		"probes", "max_actions_per_hour", "max_radio_cycles_per_hour", "update_check_enabled",
+		"probes", "max_actions_per_hour", "max_radio_cycles_per_hour", "update_check_enabled", "language",
 	}
 }
 

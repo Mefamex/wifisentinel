@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Mefamex/wifisentinel/internal/i18n"
 )
 
 // ConsoleHandler shows log records to a person: short lines, no key=value
@@ -31,6 +33,16 @@ type screen struct {
 	single bool   // one check only (`once`)
 	status string // text of the status line, "" = none
 	day    string
+	cat    *i18n.Catalog
+}
+
+// ConsoleOptions configures a ConsoleHandler.
+type ConsoleOptions struct {
+	Out     io.Writer
+	Level   slog.Level
+	Single  bool
+	Lang    string        // resolved language ("en" or "tr"); empty defaults to "en"
+	Catalog *i18n.Catalog // optional pre-resolved catalog; takes precedence over Lang
 }
 
 const (
@@ -49,15 +61,30 @@ const (
 // maxConsoleValue bounds one value, so an OS error cannot fill the screen.
 const maxConsoleValue = 160
 
-// NewConsoleHandler writes to out. Colors and the live line are used only on a
-// real terminal; NO_COLOR turns the colors off.
+// NewConsoleHandler writes to out in English. Colors and the live line are used
+// only on a real terminal; NO_COLOR turns the colors off.
 func NewConsoleHandler(out io.Writer, level slog.Level, single bool) *ConsoleHandler {
-	tty := isTerminal(out)
-	return &ConsoleHandler{level: level, screen: &screen{
-		out:    out,
+	return NewConsoleHandlerWithOptions(ConsoleOptions{
+		Out:    out,
+		Level:  level,
+		Single: single,
+	})
+}
+
+// NewConsoleHandlerWithOptions creates a ConsoleHandler with explicit options.
+// Empty Lang and nil Catalog default to English.
+func NewConsoleHandlerWithOptions(opts ConsoleOptions) *ConsoleHandler {
+	cat := opts.Catalog
+	if cat == nil {
+		cat = i18n.For(opts.Lang)
+	}
+	tty := isTerminal(opts.Out)
+	return &ConsoleHandler{level: opts.Level, screen: &screen{
+		out:    opts.Out,
 		color:  tty && os.Getenv("NO_COLOR") == "",
-		live:   tty && !single,
-		single: single,
+		live:   tty && !opts.Single,
+		single: opts.Single,
+		cat:    cat,
 	}}
 }
 
@@ -151,31 +178,39 @@ func (s *screen) paint(color, text string) string {
 	return color + text + ansiReset
 }
 
+func (s *screen) catalog() *i18n.Catalog {
+	if s.cat == nil {
+		return i18n.For(i18n.LangEN)
+	}
+	return s.cat
+}
+
 // line renders one event.
 func (s *screen) line(r slog.Record, v values) string {
+	cat := s.catalog()
 	if r.Message == "wifisentinel started" {
 		if s.single {
-			return "WiFi Sentinel " + v.get("version") + " - one check\n\n"
+			return cat.T("logx.banner.once", v.get("version"))
 		}
-		return fmt.Sprintf("WiFi Sentinel %s - checking every %s s - Ctrl+C to stop\n\n", v.get("version"), v.get("interval_sec"))
+		return cat.T("logx.banner.daemon", v.get("version"), v.get("interval_sec"))
 	}
 
-	tag, color := "INFO ", ""
+	tag, color := cat.T("logx.tag.info"), ""
 	switch {
 	case r.Level >= slog.LevelError:
-		tag, color = "ERROR", ansiRed
+		tag, color = cat.T("logx.tag.error"), ansiRed
 	case r.Level >= slog.LevelWarn:
-		tag, color = "WARN ", ansiYellow
+		tag, color = cat.T("logx.tag.warn"), ansiYellow
 	case r.Level < slog.LevelInfo:
-		tag, color = "DEBUG", ansiDim
+		tag, color = cat.T("logx.tag.debug"), ansiDim
 	case goodNews[r.Message]:
-		tag, color = "OK   ", ansiGreen
+		tag, color = cat.T("logx.tag.ok"), ansiGreen
 	}
 	if color != "" {
 		tag = s.paint(color, tag)
 	}
-	text := r.Time.Format(time.TimeOnly) + "  " + tag + "  " + eventText(r.Message, v)
-	if d := v.details(); d != "" {
+	text := r.Time.Format(time.TimeOnly) + "  " + tag + "  " + eventText(cat, r.Message, v)
+	if d := v.details(cat); d != "" {
 		text += "  " + s.paint(ansiDim, d)
 	}
 	return text + "\n"
@@ -190,83 +225,152 @@ var goodNews = map[string]bool{
 	"wireless device found":         true,
 }
 
-// eventText turns a log message into a sentence. Values used in the sentence
-// are taken out of v, so they are not repeated in the details.
-func eventText(msg string, v values) string {
+// staticEventKeys maps fixed English slog messages to their i18n catalog keys.
+var staticEventKeys = map[string]string{
+	"internet reachable": "logx.event.internet_reachable",
+	"wireless link lost; giving the system time to reconnect":                        "logx.event.link_lost_grace",
+	"connecting to target network":                                                   "logx.event.connecting",
+	"associated but no IP address":                                                   "logx.event.no_ip",
+	"associated but no IPv4 address":                                                 "logx.event.no_ip",
+	"recovery action not supported on this platform; trying next step":               "logx.event.action_unsupported",
+	"stopped by signal":                                                              "logx.event.stopped",
+	"replacement stop request received; shutting down gracefully":                    "logx.event.replacement_stop",
+	"previous run did not stop cleanly":                                              "logx.event.unclean_stop",
+	"could not restore runtime state; starting fresh":                                "logx.event.restore_failed",
+	"weak Wi-Fi signal":                                                              "logx.event.weak_signal",
+	"Wi-Fi signal is good again":                                                     "logx.event.signal_good",
+	"wireless device found":                                                          "logx.event.device_found",
+	"no wireless device; will retry":                                                 "logx.event.no_device_retry",
+	"no wireless device found; waiting for one":                                      "logx.event.no_device_waiting",
+	"no wireless device":                                                             "logx.event.no_device",
+	"no wireless connection":                                                         "logx.event.no_connection",
+	"status read failed":                                                             "logx.event.status_read_failed",
+	"cannot read Wi-Fi details: grant location permission":                           "logx.event.permission_denied",
+	"cannot parse Wi-Fi status: unrecognized system locale; skipping recovery":       "logx.event.unknown_locale",
+	"DNS/VPN failure; Wi-Fi is working, skipping recovery":                           "logx.event.dns_only",
+	"newly connected; waiting before checking recovery":                              "logx.event.newly_connected",
+	"helper reports login done; re-checking":                                         "logx.event.helper_login_done",
+	"waiting for network/portal login":                                               "logx.event.waiting_network_portal",
+	"waiting for portal login":                                                       "logx.event.waiting_portal",
+	"captive portal detected; waiting for login":                                     "logx.event.portal_detected",
+	"portal login still required":                                                    "logx.event.portal_still_required",
+	"portal network in cooldown":                                                     "logx.event.portal_cooldown",
+	"portal still blocked; trying backup network":                                    "logx.event.portal_blocked_backup",
+	"captive portal requires manual login; automatic recovery is paused":             "logx.event.portal_manual_login",
+	"portal grace expired; trying backup network":                                    "logx.event.portal_grace_backup",
+	"portal grace expired; network blocked for one cooldown period":                  "logx.event.portal_grace_blocked",
+	"portal-marked network without IP address; trying backup network":                "logx.event.portal_no_ip_backup",
+	"portal-marked network without IP address; waiting before the next DHCP renewal": "logx.event.portal_no_ip_wait",
+	"portal-marked network without IP address; renewing DHCP":                        "logx.event.portal_no_ip_renew",
+	"portal-marked network in cooldown; not recovering":                              "logx.event.portal_marked_cooldown",
+	"portal-marked network; no internet; already renewed":                            "logx.event.portal_marked_renewed",
+	"portal-marked network without internet; one DHCP renewal":                       "logx.event.portal_marked_renew",
+	"failing over to backup network":                                                 "logx.event.failover_backup",
+	"no IP address after recovery; trying backup network":                            "logx.event.no_ip_backup",
+	"DHCP renewal did not produce an address; escalating":                            "logx.event.dhcp_escalating",
+	"target network is cooling down":                                                 "logx.event.target_cooldown",
+	"network in cooldown; waiting":                                                   "logx.event.network_cooldown",
+	"waiting for slow retry":                                                         "logx.event.slow_retry_wait",
+	"no internet here; returning to preferred network":                               "logx.event.no_internet_failback",
+	"returning to preferred network":                                                 "logx.event.failback",
+	"recovery exhausted; trying backup network":                                      "logx.event.recovery_exhausted_backup",
+	"recovery exhausted; slow retry scheduled":                                       "logx.event.recovery_exhausted_slow",
+	"disable power save not supported on this adapter; continuing":                   "logx.event.power_save_unsupported",
+	"disable power save not supported; continuing":                                   "logx.event.power_save_unsupported",
+	"disable power save not available; continuing":                                   "logx.event.power_save_unavailable",
+	"disable power save failed; continuing":                                          "logx.event.power_save_unavailable",
+	"restore radio after cancellation failed":                                        "logx.event.restore_radio_failed",
+	"save status snapshot failed":                                                    "logx.event.save_snapshot_failed",
+	"save machine state failed":                                                      "logx.event.save_machine_failed",
+	"list saved profiles failed":                                                     "logx.event.list_profiles_failed",
+	"keepalive failed":                                                               "logx.event.keepalive_failed",
+	"update check failed":                                                            "logx.event.update_check_failed",
+}
+
+// eventText turns a log message into a localized sentence. Values used in the
+// sentence are taken out of v, so they are not repeated in the details.
+func eventText(cat *i18n.Catalog, msg string, v values) string {
 	switch msg {
 	case "network in use":
-		text := "Network in use: " + v.take("network")
+		net := v.take("network")
 		if before := v.take("previous_network"); before != "" {
-			text += " (before: " + before + ")"
+			return cat.T("logx.event.network_in_use_prev", net, before)
 		}
-		return text
-	case "internet reachable":
-		return "Internet works"
+		return cat.T("logx.event.network_in_use", net)
 	case "recovered: internet reachable":
 		if d := v.take("offline_for"); d != "" {
-			return "Internet is back after " + d
+			return cat.T("logx.event.recovered_after", d)
 		}
-		return "Internet is back"
-	case "wireless link lost; giving the system time to reconnect":
-		return "Wi-Fi connection lost; giving the system time to reconnect"
-	case "connecting to target network":
-		return "Reconnecting"
-	case "associated but no IP address", "associated but no IPv4 address":
-		return "Connected, but no IP address"
+		return cat.T("logx.event.recovered")
 	case "recovery action done":
 		v.take("reason")
-		return "Step finished: " + actionName(v.take("kind")) + " (" + v.take("took") + ")"
+		return cat.T("logx.event.action_done", actionName(cat, v.take("kind")), v.take("took"))
 	case "recovery action failed":
 		v.take("reason")
-		return "Step failed: " + actionName(v.take("kind")) + " (" + v.take("took") + ")"
+		return cat.T("logx.event.action_failed", actionName(cat, v.take("kind")), v.take("took"))
+	case "recovery action skipped":
+		v.take("reason")
+		return cat.T("logx.event.action_skipped", actionName(cat, v.take("kind")))
 	case "destructive-action rate limit exceeded; skipping":
-		return "Hourly limit reached; skipped: " + actionName(v.take("kind"))
+		return cat.T("logx.event.rate_limited", actionName(cat, v.take("kind")))
 	case "the computer was asleep":
-		return "The computer was asleep for " + v.take("slept_for")
+		return cat.T("logx.event.asleep", v.take("slept_for"))
 	case "still running":
-		return fmt.Sprintf("Last %s: %s checks, %s failed, %s outages",
+		return cat.T("logx.event.still_running",
 			v.take("period"), v.take("checks"), v.take("failed_checks"), v.take("outages"))
 	case "update available":
-		return "Update available: " + v.take("latest") + " (you have " + v.take("current") + ")"
-	case "stopped by signal":
-		return "Stopped"
+		return cat.T("logx.event.update_available", v.take("latest"), v.take("current"))
 	}
+
+	if key, ok := staticEventKeys[msg]; ok {
+		return cat.T(key)
+	}
+
+	var n, limit int
+	if _, err := fmt.Sscanf(msg, "internet check failed (%d/%d)", &n, &limit); err == nil {
+		return cat.T("logx.event.internet_check_failed", n, limit)
+	}
+	if _, err := fmt.Sscanf(msg, "internet recovery attempt %d/%d", &n, &limit); err == nil {
+		return cat.T("logx.event.recovery_attempt", n, limit)
+	}
+
 	r, size := utf8.DecodeRuneInString(msg)
 	return string(unicode.ToUpper(r)) + clean(msg[size:])
 }
 
-func actionName(kind string) string {
+func actionName(cat *i18n.Catalog, kind string) string {
 	switch kind {
 	case "renew_dhcp":
-		return "ask for a new IP address"
+		return cat.T("logx.action.renew_dhcp")
 	case "connect":
-		return "connect"
+		return cat.T("logx.action.connect")
 	case "disconnect_connect":
-		return "disconnect and connect"
+		return cat.T("logx.action.disconnect_connect")
 	case "reconnect_device":
-		return "restart the Wi-Fi device"
+		return cat.T("logx.action.reconnect_device")
 	case "cycle_radio":
-		return "turn Wi-Fi off and on"
+		return cat.T("logx.action.cycle_radio")
 	case "failover":
-		return "switch to a backup network"
+		return cat.T("logx.action.failover")
 	}
 	return kind
 }
 
-// stateNames are the words of the status line.
-var stateNames = map[string]string{
-	"healthy":        "Online",
-	"no_ip":          "No IP address",
-	"portal_grace":   "Waiting (new network or login)",
-	"portal_blocked": "Login needed",
-	"l7_degraded":    "Checking the internet",
-	"recovering":     "Repairing",
-	"failover":       "Switching network",
-	"disconnected":   "Offline",
-	"l7_exhausted":   "No internet",
+// stateKeys maps machine states to their status-line i18n catalog keys.
+var stateKeys = map[string]string{
+	"healthy":        "logx.state.healthy",
+	"no_ip":          "logx.state.no_ip",
+	"portal_grace":   "logx.state.portal_grace",
+	"portal_blocked": "logx.state.portal_blocked",
+	"l7_degraded":    "logx.state.l7_degraded",
+	"recovering":     "logx.state.recovering",
+	"failover":       "logx.state.failover",
+	"disconnected":   "logx.state.disconnected",
+	"l7_exhausted":   "logx.state.l7_exhausted",
 }
 
 func (s *screen) statusLine(at time.Time, v values) string {
+	cat := s.catalog()
 	state := v.get("state")
 	color := ansiYellow
 	switch state {
@@ -275,9 +379,9 @@ func (s *screen) statusLine(at time.Time, v values) string {
 	case "disconnected", "l7_exhausted":
 		color = ansiRed
 	}
-	name := stateNames[state]
-	if name == "" {
-		name = state
+	name := state
+	if key, ok := stateKeys[state]; ok {
+		name = cat.T(key)
 	}
 	parts := []string{s.paint(color, "● "+name)}
 	if n := v.get("network"); n != "" {
@@ -286,7 +390,7 @@ func (s *screen) statusLine(at time.Time, v values) string {
 	if rssi := v.get("rssi_dbm"); rssi != "" {
 		parts = append(parts, rssi+" dBm")
 	}
-	return strings.Join(append(parts, s.paint(ansiDim, "last check "+at.Format(time.TimeOnly))), "  ")
+	return strings.Join(append(parts, s.paint(ansiDim, cat.T("logx.status.last_check", at.Format(time.TimeOnly)))), "  ")
 }
 
 // values holds the attributes of one record as display text, in order.
@@ -319,8 +423,35 @@ func (v values) take(key string) string {
 	return text
 }
 
+// reasonKeys maps canonical English Action.Reason values to i18n keys.
+var reasonKeys = map[string]string{
+	"direct connect":                         "logx.reason.direct_connect",
+	"disconnect then connect":                "logx.reason.disconnect_connect",
+	"radio cycle":                            "logx.reason.radio_cycle",
+	"re-manage device then connect":          "logx.reason.remanage_device",
+	"retry connect":                          "logx.reason.retry_connect",
+	"cheap DHCP renewal":                     "logx.reason.cheap_dhcp",
+	"reconnect Wi-Fi":                        "logx.reason.reconnect_wifi",
+	"no IP address":                          "logx.reason.no_ip",
+	"target network unavailable":             "logx.reason.target_unavailable",
+	"captive portal blocked":                 "logx.reason.portal_blocked",
+	"portal grace expired":                   "logx.reason.portal_grace_expired",
+	"no IP address on portal-marked network": "logx.reason.portal_no_ip",
+	"portal-marked network DHCP renewal":     "logx.reason.portal_dhcp",
+	"network in use has no internet":         "logx.reason.network_no_internet",
+	"recovery attempts exhausted":            "logx.reason.recovery_exhausted",
+	"failback to preferred network":          "logx.reason.failback_preferred",
+}
+
+func reasonText(cat *i18n.Catalog, reason string) string {
+	if key, ok := reasonKeys[reason]; ok {
+		return cat.T(key)
+	}
+	return reason
+}
+
 // details joins what the sentence did not use.
-func (v values) details() string {
+func (v values) details(cat *i18n.Catalog) string {
 	if v["network"] != "" {
 		delete(v, "previous_network")
 	}
@@ -334,15 +465,19 @@ func (v values) details() string {
 		case "rssi_dbm":
 			text += " dBm"
 		case "limit_dbm":
-			text = "limit " + text + " dBm"
+			text = cat.T("logx.detail.limit_dbm", text)
 		case "rssi_min_dbm":
-			text = "weakest " + text + " dBm"
+			text = cat.T("logx.detail.rssi_min_dbm", text)
+		case "reason":
+			text = reasonText(cat, text)
 		case "l7_detail":
-			text = shortCause(v["l7"], text)
+			text = shortCause(cat, v["l7"], text)
 		case "offline_for":
-			text = "offline for " + text
+			text = cat.T("logx.detail.offline_for", text)
 		case "last_check_at":
-			text = "last check " + text
+			text = cat.T("logx.detail.last_check_at", text)
+		case "kind":
+			text = actionName(cat, text)
 		}
 		parts = append(parts, text)
 	}
@@ -350,20 +485,20 @@ func (v values) details() string {
 }
 
 // shortCause names the reason of a failed check in a few words.
-func shortCause(l7, detail string) string {
+func shortCause(cat *i18n.Catalog, l7, detail string) string {
 	cause := detail
 	lower := strings.ToLower(detail)
-	for _, c := range []struct{ find, say string }{
-		{"no such host", "name not found"},
-		{"connection refused", "connection refused"},
-		{"connection reset", "connection reset"},
-		{"network is unreachable", "network unreachable"},
-		{"no route to host", "no route"},
-		{"deadline exceeded", "timeout"},
-		{"timeout", "timeout"},
+	for _, c := range []struct{ find, key string }{
+		{"no such host", "logx.cause.no_such_host"},
+		{"connection refused", "logx.cause.connection_refused"},
+		{"connection reset", "logx.cause.connection_reset"},
+		{"network is unreachable", "logx.cause.network_unreachable"},
+		{"no route to host", "logx.cause.no_route"},
+		{"deadline exceeded", "logx.cause.timeout"},
+		{"timeout", "logx.cause.timeout"},
 	} {
 		if strings.Contains(lower, c.find) {
-			cause = c.say
+			cause = cat.T(c.key)
 			break
 		}
 	}

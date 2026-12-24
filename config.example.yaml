@@ -165,3 +165,9 @@ metered_ssids: []
 # Preferred network order for failover/failback (best first).
 # Env: WIFISENTINEL_PRIORITY (comma separated)
 priority: []
+
+# --- 8. INTERFACE ---
+# Interface language: auto (detect from system), en, or tr.
+# Disk logs and JSON outputs always remain English.
+# Env: WIFISENTINEL_LANGUAGE
+language: "auto"

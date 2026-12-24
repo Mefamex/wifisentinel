@@ -26,7 +26,7 @@ func (a *App) cmdVersion(args []string) int {
 			"app":            contract.App,
 		})
 	}
-	a.printf("wifisentinel version %s", v)
+	a.printf("%s", a.t("cli.version.line", v))
 	return ExitOK
 }
 
@@ -34,19 +34,19 @@ func (a *App) cmdPaths(args []string) int {
 	jsonOut := hasFlag(args, "--json")
 	paths, err := contract.Resolve(version())
 	if err != nil {
-		return a.failf(ExitError, "resolve paths: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.paths.resolve_err", err))
 	}
 	if jsonOut {
 		return a.emitJSON(paths)
 	}
-	a.printf("app        : %s", paths.App)
-	a.printf("version    : %s", paths.Version)
-	a.printf("os         : %s", paths.OS)
-	a.printf("arch       : %s", paths.Arch)
-	a.printf("config_file: %s", paths.ConfigFile)
-	a.printf("log_dir    : %s", paths.LogDir)
-	a.printf("state_dir  : %s", paths.StateDir)
-	a.printf("lock_file  : %s", paths.LockFile)
+	a.printf("%s", a.t("cli.paths.app", paths.App))
+	a.printf("%s", a.t("cli.paths.version", paths.Version))
+	a.printf("%s", a.t("cli.paths.os", paths.OS))
+	a.printf("%s", a.t("cli.paths.arch", paths.Arch))
+	a.printf("%s", a.t("cli.paths.config_file", paths.ConfigFile))
+	a.printf("%s", a.t("cli.paths.log_dir", paths.LogDir))
+	a.printf("%s", a.t("cli.paths.state_dir", paths.StateDir))
+	a.printf("%s", a.t("cli.paths.lock_file", paths.LockFile))
 	return ExitOK
 }
 

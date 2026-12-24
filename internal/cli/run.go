@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/config"
@@ -29,15 +31,15 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		return ExitUsage
 	}
 	if warn := configFilePermissionWarning(); warn != "" {
-		a.printf("warning: %s", warn)
+		a.printf("%s", a.t("cli.settings.warning", warn))
 	}
 
 	paths, err := contract.Resolve(version())
 	if err != nil {
-		return a.failf(ExitError, "resolve paths: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.paths.resolve_err", err))
 	}
 	if err := paths.EnsureDirs(); err != nil {
-		return a.failf(ExitError, "create directories: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.run.create_dirs_err", err))
 	}
 
 	adapter := wifi.New()
@@ -46,16 +48,16 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 
 	// First run: no config file yet; run on safe defaults + tell the user.
 	if !configFileExists() {
-		a.printf("Using defaults; run 'wifisentinel settings init' to customize.")
+		a.printf("%s", a.t("cli.run.using_defaults"))
 	}
 
 	// First-run / no-connection checks.
 	status, _ := adapter.Status(ctx, device)
 	if !status.Connected && !status.PermissionDenied && cfg.SSID == "" {
 		if once {
-			return a.failf(ExitNoConnection, "Not connected to any Wi-Fi network and no ssid configured. Connect once, or run: wifisentinel settings set ssid \"<network>\"")
+			return a.failf(ExitNoConnection, "%s", a.t("cli.run.once_no_conn"))
 		}
-		a.printf("warning: not connected to any Wi-Fi network yet; will retry.")
+		a.printf("%s", a.t("cli.run.warn_no_conn"))
 	}
 
 	// Logging.
@@ -71,9 +73,10 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 		Console:       true,
 		ConsoleWriter: a.ErrOut,
 		SingleCheck:   once,
+		Lang:          a.cat().Lang(),
 	})
 	if err != nil {
-		return a.failf(ExitError, "init logger: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.run.init_logger_err", err))
 	}
 	defer closer.Close()
 
@@ -103,16 +106,16 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) int {
 	})
 
 	if err == flow.ErrAlreadyRunning {
-		return a.failf(ExitAlreadyRunning, "another wifisentinel is already running; stop it first, run 'wifisentinel run --replace', or run 'wifisentinel status'")
+		return a.failf(ExitAlreadyRunning, "%s", a.t("cli.run.already_running"))
 	}
 	if errors.Is(err, lockfile.ErrUnverifiedInstance) {
-		return a.failf(ExitAlreadyRunning, "another wifisentinel is running but cannot be replaced automatically (v0.1.2 or older). Stop it once with Ctrl+C or close its window, then start again")
+		return a.failf(ExitAlreadyRunning, "%s", a.t("cli.run.unverified_instance"))
 	}
 	if errors.Is(err, lockfile.ErrReplaceTimeout) {
-		return a.failf(ExitAlreadyRunning, "the running wifisentinel did not stop in time and was left running; stop it with Ctrl+C, then start again")
+		return a.failf(ExitAlreadyRunning, "%s", a.t("cli.run.replace_timeout"))
 	}
 	if err == flow.ErrNoConnection {
-		return a.failf(ExitNoConnection, "no wireless connection and no target SSID configured")
+		return a.failf(ExitNoConnection, "%s", a.t("cli.run.no_connection"))
 	}
 	if err != nil {
 		// Permission failures get a dedicated exit code.
@@ -153,29 +156,29 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 
 	result, err := probe.Run(ctx, adapter, device, cfg)
 	if err != nil {
-		return a.failf(ExitError, "probe failed: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.probe.failed", err))
 	}
 
 	if jsonOut {
 		return a.emitJSON(result)
 	}
-	a.printf("layered checks (nothing was modified):")
-	a.printf("  L2 link : %s", orDefault(result.Layers.L2Link, "unknown"))
+	a.printf("%s", a.t("cli.probe.header"))
+	a.printf("%s", a.t("cli.probe.l2_link", orDefault(result.Layers.L2Link, a.t("common.unknown"))))
 	if result.Link.Connected {
-		a.printf("  network : %s", orDefault(logx.SafeSSID(result.Link.SSID), "(none)"))
+		a.printf("%s", a.t("cli.probe.network", orDefault(logx.SafeSSID(result.Link.SSID), a.t("cli.status.none"))))
 	} else {
-		a.printf("  network : not connected")
+		a.printf("%s", a.t("cli.probe.not_connected"))
 	}
-	a.printf("  L3 ip   : %s", formatLinkIP(result.Link.IPv4, result.Link.IPv6, "no IP"))
-	a.printf("  gateway : %s", orDefault(result.Link.Gateway, "unknown"))
-	a.printf("  L7 dns  : %s", result.Layers.L7DNS)
-	a.printf("  L7 http : %s", result.Layers.L7HTTP)
-	a.printf("  L7 kind : %s", result.L7.Kind)
+	a.printf("%s", a.t("cli.probe.l3_ip", formatLinkIP(result.Link.IPv4, result.Link.IPv6, a.t("cli.probe.no_ip"))))
+	a.printf("%s", a.t("cli.probe.gateway", orDefault(result.Link.Gateway, a.t("common.unknown"))))
+	a.printf("%s", a.t("cli.probe.l7_dns", result.Layers.L7DNS))
+	a.printf("%s", a.t("cli.probe.l7_http", result.Layers.L7HTTP))
+	a.printf("%s", a.t("cli.probe.l7_kind", result.L7.Kind))
 	if result.L7.Detail != "" {
-		a.printf("  detail  : %s", result.L7.Detail)
+		a.printf("%s", a.t("cli.probe.detail", result.L7.Detail))
 	}
 	if result.L7.Err != "" {
-		a.printf("  error   : %s", result.L7.Err)
+		a.printf("%s", a.t("cli.probe.error", result.L7.Err))
 	}
 	return ExitOK
 }
@@ -183,43 +186,52 @@ func (a *App) cmdProbe(ctx context.Context, args []string) int {
 func (a *App) cmdCurrent(ctx context.Context, args []string) int {
 	jsonOut := hasFlag(args, "--json")
 	adapter := wifi.New()
-	cfg, _, _ := config.Load() // only for the device; a broken file is not fatal here
-	status, err := adapter.Status(ctx, cfg.Device)
+	if cfg, _, err := config.Load(); err == nil { // only for the device; a broken file is not fatal here
+		a.setLang(cfg.Language)
+		return a.cmdCurrentWithDevice(ctx, adapter, cfg.Device, jsonOut)
+	}
+	return a.cmdCurrentWithDevice(ctx, adapter, "", jsonOut)
+}
+
+func (a *App) cmdCurrentWithDevice(ctx context.Context, adapter wifi.Adapter, device string, jsonOut bool) int {
+	status, err := adapter.Status(ctx, device)
 	if err != nil {
-		return a.failf(ExitError, "status: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.current.status_err", err))
 	}
 	if jsonOut {
 		return a.emitJSON(status)
 	}
 	if !status.Connected {
-		a.printf("not connected to any Wi-Fi network")
+		a.printf("%s", a.t("cli.current.not_connected"))
 		return ExitOK
 	}
-	a.printf("network   : %s", orDefault(logx.SafeSSID(status.SSID), "(none)"))
-	a.printf("device    : %s", status.Device)
+	a.printf("%s", a.t("cli.current.network", orDefault(logx.SafeSSID(status.SSID), a.t("cli.status.none"))))
+	a.printf("%s", a.t("cli.current.device", status.Device))
 	if status.BSSID != "" {
-		a.printf("bssid     : [mac]")
+		a.printf("%s", a.t("cli.current.bssid"))
 	}
-	a.printf("ipv4      : %s", status.IPv4)
+	a.printf("%s", a.t("cli.current.ipv4", status.IPv4))
 	if status.IPv6 != "" {
-		a.printf("ipv6      : %s", status.IPv6)
+		a.printf("%s", a.t("cli.current.ipv6", status.IPv6))
 	}
-	a.printf("gateway   : %s", status.Gateway)
-	a.printf("rssi_dbm  : %d", status.RSSIDBM)
+	a.printf("%s", a.t("cli.current.gateway", status.Gateway))
+	a.printf("%s", a.t("cli.current.rssi", status.RSSIDBM))
 	return ExitOK
 }
 
 func (a *App) cmdStatus(ctx context.Context, args []string) int {
 	jsonOut := hasFlag(args, "--json")
 
-	if _, cfgPath, err := config.Load(); err != nil {
+	if cfg, cfgPath, err := config.Load(); err != nil {
 		printConfigError(a, cfgPath, err)
 		return ExitUsage
+	} else {
+		a.setLang(cfg.Language)
 	}
 
 	paths, err := contract.Resolve(version())
 	if err != nil {
-		return a.failf(ExitError, "resolve paths: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.paths.resolve_err", err))
 	}
 
 	var snap contract.Snapshot
@@ -247,23 +259,24 @@ func (a *App) cmdStatus(ctx context.Context, args []string) int {
 	if jsonOut {
 		return a.emitJSON(snap)
 	}
-	a.printf("state     : %s", snap.State)
-	a.printf("running   : %t", snap.Running)
-	a.printf("network   : %s", orDefault(snap.Details.CurrentSSID, "(none)"))
-	a.printf("target    : %s", orDefault(snap.Details.TargetSSID, "(current)"))
-	a.printf("ipv4      : %s", orDefault(snap.Details.IPv4, "(none)"))
+	noneVal := a.t("cli.status.none")
+	a.printf("%s", a.t("cli.status.state", snap.State))
+	a.printf("%s", a.t("cli.status.running", snap.Running))
+	a.printf("%s", a.t("cli.status.network", orDefault(snap.Details.CurrentSSID, noneVal)))
+	a.printf("%s", a.t("cli.status.target", orDefault(snap.Details.TargetSSID, a.t("cli.status.target_current"))))
+	a.printf("%s", a.t("cli.status.ipv4", orDefault(snap.Details.IPv4, noneVal)))
 	if snap.Details.IPv6 != "" {
-		a.printf("ipv6      : %s", snap.Details.IPv6)
+		a.printf("%s", a.t("cli.status.ipv6", snap.Details.IPv6))
 	}
 	if snap.LastCheckAt != "" {
 		if t, err := time.Parse(time.RFC3339, snap.LastCheckAt); err == nil {
-			a.printf("last check: %s", t.Format(time.RFC3339))
+			a.printf("%s", a.t("cli.status.last_check", t.Format(time.RFC3339)))
 		} else {
-			a.printf("last check: %s", snap.LastCheckAt)
+			a.printf("%s", a.t("cli.status.last_check", snap.LastCheckAt))
 		}
 	}
 	if snap.LastError != "" {
-		a.printf("last error: %s", snap.LastError)
+		a.printf("%s", a.t("cli.status.last_error", snap.LastError))
 	}
 	return ExitOK
 }
@@ -284,7 +297,7 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 		}
 	}
 	if target == "" {
-		return a.failf(ExitNoConnection, "no target network; connect once or run: wifisentinel settings set ssid \"<network>\"")
+		return a.failf(ExitNoConnection, "%s", a.t("cli.reconnect.no_target"))
 	}
 
 	_ = adapter.Disconnect(ctx, device)
@@ -292,9 +305,9 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 		return ExitOK
 	}
 	if err := adapter.Connect(ctx, device, target, cfg.ConnectTimeout()); err != nil {
-		return a.failf(ExitError, "reconnect to %s failed: %v", logx.SafeSSID(target), err)
+		return a.failf(ExitError, "%s", a.t("cli.reconnect.failed", logx.SafeSSID(target), err))
 	}
-	a.printf("reconnect requested for %s", logx.SafeSSID(target))
+	a.printf("%s", a.t("cli.reconnect.requested", logx.SafeSSID(target)))
 	return ExitOK
 }
 
@@ -311,7 +324,7 @@ func sleepShort(ctx context.Context, d time.Duration) error {
 
 func (a *App) cmdPriority(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return a.usageError("priority list [--json] | priority set <ssid> <rank>")
+		return a.usageError("%s", a.t("cli.priority.usage"))
 	}
 	sub := args[0]
 	rest := args[1:]
@@ -328,7 +341,7 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 		jsonOut := hasFlag(rest, "--json")
 		profiles, err := adapter.ListSavedProfiles(ctx)
 		if err != nil {
-			return a.failf(ExitError, "list profiles: %v", err)
+			return a.failf(ExitError, "%s", a.t("cli.priority.list_err", err))
 		}
 		// sorted display
 		sortProfiles(profiles)
@@ -339,47 +352,50 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 			return a.emitJSON(profiles)
 		}
 		if len(profiles) == 0 {
-			a.printf("no saved Wi-Fi profiles")
+			a.printf("%s", a.t("cli.priority.empty"))
 			return ExitOK
 		}
-		a.printf("%-4s %-32s %-8s %s", "", "network", "priority", "note")
+		w := tabwriter.NewWriter(a.ErrOut, 0, 2, 2, ' ', 0)
+		fmt.Fprintf(w, "\t%s\t%s\t%s\n", a.t("cli.priority.col_network"), a.t("cli.priority.col_priority"), a.t("cli.priority.col_note"))
 		for _, p := range profiles {
-			note := ""
+			var notes []string
 			if p.Metered {
-				note += "metered "
+				notes = append(notes, a.t("cli.priority.note_metered"))
 			}
 			for _, ex := range cfg.ExcludeSSIDs {
 				if ex == p.SSID {
-					note += "excluded"
+					notes = append(notes, a.t("cli.priority.note_excluded"))
+					break
 				}
 			}
 			active := ""
 			if p.Active {
 				active = "*"
 			}
-			a.printf("%-4s %-32s %-8d %s", active, truncate(logx.SafeSSID(p.SSID), 32), p.Priority, note)
+			fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", active, truncate(logx.SafeSSID(p.SSID), 32), p.Priority, strings.Join(notes, " "))
 		}
+		w.Flush()
 		_ = device
 		return ExitOK
 
 	case "set":
 		if len(rest) < 2 {
-			return a.usageError("priority set <ssid> <rank>")
+			return a.usageError("%s", a.t("cli.priority.set_usage"))
 		}
 		ssid := rest[0]
 		rank, err := parseInt(rest[1])
 		if err != nil {
-			return a.usageError("rank must be a whole number, got %q", rest[1])
+			return a.usageError("%s", a.t("cli.priority.rank_int", rest[1]))
 		}
 		if err := adapter.SetProfilePriority(ctx, ssid, rank); err != nil {
-			a.printf("hint: on Linux this needs permission (e.g. polkit or NerveDispatch approval); on Windows/macOS it may be unsupported.")
-			return a.failf(ExitError, "set priority: %v", err)
+			a.printf("%s", a.t("cli.priority.set_hint"))
+			return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
 		}
-		a.printf("priority set for %s -> %d", logx.SafeSSID(ssid), rank)
+		a.printf("%s", a.t("cli.priority.set_ok", logx.SafeSSID(ssid), rank))
 		return ExitOK
 
 	default:
-		return a.usageError("unknown priority subcommand %q. Try: list, set", sub)
+		return a.usageError("%s", a.t("cli.priority.unknown_sub", sub))
 	}
 }
 
@@ -409,7 +425,7 @@ func (a *App) cmdLogs(args []string) int {
 	if v := flagValue(args, "--tail", ""); v != "" {
 		num, err := parseInt(v)
 		if err != nil || num < 1 {
-			return a.usageError("--tail needs a whole number above 0, got %q", v)
+			return a.usageError("%s", a.t("cli.logs.tail_int", v))
 		}
 		n = num
 	} else {
@@ -419,7 +435,7 @@ func (a *App) cmdLogs(args []string) int {
 			}
 			num, err := parseInt(arg)
 			if err != nil || num < 1 {
-				return a.usageError("logs: unexpected argument %q. Run \"wifisentinel help logs\".", arg)
+				return a.usageError("%s", a.t("cli.logs.unexpected", arg))
 			}
 			n = num
 		}
@@ -428,7 +444,10 @@ func (a *App) cmdLogs(args []string) int {
 	if err != nil {
 		return a.failf(ExitError, "%v", err)
 	}
-	cfg, _, _ := config.Load()
+	cfg, _, cfgErr := config.Load()
+	if cfgErr == nil {
+		a.setLang(cfg.Language)
+	}
 	logPath := cfg.LogFilePath(paths.LogDir)
 
 	stream := logx.StreamMain
@@ -438,10 +457,10 @@ func (a *App) cmdLogs(args []string) int {
 	lines, err := logx.Tail(logPath, stream, n)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			a.printf("no log yet in %s", filepath.Dir(logPath))
+			a.printf("%s", a.t("cli.logs.no_log", filepath.Dir(logPath)))
 			return ExitOK
 		}
-		return a.failf(ExitError, "read logs: %v", err)
+		return a.failf(ExitError, "%s", a.t("cli.logs.read_err", err))
 	}
 	for _, line := range lines {
 		a.emitf("%s", line)
@@ -455,7 +474,7 @@ func (a *App) cmdLogsExport(args []string) int {
 		level = flagValue(args, "--redact-level", "standard")
 	}
 	if level != "standard" && level != "strict" {
-		return a.usageError("--level must be standard or strict, got %q", level)
+		return a.usageError("%s", a.t("cli.logs.level_invalid", level))
 	}
 	yes := hasFlag(args, "--yes")
 	out := flagValue(args, "--out", flagValue(args, "--output", ""))
@@ -464,7 +483,10 @@ func (a *App) cmdLogsExport(args []string) int {
 	if err != nil {
 		return a.failf(ExitError, "%v", err)
 	}
-	cfg, _, _ := config.Load()
+	cfg, _, cfgErr := config.Load()
+	if cfgErr == nil {
+		a.setLang(cfg.Language)
+	}
 	logPath := cfg.LogFilePath(paths.LogDir)
 
 	opts := logx.ExportOptions{
@@ -472,24 +494,23 @@ func (a *App) cmdLogsExport(args []string) int {
 		Level:      level,
 		OutputPath: out,
 		Yes:        yes,
-		Out:        a.Out, // preview + prompts... human text; but requirement says human→stderr
+		Out:        a.ErrOut,
 		In:         a.In,
 		Version:    version(),
 		OS:         runtimeOS(),
 		Arch:       runtimeArch(),
+		Lang:       a.cat().Lang(),
 	}
-	// Route preview to stderr; only final "Wrote" line is informational.
-	opts.Out = a.ErrOut
 
 	written, err := logx.Export(opts)
 	if err != nil {
 		if err == logx.ErrCancelled {
-			a.printf("cancelled; nothing was written")
+			a.printf("%s", a.t("cli.logs.cancelled"))
 			return ExitOK
 		}
 		return a.failf(ExitError, "%v", err)
 	}
-	a.printf("written: %s", written)
+	a.printf("%s", a.t("cli.logs.written", written))
 	return ExitOK
 }
 
@@ -515,22 +536,22 @@ func (a *App) cmdOpen(args []string) int {
 	case "export":
 		target = "."
 	default:
-		return a.usageError("open [config|logs|state]")
+		return a.usageError("%s", a.t("cli.open.usage"))
 	}
 	if target == "" {
-		return a.failf(ExitError, "cannot resolve path")
+		return a.failf(ExitError, "%s", a.t("cli.open.no_path"))
 	}
 	if _, err := os.Stat(target); errors.Is(err, os.ErrNotExist) {
 		if what == "config" {
-			return a.failf(ExitError, "no config file yet at %s. Create it with: wifisentinel settings init", target)
+			return a.failf(ExitError, "%s", a.t("cli.open.no_config", target))
 		}
-		return a.failf(ExitError, "%s does not exist yet; it is created by the first \"wifisentinel run\"", target)
+		return a.failf(ExitError, "%s", a.t("cli.open.not_exist", target))
 	}
 	if err := openPath(target); err != nil {
-		a.printf("path: %s", target)
-		return a.failf(ExitError, "open failed: %v (path printed above)", err)
+		a.printf("%s", a.t("cli.open.path_line", target))
+		return a.failf(ExitError, "%s", a.t("cli.open.failed", err))
 	}
-	a.printf("opening %s", target)
+	a.printf("%s", a.t("cli.open.opening", target))
 	return ExitOK
 }
 

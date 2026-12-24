@@ -159,6 +159,7 @@ func TestSetAllSupportedKeysAndErrors(t *testing.T) {
 		"max_actions_per_hour":      "8",
 		"max_radio_cycles_per_hour": "3",
 		"update_check_enabled":      "off",
+		"language":                  "TR",
 	}
 
 	cfg := Default()
@@ -173,6 +174,9 @@ func TestSetAllSupportedKeysAndErrors(t *testing.T) {
 	}
 	if cfg.LogLevel != "warn" {
 		t.Fatalf("LogLevel = %q, want lowercase warn", cfg.LogLevel)
+	}
+	if cfg.Language != "tr" {
+		t.Fatalf("Language = %q, want lowercase tr", cfg.Language)
 	}
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("config after setting all keys failed validation: %v", err)
