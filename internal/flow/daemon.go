@@ -324,7 +324,7 @@ func (r *daemonRunner) detectLateDevice(ctx context.Context) {
 
 func (r *daemonRunner) readStatus(ctx context.Context, at time.Time) (status wifi.LinkStatus, noDevice bool, retry bool, statusErr error) {
 	status, statusErr = r.opts.Adapter.Status(ctx, r.device)
-	noDevice = r.device == "" && !status.Connected
+	noDevice = r.device == "" && !status.Connected && status.L2Link != wifi.L2LinkUnknownLocale
 	if (statusErr != nil || !status.Connected || !status.HasIP()) && ctx.Err() == nil {
 		r.detail.checkFailed(at)
 		r.detail.flush()
@@ -603,6 +603,8 @@ func probeLayers(p probe.Result, status wifi.LinkStatus, statusErr error) contra
 		layers.L2Link = "error"
 	case status.PermissionDenied:
 		layers.L2Link = "permission_denied"
+	case status.L2Link == wifi.L2LinkUnknownLocale:
+		layers.L2Link = wifi.L2LinkUnknownLocale
 	case status.Connected:
 		layers.L2Link = "ok"
 	default:

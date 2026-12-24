@@ -14,6 +14,7 @@
 
 ## Unreleased
 
+- **Fix (Windows) :** Windows `netsh` parsing now fails safe on unrecognized system locales (avoiding false disconnects or radio-off detections when a non-empty SSID is present) and runs in cross-platform unit tests alongside expanded Windows/macOS parser tests.
 - **New (failover) :** when backup candidates tie on `priority`, OS `autoconnect-priority`, and auto-connect status, WiFi Sentinel now prefers the candidate with the strongest known signal strength (RSSI) before falling back to alphabetical name order.
 - **Renamed (compatible) :** `max_retries` is now `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`). The old name `max_retries` (`WIFISENTINEL_MAX_RETRIES`) continues to work as an alias in YAML, environment variables, and `settings set`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
 

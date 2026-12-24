@@ -14,6 +14,11 @@ var (
 	ErrNoDevice           = errors.New("no wireless device found")
 )
 
+// L2LinkUnknownLocale is set in LinkStatus.L2Link when netsh output could not
+// be classified because the Windows locale is unrecognized and no SSID was
+// parsed. State/flow layers treat it as fail-safe (skip recovery).
+const L2LinkUnknownLocale = "unknown_locale"
+
 // LinkStatus is a read-only snapshot of the wireless link.
 type LinkStatus struct {
 	Device           string `json:"device"`
@@ -29,7 +34,7 @@ type LinkStatus struct {
 	Connected        bool   `json:"connected"`
 	PermissionDenied bool   `json:"permission_denied"`
 	Metered          bool   `json:"metered"`
-	L2Link           string `json:"l2_link"` // link-layer status (ok, no_device, permission_denied, error)
+	L2Link           string `json:"l2_link"` // link-layer status (ok, no_device, permission_denied, unknown_locale, error)
 	L3IP             string `json:"l3_ip"`   // IP address availability (ok, no_ip, error)
 }
 

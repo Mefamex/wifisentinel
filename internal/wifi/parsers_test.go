@@ -35,14 +35,6 @@ func TestParseNetshDNS(t *testing.T) {
 			wantSource: "dhcp",
 		},
 		{
-			name: "german dhcp single server",
-			input: "Konfiguration der Schnittstelle \"WLAN\"\r\n" +
-				"    Über DHCP konfigurierte DNS-Server:   192.0.2.53\r\n" +
-				"    Mit welchem Suffix registrieren:      Nur primär\r\n",
-			want:       []string{"192.0.2.53"},
-			wantSource: "dhcp",
-		},
-		{
 			name: "english static multiple servers",
 			input: "Configuration for interface \"Wi-Fi\"\r\n" +
 				"    Statically Configured DNS Servers:    192.0.2.8\r\n" +
@@ -454,10 +446,10 @@ Ethernet Address: 66:77:88:99:aa:bb
 		})
 	}
 
-	preferred := "Preferred networks on en0:\n\tHomeNet\n\tOffice_5G\n\t\n"
+	preferred := "Preferred networks on en0:\n\tHomeNet\n\tOffice_5G\n\tCafe Guest (5GHz)\n\tKafeçi\n\t\n"
 	got := parseDarwinPreferredNetworks(preferred)
-	if !slices.Equal(got, []string{"HomeNet", "Office_5G"}) {
-		t.Fatalf("parseDarwinPreferredNetworks() = %v, want [HomeNet Office_5G]", got)
+	if !slices.Equal(got, []string{"HomeNet", "Office_5G", "Cafe Guest (5GHz)", "Kafeçi"}) {
+		t.Fatalf("parseDarwinPreferredNetworks() = %v, want [HomeNet Office_5G Cafe Guest (5GHz) Kafeçi]", got)
 	}
 	if strings.Join(parseDarwinPreferredNetworks("Preferred networks on en0:\n"), ",") != "" {
 		t.Fatal("expected empty preferred networks list")

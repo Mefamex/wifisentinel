@@ -1,4 +1,4 @@
-# NOTES.local — Private / Local Notes
+# NOTES.local - Private / Local Notes
 
 > **What this file is:** Machine-specific or confidential notes that must never enter the repository. This `.example.md` file is the tracked **template**; real notes live in `docs/NOTES.local.md`. Copy it manually (`cp docs/NOTES.local.example.md docs/NOTES.local.md`); `.gitignore` and `.githooks/pre-commit` keep it out of Git.  
 > **Belongs here:** Local paths, internal network addresses and hostnames, people/client/stakeholder names, confidential business context, and **where** a secret is stored ("API token is in password manager under `project-x`"). Feature-specific private items belong in `docs/features/<feature>.local.md` if the project uses `docs/features/`.  
@@ -11,7 +11,7 @@
 > 4. **Clean Hazard:** `git clean -x` / `git clean -X` permanently deletes this file. Always dry-run with `-n` and ask for approval first.  
 > 5. **Backups Are Your Responsibility:** Not in Git history; back up important local notes separately.
 
-<!-- Template: https://github.com/Mefamex/mfmx-project-conventions — latest version and other templates live there. -->
+<!-- Template: https://github.com/Mefamex/mfmx-project-conventions - latest version and other templates live there. -->
 
 ---
 
@@ -39,7 +39,7 @@
 ## 4. Confidential Context and Decisions
 *Business context, commercial/personal reasons, or private decisions:*
 
-- **[YYYY-MM-DD] — [Topic]:** [Context or decision and rationale]
+- **[YYYY-MM-DD] - [Topic]:** [Context or decision and rationale]
 
 ---
 

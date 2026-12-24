@@ -8,6 +8,7 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/contract"
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/state"
+	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
 const (
@@ -39,9 +40,10 @@ type decisionLogger struct {
 	network     string    // last network in use
 	failedSince time.Time // first reading of the current outage
 
-	rssiWarn int // rssi_warn_dbm; 0 = off
-	weak     bool
-	weakAt   time.Time // last weak signal warning
+	rssiWarn            int // rssi_warn_dbm; 0 = off
+	weak                bool
+	weakAt              time.Time // last weak signal warning
+	unknownLocaleWarned bool      // log unknown-locale warning once per run
 
 	// extra is added to the next record when that one goes to the detailed file
 	// only. It is empty afterwards when it was used.
@@ -79,6 +81,13 @@ func (l *decisionLogger) log(at time.Time, d state.Decision, layers contract.Lay
 		msg = "state"
 	}
 	level := parseDecisionLevel(d.Level)
+	if obs.Link.L2Link == wifi.L2LinkUnknownLocale && level >= slog.LevelWarn {
+		if l.unknownLocaleWarned {
+			level = slog.LevelDebug
+		} else {
+			l.unknownLocaleWarned = true
+		}
+	}
 
 	key := string(d.State) + "|" + msg
 	repeated := 0
