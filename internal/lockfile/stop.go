@@ -32,14 +32,45 @@ func StopHolder(ctx context.Context, lockPath string, timeout time.Duration) err
 	}
 	defer serial.Close()
 
-	lock, meta, err := waitForMetaOrAcquire(ctx, lockPath, deadline)
-	if err != nil {
-		return err
+	// An update handoff lets the lock go for a moment and a new version takes
+	// it over. So stop every holder until the lock stays free for stopSettle.
+	for stopped := false; ; stopped = true {
+		lock, meta, err := waitForMetaOrAcquire(ctx, lockPath, deadline)
+		if err != nil {
+			return err
+		}
+		if lock != nil { // it ended by itself
+			lock.Close()
+			if !stopped {
+				return ErrNotRunning
+			}
+			return nil
+		}
+		if err := stopOne(ctx, lockPath, meta, deadline); err != nil {
+			return err
+		}
+		if !lockedWithin(ctx, lockPath, stopSettle) {
+			return nil
+		}
 	}
-	if lock != nil { // it ended by itself
-		lock.Close()
-		return ErrNotRunning
+}
+
+// stopSettle covers the start of the next version after an update handoff.
+const stopSettle = 1500 * time.Millisecond
+
+func lockedWithin(ctx context.Context, lockPath string, d time.Duration) bool {
+	for end := time.Now().Add(d); time.Now().Before(end); {
+		if sleepPoll(ctx, 100*time.Millisecond) != nil {
+			return false
+		}
+		if IsLocked(lockPath) {
+			return true
+		}
 	}
+	return false
+}
+
+func stopOne(ctx context.Context, lockPath string, meta InstanceMeta, deadline time.Time) error {
 	req := StopRequest{
 		RequestID:        NewID(),
 		TargetInstanceID: meta.InstanceID,
@@ -51,7 +82,7 @@ func StopHolder(ctx context.Context, lockPath string, timeout time.Duration) err
 	}
 	defer RemoveStopRequestIfMatch(lockPath, req.RequestID)
 
-	lock, err = acquireBounded(ctx, lockPath, deadline)
+	lock, err := acquireBounded(ctx, lockPath, deadline)
 	if err != nil {
 		if errors.Is(err, ErrLocked) {
 			return ErrStopTimeout
