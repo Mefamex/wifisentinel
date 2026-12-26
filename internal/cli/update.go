@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/contract"
 	"github.com/Mefamex/wifisentinel/internal/update"
 )
@@ -108,8 +110,24 @@ func (a *App) cmdUpdateCheck(ctx context.Context, args []string, force bool) int
 	if result.UpdateAvailable {
 		a.printf("%s", a.t("cli.update.available", result.Latest, result.Current))
 		a.printf("%s", a.t("cli.update.download", result.URL))
+		a.printInstallTime(cacheDir, result.Latest)
 		return ExitOK
 	}
 	a.printf("%s", a.t("cli.update.uptodate", result.Current))
 	return ExitOK
+}
+
+// printInstallTime says when the running program will install a release that is
+// still in its waiting period. It prints nothing when that will not happen.
+func (a *App) printInstallTime(stateDir, latest string) {
+	cfg, _, err := config.Load()
+	if err != nil || !cfg.UpdateCheckEnabled || !cfg.AutoUpdateEnabled {
+		return
+	}
+	if _, err := update.CheckSelfUpdateEligible("", testAllowNonOfficial()); err != nil || update.IsBlacklisted(stateDir, latest) {
+		return
+	}
+	if at, ok := update.InstallsAt(stateDir, latest); ok && time.Now().Before(at) {
+		a.printf("%s", a.t("cli.update.installs_at", at.Local().Format("2006-01-02 15:04")))
+	}
 }

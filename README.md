@@ -41,7 +41,7 @@
 **In the terminal** (`wifisentinel run`):
 
 ```text
-WiFi Sentinel 0.7.1 - checking every 15 s - Ctrl+C to stop
+WiFi Sentinel 0.8.0 - checking every 15 s - Ctrl+C to stop
 
 20:46:07  INFO   Network in use: Home
 20:46:07  OK     Internet works  Home, -50 dBm
@@ -164,6 +164,7 @@ wifisentinel version [--json] [--check]
 wifisentinel doctor
 wifisentinel run [--replace]
 wifisentinel once
+wifisentinel stop
 wifisentinel probe [--json]
 wifisentinel status [--json]
 wifisentinel current [--json]
@@ -175,8 +176,8 @@ wifisentinel settings show [--json] [--defaults]
 wifisentinel settings set <key> <value> | key=value
 wifisentinel settings preset [name|list]
 wifisentinel settings init [--force]
-wifisentinel settings keys
-wifisentinel logs [--tail N] [--detail]
+wifisentinel settings keys [--json]
+wifisentinel logs [--tail N] [--detail] [--json]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state|export]
 wifisentinel self-test [--json]
@@ -189,7 +190,7 @@ wifisentinel update [--json] [--apply]
 
 **No args:** read-only; `wifisentinel run` hint; double-click pause. 
 
-**Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission. 
+**Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission; `6` `stop` found nothing to stop. 
 
 **Signals:** SIGINT/SIGTERM; stop `run`; restore radio after cancelled cycle; `stopped by signal`; release lock; save runtime. 
 

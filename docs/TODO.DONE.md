@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-27 01:50 +03:00] - v0.8.0 (stop command, stale status, update re-check, panel JSON)
+- **Changes:** added `wifisentinel stop` (cooperative, follows an update handoff), labelled old data in `status`, re-check of a waiting release when its 72h end (wall clock), `settings keys --json`, masked `logs --json`, install date in `update`.
+- **Verification:** `go test -race` of the changed packages, `GOOS=windows|darwin go vet ./...`, two read-only cross reviews; `make verify` and 3-OS CI via the `release/v0.8.0` PR before the tag.
+
 ### [2026-12-24 06:50 +03:00] - v0.7.1 release preparation (bounded lock retries on update handoff and --replace)
 - **Changes:** merged `fix/lock-retry` (`1cd7e5f`) adding `lockfile.AcquireWithRetry`, `waitForMetaOrAcquire` lock polling in `AcquireWithReplace`, 5s lock retry for supervised update handoffs (`WIFISENTINEL_SUPERVISED=1`, keeping plain `run` fail-fast with exit 4), 3s retry for `update-apply.lock`, cross-platform + Windows exclusive-handle tests, and bumped version to `0.7.1` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
 - **Verification:** `make verify` (ALL_OK, 17/17 packages `-race`, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.7.1` PR before annotated tag `v0.7.1`.
@@ -70,8 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-23 21:48 +03:00] - A cut-off check page is not a login page
 - **Changes:** when `success.txt` or `connecttest.txt` breaks off and the received part has no login word, the check is `dead` (`rule=cut_off`), so recovery no longer waits for a login (`internal/probe/l7.go`).
 - **Verification:** `go test ./internal/probe -run 'CutOff|Portal' -count=1` (failed before the fix).
-
-### [2026-12-23 21:40 +03:00] - Detailed log explains an outage (v0.3.4)
-- **Changes:** stages of each internet check, extra tests and probable cause after a failed check, command records, decisions with counters, incident id and source line, all in the detailed file only; export masking for every new field. Started by a real outage at 21:09 whose cause could only be found in other logs. CLI tests now run in a temporary folder.
-- **Verification:** `go test -race ./...`; a 12-check outage gives the same main log, terminal output and recovery steps as the version before (golden file made by that version); the built program in a network namespace with a silent DNS server reports `cause=network_dns`. Windows and macOS only compiled.
-

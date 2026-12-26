@@ -169,7 +169,9 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 			update.CleanupOnStartup(initialExePath, paths.StateDir)
 		},
 		UpdateCheck: func(c context.Context) update.Result {
-			return update.Check(c, version(), paths.StateDir, false, version())
+			// With auto-update the wait timer asks GitHub itself; a day-old
+			// cache here would make the two disagree.
+			return update.Check(c, version(), paths.StateDir, cfg.AutoUpdateEnabled, version())
 		},
 		PrepareUpdate: func(c context.Context) (*update.PreparedUpdate, error) {
 			p, pErr := update.PrepareUpdate(c, update.ApplyOptions{
@@ -390,6 +392,10 @@ func (a *App) cmdStatus(ctx context.Context, args []string) int {
 	if snap.Running {
 		runningLabel = a.t("cli.status.running_true")
 	}
+	if !snap.Running && snap.LastCheckAt != "" {
+		// The snapshot is from an earlier run: never show it as the current state.
+		stateLabel = a.t("cli.status.state_stale", stateLabel)
+	}
 	a.printf("%s", a.t("cli.status.state", stateLabel))
 	a.printf("%s", a.t("cli.status.running", runningLabel))
 	a.printf("%s", a.t("cli.status.network", orDefault(snap.Details.CurrentSSID, noneVal)))
@@ -560,7 +566,7 @@ func (a *App) cmdLogs(args []string) int {
 		n = num
 	} else {
 		for _, arg := range args { // `logs 20`
-			if arg == "--detail" {
+			if arg == "--detail" || arg == "--json" {
 				continue
 			}
 			num, err := parseInt(arg)
@@ -585,12 +591,29 @@ func (a *App) cmdLogs(args []string) int {
 		stream = logx.StreamDetail
 	}
 	lines, err := logx.Tail(logPath, stream, n)
+	jsonOut := hasFlag(args, "--json")
+	if jsonOut && errors.Is(err, os.ErrNotExist) {
+		return a.emitJSON([]string{})
+	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			a.printf("%s", a.t("cli.logs.no_log", filepath.Dir(logPath)))
 			return ExitOK
 		}
 		return a.failf(ExitError, "%s", a.t("cli.logs.read_err", err))
+	}
+	if jsonOut {
+		// Machine readers may show or forward these lines: always masked.
+		salt, err := logx.NewSalt()
+		if err != nil {
+			return a.failf(ExitError, "%v", err)
+		}
+		redactor := logx.NewRedactor(logx.LevelStandard, salt)
+		masked := make([]string, 0, len(lines))
+		for _, line := range lines {
+			masked = append(masked, redactor.Line(line))
+		}
+		return a.emitJSON(masked)
 	}
 	for _, line := range lines {
 		a.emitf("%s", line)

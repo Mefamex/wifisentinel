@@ -34,6 +34,7 @@ func TestAllStateFlowRecoverMessagesTranslatedToTurkish(t *testing.T) {
 		"the computer was asleep":                          true,
 		"still running":                                    true,
 		"update available":                                 true,
+		"update waiting":                                   true,
 	}
 	// Dynamic fmt.Sprintf messages matched via fmt.Sscanf in eventText.
 	dynamicSamples := map[string]string{

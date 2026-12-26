@@ -25,13 +25,14 @@ var argSpecs = map[string]argSpec{
 	"current":         {flags: []string{"--json"}},
 	"run":             {flags: []string{"--replace"}},
 	"once":            {},
+	"stop":            {},
 	"probe":           {flags: []string{"--json"}},
 	"reconnect":       {},
 	"doctor":          {},
 	"self-test":       {flags: []string{"--json"}},
 	"update":          {flags: []string{"--json", "--apply", "check"}},
 	"open":            {max: 1},
-	"logs":            {flags: []string{"--detail"}, values: []string{"--tail"}, max: 1},
+	"logs":            {flags: []string{"--detail", "--json"}, values: []string{"--tail"}, max: 1},
 	"logs export":     {flags: []string{"--yes"}, values: []string{"--level", "--redact-level", "--out", "--output"}},
 	"priority":        {raw: true}, // reports its own usage
 	"priority list":   {flags: []string{"--json"}},
@@ -41,7 +42,7 @@ var argSpecs = map[string]argSpec{
 	"settings set":    {raw: true},
 	"settings preset": {max: 1},
 	"settings init":   {flags: []string{"--force", "-f"}},
-	"settings keys":   {},
+	"settings keys":   {flags: []string{"--json"}},
 }
 
 // subAliases maps other spellings of a subcommand to the name in argSpecs.

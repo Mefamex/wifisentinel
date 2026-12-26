@@ -225,6 +225,12 @@ func TestStatusWithRuntimeSnapshotAndCorruptFileAndLock(t *testing.T) {
 	if err := os.WriteFile(paths.RuntimeFile(), raw, 0o600); err != nil {
 		t.Fatalf("write runtime: %v", err)
 	}
+	// Without a running instance the old state is shown as old.
+	code, _, errOut = run("status")
+	if code != ExitOK || !strings.Contains(errOut, "state     : unknown, not running (last seen: healthy)") {
+		t.Fatalf("status stale code=%d err=%q", code, errOut)
+	}
+
 	lk, err := lockfile.Acquire(paths.LockFile)
 	if err != nil {
 		t.Fatalf("Acquire lock: %v", err)
@@ -232,7 +238,7 @@ func TestStatusWithRuntimeSnapshotAndCorruptFileAndLock(t *testing.T) {
 	defer lk.Close()
 
 	code, _, errOut = run("status")
-	if code != ExitOK || !strings.Contains(errOut, "running   : true") || !strings.Contains(errOut, "transient dns timeout") {
+	if code != ExitOK || !strings.Contains(errOut, "state     : healthy") || !strings.Contains(errOut, "running   : true") || !strings.Contains(errOut, "transient dns timeout") {
 		t.Fatalf("status active code=%d err=%q", code, errOut)
 	}
 
