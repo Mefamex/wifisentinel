@@ -322,6 +322,8 @@ func eventText(cat *i18n.Catalog, msg string, v values) string {
 	case "still running":
 		return cat.T("logx.event.still_running",
 			v.take("period"), v.take("checks"), v.take("failed_checks"), v.take("outages"))
+	case "update waiting":
+		return cat.T("logx.event.update_waiting", v.take("latest"), v.take("installs_at"))
 	case "update available":
 		return cat.T("logx.event.update_available", v.take("latest"), v.take("current"))
 	}

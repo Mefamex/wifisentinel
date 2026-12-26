@@ -22,7 +22,7 @@
 ## 2. How It Works
 
 1. **72-hour soak & `checksums.txt` pin (`internal/update/soak.go`):**
-   - While `wifisentinel run` is `Healthy` (at most once per 24h, when `update_check_enabled` and `auto_update_enabled` are both `true`), WiFi Sentinel checks the latest stable (non-draft, non-prerelease) GitHub Release over direct HTTPS (`Proxy: nil`, `ErrUseLastResponse`).
+   - While `wifisentinel run` is `Healthy` (once per 24h, and again as soon as a waiting release is due; wall-clock time, so sleep counts; when `update_check_enabled` and `auto_update_enabled` are both `true`), WiFi Sentinel checks the latest stable (non-draft, non-prerelease) GitHub Release over direct HTTPS (`Proxy: nil`, `ErrUseLastResponse`).
    - On first sight of a newer release, it downloads `checksums.txt` and records `version`, `first_seen`, and the `checksums.txt` SHA-256 digest in `state_dir/update-soak.json`.
    - If `checksums.txt` changes during the 72-hour window, installation is aborted with a warning and the 72-hour timer resets. If the release is deleted (404), installation is cancelled. If a newer release appears, the timer resets for the newer release.
    - `wifisentinel update --apply` skips the 72-hour wait and installs immediately after full verification.

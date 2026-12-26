@@ -248,7 +248,9 @@ type daemonRunner struct {
 
 	lastPortalReminder time.Time
 	lastKeepalive      time.Time
-	lastUpdateCheck    time.Time
+	lastUpdateCheck    time.Time // wall clock, so that sleep counts too
+	updateEvery        time.Duration
+	announcedWait      string // version whose waiting period was logged
 	updateHandoff      bool
 	updatePrepInFlight bool
 	updatePrepCh       chan preparedUpdateMsg
@@ -550,6 +552,8 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 			r.logger.Debug("auto-update skipped", "err", msg.err.Error())
 		case msg.prep != nil && msg.prep.Warning != "":
 			r.logger.Warn("update checksums changed; resetting 72h wait", "detail", msg.prep.Warning)
+		case msg.prep != nil && msg.prep.Decision == update.SoakWaiting:
+			r.waitForUpdate(at, msg.prep.ToVersion, msg.prep.SoakWaitLeft)
 		case msg.prep != nil && msg.prep.Ready:
 			if r.pendingPrepared != nil {
 				r.pendingPrepared.Cleanup()
@@ -574,10 +578,12 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 		}
 	}
 
-	// Update check / auto-update: healthy only, at most once per 24h, never in --once.
+	// Update check / auto-update: healthy only, once per 24h or when the waiting
+	// period of a release ends, never in --once.
 	if r.opts.Cfg.UpdateCheckEnabled && !r.opts.Once &&
-		r.m.State() == state.Healthy && (r.lastUpdateCheck.IsZero() || at.Sub(r.lastUpdateCheck) >= 24*time.Hour) {
-		r.lastUpdateCheck = at
+		r.m.State() == state.Healthy && r.updateDue(at) {
+		r.lastUpdateCheck = at.Round(0)
+		r.updateEvery = updateInterval
 		if r.opts.PrepareUpdate != nil && r.opts.Cfg.AutoUpdateEnabled {
 			if !r.updatePrepInFlight && r.pendingPrepared == nil {
 				r.updatePrepInFlight = true
@@ -610,6 +616,34 @@ func (r *daemonRunner) runPeriodicTasks(ctx context.Context, at time.Time, statu
 				r.logger.Info("update available", "current", res.Current, "latest", res.Latest, "url", res.URL)
 			}
 		}
+	}
+}
+
+// updateInterval is the longest pause between two update checks.
+const updateInterval = 24 * time.Hour
+
+// updateDue compares wall-clock times: the monotonic clock stands still while
+// the computer sleeps. A clock set back also counts as due.
+func (r *daemonRunner) updateDue(at time.Time) bool {
+	now := at.Round(0)
+	return r.lastUpdateCheck.IsZero() || now.Before(r.lastUpdateCheck) || now.Sub(r.lastUpdateCheck) >= r.updateEvery
+}
+
+// waitForUpdate plans the next check just after the waiting period of a new
+// release, and says once when the release will be installed. Without this a
+// program that runs for less than a day at a time would not install it until
+// a later start.
+func (r *daemonRunner) waitForUpdate(at time.Time, version string, left time.Duration) {
+	if left <= 0 {
+		return
+	}
+	ends := at.Round(0).Add(left)
+	if next := ends.Add(time.Minute).Sub(r.lastUpdateCheck); next < r.updateEvery {
+		r.updateEvery = next
+	}
+	if r.announcedWait != version {
+		r.announcedWait = version
+		r.logger.Info("update waiting", "latest", version, "installs_at", ends.Format("2006-01-02 15:04"))
 	}
 }
 

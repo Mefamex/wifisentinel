@@ -169,7 +169,9 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 			update.CleanupOnStartup(initialExePath, paths.StateDir)
 		},
 		UpdateCheck: func(c context.Context) update.Result {
-			return update.Check(c, version(), paths.StateDir, false, version())
+			// With auto-update the wait timer asks GitHub itself; a day-old
+			// cache here would make the two disagree.
+			return update.Check(c, version(), paths.StateDir, cfg.AutoUpdateEnabled, version())
 		},
 		PrepareUpdate: func(c context.Context) (*update.PreparedUpdate, error) {
 			p, pErr := update.PrepareUpdate(c, update.ApplyOptions{

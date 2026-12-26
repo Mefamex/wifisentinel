@@ -97,6 +97,7 @@ var enCatalog = map[string]string{
 	"logx.event.asleep":                    "The computer was asleep for %s",
 	"logx.event.still_running":             "Last %s: %s checks, %s failed, %s outages",
 	"logx.event.update_available":          "Update available: %s (you have %s)",
+	"logx.event.update_waiting":            "Version %s will be installed automatically after %s",
 	"logx.event.stopped":                   "Stopped",
 	"logx.event.stop_request":              "Stop request received; shutting down gracefully",
 	"logx.event.unclean_stop":              "Previous run did not stop cleanly",

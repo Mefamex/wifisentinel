@@ -97,6 +97,7 @@ var trCatalog = map[string]string{
 	"logx.event.asleep":                    "Bilgisayar %s boyunca uyku modundaydı",
 	"logx.event.still_running":             "Son %s: %s kontrol, %s başarısız, %s kesinti",
 	"logx.event.update_available":          "Güncelleme mevcut: %s (mevcut sürüm: %s)",
+	"logx.event.update_waiting":            "%s sürümü şu tarihten sonra kendiliğinden kurulacak: %s",
 	"logx.event.stopped":                   "Durduruldu",
 	"logx.event.stop_request":              "Durdurma istendi; düzgün kapatılıyor",
 	"logx.event.unclean_stop":              "Önceki çalışma düzgün kapanmamış",
