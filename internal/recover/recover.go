@@ -43,13 +43,18 @@ func NewRateLimiter(maxActionsPerHour, maxRadioCyclesPerHour int) *RateLimiter {
 	if maxRadioCyclesPerHour <= 0 {
 		maxRadioCyclesPerHour = 2
 	}
-	return &RateLimiter{maxActions: maxActionsPerHour, maxRadio: maxRadioCyclesPerHour, now: time.Now}
+	return &RateLimiter{maxActions: maxActionsPerHour, maxRadio: maxRadioCyclesPerHour, now: wallClock}
 }
+
+// wallClock drops the monotonic reading, so that time asleep counts toward the
+// hourly limit.
+func wallClock() time.Time { return time.Now().Round(0) }
 
 func (r *RateLimiter) prune(now time.Time) {
 	cutoff := now.Add(-time.Hour)
-	r.actions = filterTimes(r.actions, cutoff)
-	r.radioCycles = filterTimes(r.radioCycles, cutoff)
+	// The clock may have moved back while running, too.
+	r.actions = filterTimes(dropFuture(r.actions, now), cutoff)
+	r.radioCycles = filterTimes(dropFuture(r.radioCycles, now), cutoff)
 }
 
 func filterTimes(in []time.Time, cutoff time.Time) []time.Time {
@@ -112,8 +117,8 @@ func (r *RateLimiter) Restore(actions, radioCycles []time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
-	r.actions = dropFuture(actions, now)
-	r.radioCycles = dropFuture(radioCycles, now)
+	r.actions = append([]time.Time(nil), actions...)
+	r.radioCycles = append([]time.Time(nil), radioCycles...)
 	r.prune(now)
 }
 
@@ -264,6 +269,9 @@ func (e *Executor) cycleRadioAndConnect(ctx context.Context, ssid string) error 
 		defer cancel()
 		if restoreErr := e.Adapter.EnsureRadioOn(restoreCtx); restoreErr != nil {
 			e.log().Warn("restore radio after cancellation failed", "err", restoreErr)
+		}
+		if err == nil {
+			err = ctx.Err() // an interrupted action is not a completed one
 		}
 		return err
 	}
