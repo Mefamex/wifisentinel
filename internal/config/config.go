@@ -213,27 +213,28 @@ func (c Config) Validate() error {
 	if err := validPlain(c.Device, "device", 128); err != nil {
 		add("%v", err)
 	}
-	rangeInt := func(name string, v, min, max int) {
-		if v < min || v > max {
-			add("%s must be between %d and %d (got %d)", name, min, max, v)
+	rangeInt := func(name string, v int) {
+		lim := intRanges[name]
+		if v < lim.min || v > lim.max {
+			add("%s must be between %d and %d (got %d)", name, lim.min, lim.max, v)
 		}
 	}
 
-	rangeInt("interval_sec", c.IntervalSec, 1, 86400)
-	rangeInt("connect_timeout_sec", c.ConnectTimeoutSec, 5, 600)
-	rangeInt("dns_timeout_sec", c.DNSTimeoutSec, 1, 30)
-	rangeInt("http_timeout_sec", c.HTTPTimeoutSec, 1, 60)
-	rangeInt("keepalive_sec", c.KeepAliveSec, 0, 3600)
-	rangeInt("offline_limit", c.OfflineLimit, 1, 100)
-	rangeInt("max_recovery_attempts", c.MaxRetries, 0, 50)
-	rangeInt("radio_after", c.RadioAfter, 1, 100)
-	rangeInt("max_backoff_sec", c.MaxBackoffSec, 5, 3600)
-	rangeInt("slow_retry_sec", c.SlowRetrySec, 60, 86400)
-	rangeInt("rssi_warn_dbm", c.RSSIWarnDBM, -100, -20)
-	rangeInt("portal_grace_sec", c.PortalGraceSec, 30, 600)
-	rangeInt("cooldown_sec", c.CooldownSec, 0, 86400)
-	rangeInt("failback_stable_polls", c.FailbackStablePolls, 1, 100)
-	rangeInt("failback_min_sec", c.FailbackMinSec, 30, 86400)
+	rangeInt("interval_sec", c.IntervalSec)
+	rangeInt("connect_timeout_sec", c.ConnectTimeoutSec)
+	rangeInt("dns_timeout_sec", c.DNSTimeoutSec)
+	rangeInt("http_timeout_sec", c.HTTPTimeoutSec)
+	rangeInt("keepalive_sec", c.KeepAliveSec)
+	rangeInt("offline_limit", c.OfflineLimit)
+	rangeInt("max_recovery_attempts", c.MaxRetries)
+	rangeInt("radio_after", c.RadioAfter)
+	rangeInt("max_backoff_sec", c.MaxBackoffSec)
+	rangeInt("slow_retry_sec", c.SlowRetrySec)
+	rangeInt("rssi_warn_dbm", c.RSSIWarnDBM)
+	rangeInt("portal_grace_sec", c.PortalGraceSec)
+	rangeInt("cooldown_sec", c.CooldownSec)
+	rangeInt("failback_stable_polls", c.FailbackStablePolls)
+	rangeInt("failback_min_sec", c.FailbackMinSec)
 
 	if c.LogMaxBytes < 4096 {
 		add("log_max_bytes must be at least 4096 (got %d)", c.LogMaxBytes)
@@ -241,7 +242,7 @@ func (c Config) Validate() error {
 	if c.LogMaxTotalBytes < 4096 {
 		add("log_max_total_bytes must be at least 4096 (got %d)", c.LogMaxTotalBytes)
 	}
-	rangeInt("log_max_files", c.LogMaxFiles, 2, 10000)
+	rangeInt("log_max_files", c.LogMaxFiles)
 	switch strings.ToLower(c.LogLevel) {
 	case "debug", "info", "warn", "error":
 	default:
@@ -271,8 +272,8 @@ func (c Config) Validate() error {
 	validateList("priority", c.Priority, 64)
 	validateList("portal_helper_status_cmd", c.PortalHelperStatusCmd, 512)
 	validateList("portal_ssids", c.PortalSSIDs, 64)
-	rangeInt("max_actions_per_hour", c.MaxActionsPerHour, 1, 1000)
-	rangeInt("max_radio_cycles_per_hour", c.MaxRadioCyclesPerHour, 1, 100)
+	rangeInt("max_actions_per_hour", c.MaxActionsPerHour)
+	rangeInt("max_radio_cycles_per_hour", c.MaxRadioCyclesPerHour)
 
 	if len(problems) > 0 {
 		return &ValidationError{Problems: problems}

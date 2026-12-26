@@ -176,8 +176,8 @@ wifisentinel settings show [--json] [--defaults]
 wifisentinel settings set <key> <value> | key=value
 wifisentinel settings preset [name|list]
 wifisentinel settings init [--force]
-wifisentinel settings keys
-wifisentinel logs [--tail N] [--detail]
+wifisentinel settings keys [--json]
+wifisentinel logs [--tail N] [--detail] [--json]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state|export]
 wifisentinel self-test [--json]

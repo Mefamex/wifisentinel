@@ -566,7 +566,7 @@ func (a *App) cmdLogs(args []string) int {
 		n = num
 	} else {
 		for _, arg := range args { // `logs 20`
-			if arg == "--detail" {
+			if arg == "--detail" || arg == "--json" {
 				continue
 			}
 			num, err := parseInt(arg)
@@ -591,12 +591,29 @@ func (a *App) cmdLogs(args []string) int {
 		stream = logx.StreamDetail
 	}
 	lines, err := logx.Tail(logPath, stream, n)
+	jsonOut := hasFlag(args, "--json")
+	if jsonOut && errors.Is(err, os.ErrNotExist) {
+		return a.emitJSON([]string{})
+	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			a.printf("%s", a.t("cli.logs.no_log", filepath.Dir(logPath)))
 			return ExitOK
 		}
 		return a.failf(ExitError, "%s", a.t("cli.logs.read_err", err))
+	}
+	if jsonOut {
+		// Machine readers may show or forward these lines: always masked.
+		salt, err := logx.NewSalt()
+		if err != nil {
+			return a.failf(ExitError, "%v", err)
+		}
+		redactor := logx.NewRedactor(logx.LevelStandard, salt)
+		masked := make([]string, 0, len(lines))
+		for _, line := range lines {
+			masked = append(masked, redactor.Line(line))
+		}
+		return a.emitJSON(masked)
 	}
 	for _, line := range lines {
 		a.emitf("%s", line)

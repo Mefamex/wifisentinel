@@ -291,6 +291,7 @@ var enCatalog = map[string]string{
 	"cli.update.err":              "could not check for updates: %s",
 	"cli.update.available":        "A new version is available: v%s (you have v%s).",
 	"cli.update.download":         "Download: %s",
+	"cli.update.installs_at":      "Will be installed automatically after %s (to install now: wifisentinel update --apply)",
 	"cli.update.uptodate":         "wifisentinel v%s is up to date.",
 	"cli.update.applied":          "Updated wifisentinel from v%s to v%s. Restart to use the new version.",
 	"cli.update.apply_err":        "could not apply update: %s",

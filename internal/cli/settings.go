@@ -55,7 +55,7 @@ func (a *App) cmdSettings(ctx context.Context, args []string) int {
 	case "init":
 		return a.cmdSettingsInit(rest)
 	case "keys":
-		return a.cmdSettingsKeys()
+		return a.cmdSettingsKeys(hasFlag(rest, "--json"))
 	default:
 		return a.usageError("%s", a.t("cli.settings.unknown_sub", sub))
 	}
@@ -67,7 +67,7 @@ func (a *App) cmdSettingsShow(args []string) int {
 	keysOnly := hasFlag(args, "keys")
 
 	if keysOnly {
-		return a.cmdSettingsKeys()
+		return a.cmdSettingsKeys(jsonOut)
 	}
 
 	var cfg config.Config
@@ -126,7 +126,10 @@ func orDefault(s, def string) string {
 	return s
 }
 
-func (a *App) cmdSettingsKeys() int {
+func (a *App) cmdSettingsKeys(jsonOut bool) int {
+	if jsonOut {
+		return a.emitJSON(config.Describe())
+	}
 	keys := config.Keys()
 	sort.Strings(keys)
 	for _, k := range keys {

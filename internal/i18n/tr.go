@@ -291,6 +291,7 @@ var trCatalog = map[string]string{
 	"cli.update.err":              "güncelleme kontrol edilemedi: %s",
 	"cli.update.available":        "Yeni bir sürüm mevcut: v%s (mevcut sürüm: v%s).",
 	"cli.update.download":         "İndirme bağlantısı: %s",
+	"cli.update.installs_at":      "%s sonrasında kendiliğinden kurulacak (hemen kurmak için: wifisentinel update --apply)",
 	"cli.update.uptodate":         "wifisentinel v%s güncel.",
 	"cli.update.applied":          "wifisentinel v%s sürümünden v%s sürümüne güncellendi. Yeni sürüm için yeniden başlatın.",
 	"cli.update.apply_err":        "güncelleme uygulanamadı: %s",

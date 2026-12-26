@@ -36,7 +36,7 @@ func TestSettingsMaxRecoveryAttemptsAndLegacyAlias(t *testing.T) {
 	// settings keys lists canonical name only.
 	var stdout, stderr bytes.Buffer
 	a := &App{Out: &stdout, ErrOut: &stderr}
-	if code := a.cmdSettingsKeys(); code != ExitOK {
+	if code := a.cmdSettingsKeys(false); code != ExitOK {
 		t.Fatalf("settings keys exit %d: %s", code, stderr.String())
 	}
 	keysOut := stdout.String()

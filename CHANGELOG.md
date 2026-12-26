@@ -14,6 +14,8 @@
 
 ## Unreleased
 
+- **New (integrations) :** `settings keys --json` lists every setting with its type, default and allowed range or values (and marks the one that runs a command); `logs --json` returns the last log lines as a JSON array with network names and addresses always masked.
+- **New (update) :** `wifisentinel update` says from when a waiting release will be installed by itself.
 - **Fix (auto-update) :** a release that is still in its 3-day wait is checked again as soon as the wait ends, not up to a day later, so a computer that is switched on for a few hours at a time also installs it. Time asleep now counts, and the program says once from when the new version will be installed.
 - **New (stop) :** `wifisentinel stop` asks the running instance to shut down cleanly and waits until it is gone (up to 15 s, no hard kill). Exit code `0` stopped, `6` nothing was running, `1` it did not stop.
 - **Fix (status) :** when WiFi Sentinel is not running, `status` no longer shows the last saved state (for example `healthy`) as if it were current; the state line now says the program is not running and names the last seen state. `status --json` is unchanged.
