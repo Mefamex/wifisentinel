@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-27 | v0.8.0 | stop command, clearer status, earlier auto-update after the wait, data for graphical panels
+
 - **New (integrations) :** `settings keys --json` lists every setting with its type, default and allowed range or values (and marks the one that runs a command); `logs --json` returns the last log lines as a JSON array with network names and addresses always masked.
 - **New (update) :** `wifisentinel update` says from when a waiting release will be installed by itself.
 - **Fix (auto-update) :** a release that is still in its 3-day wait is checked again as soon as the wait ends, not up to a day later, so a computer that is switched on for a few hours at a time also installs it. Time asleep now counts, and the program says once from when the new version will be installed.

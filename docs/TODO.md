@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.7.1** - bounded lock retries for supervised update handoffs, `run --replace`, and `update-apply.lock` (prevents transient Windows sharing violations from breaking update handoffs). Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.8.0** - `stop` command, `status` no longer shows old data as current, update re-check at the end of the 72h wait, `settings keys --json` and masked `logs --json` for NerveDispatch-GUI. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed.
 
