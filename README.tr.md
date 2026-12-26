@@ -150,6 +150,7 @@ wifisentinel version [--json] [--check]
 wifisentinel doctor
 wifisentinel run [--replace]
 wifisentinel once
+wifisentinel stop
 wifisentinel probe [--json]
 wifisentinel status [--json]
 wifisentinel current [--json]
@@ -161,8 +162,8 @@ wifisentinel settings show [--json] [--defaults]
 wifisentinel settings set <key> <value> | key=value
 wifisentinel settings preset [name|list]
 wifisentinel settings init [--force]
-wifisentinel settings keys
-wifisentinel logs [--tail N] [--detail]
+wifisentinel settings keys [--json]
+wifisentinel logs [--tail N] [--detail] [--json]
 wifisentinel logs export [--level standard|strict] [--yes] [--out path]
 wifisentinel open [config|logs|state|export]
 wifisentinel self-test [--json]
@@ -175,7 +176,7 @@ wifisentinel update [--json] [--apply]
 
 **Argümansız:** salt okunur; `run`; çift tıklamada `Press Enter to close` bekler (program dili şimdilik İngilizce). 
 
-**Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok. 
+**Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok; `6` `stop` durduracak bir şey bulamadı. 
 
 **Sinyaller:** SIGINT/SIGTERM; `run` durur; kesilen radyo açılır; `stopped by signal`; kilit bırakılır; runtime kaydedilir. 
 
