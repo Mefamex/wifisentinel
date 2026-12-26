@@ -367,6 +367,7 @@ var trCatalog = map[string]string{
 	"cli.status.state.failover":       "Ağ değiştiriliyor",
 	"cli.status.state.disconnected":   "Çevrimdışı",
 	"cli.status.state.l7_exhausted":   "İnternet yok",
+	"cli.status.state_stale":          "Bilinmiyor, program kapalı (son görülen: %s)",
 	"cli.status.running":              "çalışıyor   : %s",
 	"cli.status.running_true":         "evet",
 	"cli.status.running_false":        "hayır",

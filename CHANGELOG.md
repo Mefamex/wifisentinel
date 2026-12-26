@@ -14,6 +14,8 @@
 
 ## Unreleased
 
+- **Fix (status) :** when WiFi Sentinel is not running, `status` no longer shows the last saved state (for example `healthy`) as if it were current; the state line now says the program is not running and names the last seen state. `status --json` is unchanged.
+
 ## 2026-12-24 | v0.7.1 | safer lock handoff during updates and replacements
 
 - **Fix (lockfile, update) :** added bounded lock acquisition retries for supervised update handoffs (`5s`), `run --replace` step 3 (`waitForMetaOrAcquire` retries acquiring the lock on every poll), and `update-apply.lock` (`3s`), preventing transient exclusive handles (such as Windows antivirus/indexer sharing violations right after lock release) from causing false exit code `4` or `ErrUnverifiedInstance`. Plain `wifisentinel run` still fails immediately with exit code `4` if another instance is running.

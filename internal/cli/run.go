@@ -390,6 +390,10 @@ func (a *App) cmdStatus(ctx context.Context, args []string) int {
 	if snap.Running {
 		runningLabel = a.t("cli.status.running_true")
 	}
+	if !snap.Running && snap.LastCheckAt != "" {
+		// The snapshot is from an earlier run: never show it as the current state.
+		stateLabel = a.t("cli.status.state_stale", stateLabel)
+	}
 	a.printf("%s", a.t("cli.status.state", stateLabel))
 	a.printf("%s", a.t("cli.status.running", runningLabel))
 	a.printf("%s", a.t("cli.status.network", orDefault(snap.Details.CurrentSSID, noneVal)))

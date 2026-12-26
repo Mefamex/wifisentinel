@@ -367,6 +367,7 @@ var enCatalog = map[string]string{
 	"cli.status.state.failover":       "failover",
 	"cli.status.state.disconnected":   "disconnected",
 	"cli.status.state.l7_exhausted":   "l7_exhausted",
+	"cli.status.state_stale":          "unknown, not running (last seen: %s)",
 	"cli.status.running":              "running   : %s",
 	"cli.status.running_true":         "true",
 	"cli.status.running_false":        "false",
