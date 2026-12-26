@@ -234,7 +234,7 @@ var staticEventKeys = map[string]string{
 	"associated but no IPv4 address":                                                 "logx.event.no_ip",
 	"recovery action not supported on this platform; trying next step":               "logx.event.action_unsupported",
 	"stopped by signal":                                                              "logx.event.stopped",
-	"replacement stop request received; shutting down gracefully":                    "logx.event.replacement_stop",
+	"stop request received; shutting down gracefully":                                "logx.event.stop_request",
 	"previous run did not stop cleanly":                                              "logx.event.unclean_stop",
 	"could not restore runtime state; starting fresh":                                "logx.event.restore_failed",
 	"weak Wi-Fi signal":                                                              "logx.event.weak_signal",

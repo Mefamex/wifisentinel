@@ -25,6 +25,7 @@ var argSpecs = map[string]argSpec{
 	"current":         {flags: []string{"--json"}},
 	"run":             {flags: []string{"--replace"}},
 	"once":            {},
+	"stop":            {},
 	"probe":           {flags: []string{"--json"}},
 	"reconnect":       {},
 	"doctor":          {},

@@ -285,7 +285,7 @@ func startStopWatcher(ctx context.Context, opts Options, meta lockfile.InstanceM
 	go func() {
 		defer close(watchDone)
 		lockfile.WatchStop(ctx, opts.Paths.LockFile, meta.InstanceID, stopPollInterval, func() {
-			logger.Info("replacement stop request received; shutting down gracefully")
+			logger.Info("stop request received; shutting down gracefully")
 			cancel()
 		})
 	}()

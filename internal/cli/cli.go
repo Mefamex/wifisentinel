@@ -22,6 +22,7 @@ const (
 	ExitNoConnection   = 3
 	ExitAlreadyRunning = 4
 	ExitPermission     = 5
+	ExitNotRunning     = 6 // `stop` found nothing to stop
 )
 
 // App carries CLI I/O and resolved language.
@@ -133,6 +134,8 @@ func (a *App) dispatch(ctx context.Context, args []string) int {
 		return a.cmdRun(ctx, rest, false)
 	case "once":
 		return a.cmdRun(ctx, rest, true)
+	case "stop":
+		return a.cmdStop(ctx)
 	case "probe":
 		return a.cmdProbe(ctx, rest)
 	case "reconnect":

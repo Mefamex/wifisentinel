@@ -164,6 +164,7 @@ wifisentinel version [--json] [--check]
 wifisentinel doctor
 wifisentinel run [--replace]
 wifisentinel once
+wifisentinel stop
 wifisentinel probe [--json]
 wifisentinel status [--json]
 wifisentinel current [--json]
@@ -189,7 +190,7 @@ wifisentinel update [--json] [--apply]
 
 **No args:** read-only; `wifisentinel run` hint; double-click pause. 
 
-**Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission. 
+**Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission; `6` `stop` found nothing to stop. 
 
 **Signals:** SIGINT/SIGTERM; stop `run`; restore radio after cancelled cycle; `stopped by signal`; release lock; save runtime. 
 

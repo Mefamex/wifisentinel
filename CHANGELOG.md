@@ -14,6 +14,7 @@
 
 ## Unreleased
 
+- **New (stop) :** `wifisentinel stop` asks the running instance to shut down cleanly and waits until it is gone (up to 15 s, no hard kill). Exit code `0` stopped, `6` nothing was running, `1` it did not stop.
 - **Fix (status) :** when WiFi Sentinel is not running, `status` no longer shows the last saved state (for example `healthy`) as if it were current; the state line now says the program is not running and names the last seen state. `status --json` is unchanged.
 
 ## 2026-12-24 | v0.7.1 | safer lock handoff during updates and replacements

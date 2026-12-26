@@ -25,6 +25,7 @@ var commands = []commandHelp{
 	// Everyday
 	{name: "run", aliases: []string{"daemon", "--daemon"}, summaryKey: "cli.cmd.run", usage: "wifisentinel run [--replace]", example: []string{"wifisentinel run", "wifisentinel run --replace"}, groupKey: "cli.help.group.everyday"},
 	{name: "once", aliases: []string{"--once"}, summaryKey: "cli.cmd.once", usage: "wifisentinel once", example: []string{"wifisentinel once"}, groupKey: "cli.help.group.everyday"},
+	{name: "stop", summaryKey: "cli.cmd.stop", usage: "wifisentinel stop", example: []string{"wifisentinel stop"}, groupKey: "cli.help.group.everyday"},
 	{name: "status", summaryKey: "cli.cmd.status", usage: "wifisentinel status [--json]", example: []string{"wifisentinel status", "wifisentinel status --json"}, groupKey: "cli.help.group.everyday"},
 	{name: "current", summaryKey: "cli.cmd.current", usage: "wifisentinel current [--json]", example: []string{"wifisentinel current"}, groupKey: "cli.help.group.everyday"},
 	{name: "doctor", summaryKey: "cli.cmd.doctor", usage: "wifisentinel doctor", example: []string{"wifisentinel doctor"}, groupKey: "cli.help.group.diag"},
@@ -114,6 +115,7 @@ func (a *App) cmdHelp(topic string) int {
 	fmt.Fprintf(w, "  3\t%s\n", a.t("cli.help.exit_3"))
 	fmt.Fprintf(w, "  4\t%s\n", a.t("cli.help.exit_4"))
 	fmt.Fprintf(w, "  5\t%s\n", a.t("cli.help.exit_5"))
+	fmt.Fprintf(w, "  6\t%s\n", a.t("cli.help.exit_6"))
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, a.t("cli.help.footer_config"))
 	fmt.Fprintln(w, a.t("cli.help.footer_env"))
