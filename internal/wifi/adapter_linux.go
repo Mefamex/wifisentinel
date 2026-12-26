@@ -408,9 +408,20 @@ func (a *linuxAdapter) DisablePowerSave(ctx context.Context, device, ssid string
 	if name == "" {
 		return fmt.Errorf("disable power save on %s: no active connection", device)
 	}
+	// Do not write the saved profile again on every start. NetworkManager
+	// cannot reapply this value to an active link: it takes effect on the next
+	// connection.
+	if out, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.powersave", "connection", "show", ofProfile("", name)); err == nil && powerSaveOff(out) {
+		return nil
+	}
 	if _, err := runCmd(ctx, "nmcli", "connection", "modify", ofProfile("", name), "802-11-wireless.powersave", "2"); err != nil {
 		return fmt.Errorf("disable power save on %s: %w", device, err)
 	}
-	_, _ = runCmd(ctx, "nmcli", "device", "reapply", ofDevice("", device))
 	return nil
+}
+
+// powerSaveOff reads the profile value: nmcli prints "disable" or "2".
+func powerSaveOff(out string) bool {
+	v, _, _ := strings.Cut(strings.TrimSpace(out), " ")
+	return v == "disable" || v == "2"
 }

@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Fix (Linux power save) :** when power save is already off, starting WiFi Sentinel no longer rewrites the saved network profile; the useless `nmcli device reapply` call is gone.
 
 ## 2026-12-27 | v0.8.0 | stop command, clearer status, earlier auto-update after the wait, data for graphical panels
 
