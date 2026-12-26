@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/Mefamex/wifisentinel/internal/state"
 	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
@@ -13,6 +15,19 @@ func TestRateLimiterUsesTheWallClock(t *testing.T) {
 	now := NewRateLimiter(1, 1).now()
 	if now != now.Round(0) {
 		t.Fatalf("limiter clock keeps a monotonic reading: %v", now)
+	}
+}
+
+func TestRateLimiterSurvivesAClockThatMovesBack(t *testing.T) {
+	r := NewRateLimiter(1, 1)
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	r.now = func() time.Time { return now }
+	if !r.Allow(state.ActionConnect) || r.Allow(state.ActionConnect) {
+		t.Fatal("limit of one per hour not applied")
+	}
+	now = now.Add(-2 * time.Hour)
+	if !r.Allow(state.ActionConnect) {
+		t.Fatal("an entry from the future still blocks recovery")
 	}
 }
 

@@ -52,8 +52,9 @@ func wallClock() time.Time { return time.Now().Round(0) }
 
 func (r *RateLimiter) prune(now time.Time) {
 	cutoff := now.Add(-time.Hour)
-	r.actions = filterTimes(r.actions, cutoff)
-	r.radioCycles = filterTimes(r.radioCycles, cutoff)
+	// The clock may have moved back while running, too.
+	r.actions = filterTimes(dropFuture(r.actions, now), cutoff)
+	r.radioCycles = filterTimes(dropFuture(r.radioCycles, now), cutoff)
 }
 
 func filterTimes(in []time.Time, cutoff time.Time) []time.Time {
@@ -116,8 +117,8 @@ func (r *RateLimiter) Restore(actions, radioCycles []time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
-	r.actions = dropFuture(actions, now)
-	r.radioCycles = dropFuture(radioCycles, now)
+	r.actions = append([]time.Time(nil), actions...)
+	r.radioCycles = append([]time.Time(nil), radioCycles...)
 	r.prune(now)
 }
 
