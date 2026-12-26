@@ -43,8 +43,12 @@ func NewRateLimiter(maxActionsPerHour, maxRadioCyclesPerHour int) *RateLimiter {
 	if maxRadioCyclesPerHour <= 0 {
 		maxRadioCyclesPerHour = 2
 	}
-	return &RateLimiter{maxActions: maxActionsPerHour, maxRadio: maxRadioCyclesPerHour, now: time.Now}
+	return &RateLimiter{maxActions: maxActionsPerHour, maxRadio: maxRadioCyclesPerHour, now: wallClock}
 }
+
+// wallClock drops the monotonic reading, so that time asleep counts toward the
+// hourly limit.
+func wallClock() time.Time { return time.Now().Round(0) }
 
 func (r *RateLimiter) prune(now time.Time) {
 	cutoff := now.Add(-time.Hour)
@@ -264,6 +268,9 @@ func (e *Executor) cycleRadioAndConnect(ctx context.Context, ssid string) error 
 		defer cancel()
 		if restoreErr := e.Adapter.EnsureRadioOn(restoreCtx); restoreErr != nil {
 			e.log().Warn("restore radio after cancellation failed", "err", restoreErr)
+		}
+		if err == nil {
+			err = ctx.Err() // an interrupted action is not a completed one
 		}
 		return err
 	}

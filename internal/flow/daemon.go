@@ -159,7 +159,9 @@ func RunDaemon(ctx context.Context, opts Options) error {
 			return nil
 		}
 		r.cycles++
-		at := time.Now()
+		// Wall clock only: the monotonic clock stops during sleep, which would
+		// keep cooldowns and slow retries of yesterday evening alive.
+		at := time.Now().Round(0)
 
 		r.detectLateDevice(daemonCtx)
 		status, noDevice, retry, statusErr := r.readStatus(daemonCtx, at)
