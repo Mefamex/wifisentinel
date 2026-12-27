@@ -1,6 +1,9 @@
 package flow
 
 import (
+	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/state"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -60,12 +63,7 @@ func SelectCandidateWithSignals(profiles []wifi.SavedProfile, cfg config.Config,
 		if currentKey != "" && key == currentKey {
 			continue
 		}
-		if excluded[key] || metered[key] || cooling[key] {
-			continue
-		}
-		// A metered network, or one with auto-connect turned off, is used only
-		// if the user listed it in priority.
-		if _, listed := priorityRank[key]; (p.Metered || !p.Autoconnect) && !listed {
+		if _, listed := priorityRank[key]; cooling[key] || !allowed(p, listed, excluded[key], metered[key]) {
 			continue
 		}
 		if visibleSet != nil && !visibleSet[key] {
@@ -80,6 +78,61 @@ func SelectCandidateWithSignals(profiles []wifi.SavedProfile, cfg config.Config,
 	sortCandidates(candidates, priorityRank, normSignals)
 	out := candidates[0]
 	return &out
+}
+
+// allowed reports whether failover may ever use p. A metered network, or one
+// with auto-connect turned off, is used only if the user listed it in priority.
+func allowed(p wifi.SavedProfile, listed, excluded, metered bool) bool {
+	return !excluded && !metered && (listed || (!p.Metered && p.Autoconnect))
+}
+
+// RankedProfile is a network as failover sees it.
+type RankedProfile struct {
+	wifi.SavedProfile
+	Position int  `json:"position"` // place in the priority list, 1 = first; 0 = not listed
+	Usable   bool `json:"usable"`   // failover may switch to it
+	Saved    bool `json:"saved"`    // the computer has a profile for it
+}
+
+// RememberedMetered marks the profiles a running program saw as metered, which
+// failover therefore treats as metered.
+func RememberedMetered(profiles []wifi.SavedProfile, paths contract.Paths) []wifi.SavedProfile {
+	persisted, err := state.LoadPersisted(MachineStateFile(paths))
+	if err != nil {
+		return profiles
+	}
+	return markMetered(profiles, slices.Collect(maps.Keys(persisted.Metered)))
+}
+
+// RankProfiles returns the saved networks in the order failover tries them,
+// followed by listed networks that are not saved on this computer.
+func RankProfiles(profiles []wifi.SavedProfile, cfg config.Config) []RankedProfile {
+	excluded := lowercaseSet(cfg.ExcludeSSIDs)
+	metered := lowercaseSet(cfg.MeteredSSIDs)
+	rank := buildPriorityRank(cfg.Priority)
+
+	sorted := append([]wifi.SavedProfile(nil), profiles...)
+	sortCandidates(sorted, rank, nil)
+
+	out := make([]RankedProfile, 0, len(sorted))
+	saved := map[string]bool{}
+	for _, p := range sorted {
+		key := strings.ToLower(strings.TrimSpace(p.SSID))
+		saved[key] = true
+		i, listed := rank[key]
+		r := RankedProfile{SavedProfile: p, Saved: true, Usable: key != "" && allowed(p, listed, excluded[key], metered[key])}
+		if listed {
+			r.Position = i + 1
+		}
+		out = append(out, r)
+	}
+	for i, name := range cfg.Priority {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if first, listed := rank[key]; listed && first == i && !saved[key] {
+			out = append(out, RankedProfile{SavedProfile: wifi.SavedProfile{Name: name, SSID: name}, Position: i + 1})
+		}
+	}
+	return out
 }
 
 func lowercaseSet(items []string) map[string]bool {

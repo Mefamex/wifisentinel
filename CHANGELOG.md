@@ -14,8 +14,11 @@
 
 ## Unreleased
 
-### Fixed
+### Changed
 
+- **Breaking Change:** `priority set <ssid> <position>` now sets WiFi Sentinel's own network order (1 = first choice) and leaves the computer's settings alone. The old behaviour is `priority system <ssid> <value>`.
+- `priority remove <ssid>` takes a network out of that order.
+- `priority list` shows the order failover uses, what the computer's priority is and which networks are never used; `--json` adds `position`, `usable` and `saved`.
 - A blocked login page is no longer left for a backup network while the portal helper reports a login in progress (at most 8 checks).
 
 ## 2026-12-27 | v0.8.2 | macOS and Windows adapter fixes

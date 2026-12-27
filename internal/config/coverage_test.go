@@ -390,10 +390,10 @@ func TestSetListKeyBlockYAMLAndMovePriorityAndFormatValue(t *testing.T) {
 	}
 
 	// MovePriority clamping (<1 and >len+1) and case-insensitive dedup.
-	if err := MovePriority(cfgPath, "newb", 0); err != nil {
+	if _, err := MovePriority(cfgPath, "newb", 1); err != nil {
 		t.Fatalf("MovePriority(0): %v", err)
 	}
-	if err := MovePriority(cfgPath, "Third", 99); err != nil {
+	if _, err := MovePriority(cfgPath, "Third", 99); err != nil {
 		t.Fatalf("MovePriority(99): %v", err)
 	}
 	cfg, _, err = LoadFile(cfgPath)

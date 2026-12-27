@@ -81,7 +81,7 @@ func TestSaveLoadAndEditRoundtrip(t *testing.T) {
 	if err := SetListKey(path, "priority", []string{"NetA", "NetB", "NetC"}); err != nil {
 		t.Fatalf("SetListKey: %v", err)
 	}
-	if err := MovePriority(path, "NetC", 1); err != nil {
+	if _, err := MovePriority(path, "NetC", 1); err != nil {
 		t.Fatalf("MovePriority: %v", err)
 	}
 	reloaded, _, err := LoadFile(path)

@@ -156,6 +156,12 @@ func DefaultPath() (string, error) {
 // LoadFile loads config from path. A missing file is not an error: defaults
 // are returned so a fresh install runs safely.
 func LoadFile(path string) (Config, string, error) {
+	return loadFile(path, ApplyEnv)
+}
+
+// loadFile reads path over the defaults; env adds the environment overrides,
+// which an edit of the file must not write back into it.
+func loadFile(path string, env func(*Config) error) (Config, string, error) {
 	cfg := Default()
 
 	if path != "" {
@@ -191,7 +197,7 @@ func LoadFile(path string) (Config, string, error) {
 		}
 	}
 
-	if err := ApplyEnv(&cfg); err != nil {
+	if err := env(&cfg); err != nil {
 		return cfg, path, err
 	}
 	if err := cfg.Validate(); err != nil {
