@@ -184,11 +184,12 @@ func (a *windowsAdapter) RenewDHCP(ctx context.Context, device string) error {
 }
 
 func (a *windowsAdapter) EnsureRadioOn(ctx context.Context) error {
-	_, _ = runCmd(ctx, "netsh", "wlan", "set", "autoconfig", "enabled=yes")
 	iface := "Wi-Fi"
 	if detected, err := a.DetectDevice(ctx); err == nil && detected != "" {
 		iface = detected
 	}
+	// netsh requires the interface name here.
+	_, _ = runCmd(ctx, "netsh", "wlan", "set", "autoconfig", "enabled=yes", ofDevice("interface=", iface))
 	if _, err := runCmd(ctx, "netsh", "interface", "set", "interface", ofDevice("name=", iface), "admin=enable"); err != nil {
 		// The friendly name may differ or require elevation; non-fatal here.
 		return nil

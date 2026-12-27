@@ -223,6 +223,12 @@ func (e *Executor) keepAwake(ctx context.Context) error {
 
 func (e *Executor) disconnectAndConnect(ctx context.Context, ssid string) error {
 	_ = e.Adapter.Disconnect(ctx, e.Device)
+	// On some systems disconnecting turns the radio off.
+	defer func() {
+		if ctx.Err() != nil {
+			e.restoreRadio(ctx)
+		}
+	}()
 	if err := sleepCtx(ctx, time.Second); err != nil {
 		return err
 	}
@@ -265,11 +271,7 @@ func (e *Executor) cycleRadioAndConnect(ctx context.Context, ssid string) error 
 	err := e.Adapter.CycleRadio(ctx, e.Device)
 	// Cancellation in the middle of a radio cycle must still leave radio on.
 	if ctx.Err() != nil {
-		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		if restoreErr := e.Adapter.EnsureRadioOn(restoreCtx); restoreErr != nil {
-			e.log().Warn("restore radio after cancellation failed", "err", restoreErr)
-		}
+		e.restoreRadio(ctx)
 		if err == nil {
 			err = ctx.Err() // an interrupted action is not a completed one
 		}
@@ -285,6 +287,15 @@ func (e *Executor) cycleRadioAndConnect(ctx context.Context, ssid string) error 
 		return err
 	}
 	return e.Adapter.Connect(ctx, e.Device, ssid, e.Cfg.ConnectTimeout())
+}
+
+// restoreRadio turns the radio on again after ctx was cancelled.
+func (e *Executor) restoreRadio(ctx context.Context) {
+	restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := e.Adapter.EnsureRadioOn(restoreCtx); err != nil {
+		e.log().Warn("restore radio after cancellation failed", "err", err)
+	}
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {

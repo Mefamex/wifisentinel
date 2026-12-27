@@ -119,6 +119,29 @@ func TestRealOSInterfaceSummary(t *testing.T) {
 	}
 }
 
+// Why SetProfilePriority is not offered: adding a network back needs its
+// security type.
+func TestRealOSPreferredNetworkUsage(t *testing.T) {
+	ctx := onCI(t)
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS only")
+	}
+	out, err := runCmd(ctx, "networksetup", "-printcommands")
+	if err != nil {
+		t.Fatalf("printcommands: %v", err)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "-addpreferredwirelessnetworkatindex") {
+			t.Log(strings.TrimSpace(line))
+			if !strings.Contains(line, "security") {
+				t.Error("no security type in the usage line")
+			}
+			return
+		}
+	}
+	t.Error("command not listed")
+}
+
 // Without a Wi-Fi adapter the calls must fail or say "not connected".
 func TestRealOSWithoutWiFi(t *testing.T) {
 	ctx := onCI(t)

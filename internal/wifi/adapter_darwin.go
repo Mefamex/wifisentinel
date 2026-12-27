@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -97,25 +96,18 @@ func (a *darwinAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, 
 	return profiles, nil
 }
 
+// SetProfilePriority is not offered: networksetup can only move a network by
+// removing and adding it again, which needs its security type. Guessing it
+// would lose the saved network.
 func (a *darwinAdapter) SetProfilePriority(ctx context.Context, ssid string, priority int) error {
-	device, err := a.DetectDevice(ctx)
-	if err != nil {
-		return err
-	}
-	index := priority - 1
-	if index < 0 {
-		index = 0
-	}
-	if _, err := runCmd(ctx, "networksetup", "-removepreferredwirelessnetwork", ofDevice("", device), ofSSID("", ssid)); err != nil {
-		return fmt.Errorf("remove preferred network %q: %w", ssid, err)
-	}
-	if _, err := runCmd(ctx, "networksetup", "-addpreferredwirelessnetworkatindex", ofDevice("", device), ofSSID("", ssid), strconv.Itoa(index)); err != nil {
-		return fmt.Errorf("add preferred network %q at %d: %w", ssid, index, err)
-	}
-	return nil
+	return fmt.Errorf("%w: macOS cannot reorder a saved network without removing it", ErrNotSupported)
 }
 
 func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {
+	// Disconnect turns the radio off on macOS, so turn it on first.
+	if err := a.ReconnectDevice(ctx, device); err != nil {
+		return err
+	}
 	if _, err := runCmdTimeout(ctx, timeout+5*time.Second, "networksetup", "-setairportnetwork", ofDevice("", device), ofSSID("", ssid)); err != nil {
 		return fmt.Errorf("connect to %q: %w", ssid, err)
 	}
