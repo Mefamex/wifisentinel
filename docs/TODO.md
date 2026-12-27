@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.8.1** - time asleep counts toward recovery waits, interrupted radio cycle reported as such, no profile write when power save is already off. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.8.2** - macOS no longer treats a connected link as lost, `priority set` cannot lose a saved network there, smaller macOS/Windows adapter fixes. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed. So far `no_link` matched the journal twice (2026-12-24 wake from sleep, 2026-12-27 manual disconnect); no DNS outage has been recorded with a cause yet.
 
