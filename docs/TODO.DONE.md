@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-27 17:55 +03:00] - Power saving only on request (PR #46)
+- **Changes:** new `disable_power_save` setting, default false; without it the computer's Wi-Fi power saving is not touched.
+- **Verification:** `go test ./...` and CI 6/6 green; reviewed by a subagent and agy.
+
 ### [2026-12-27 09:10 +03:00] - Own network order (PR #43, #44)
 - **Changes:** `priority set|remove` edit WiFi Sentinel's own list; `priority system` is the only command that changes the computer; `priority list` shows the failover order with reasons; a blocked portal waits for a running login.
 - **Verification:** `go test ./...` and CI 6/6 green; reviewed by a subagent and agy.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 03:05 +03:00] - Diagnostic cause tests (`dns_only`, refused DNS, IPv6 ULA)
 - **Changes:** merged `test/cause-accuracy` (`fc17bfc` / `b7fcb68`) adding test cases in `internal/diag/diag_test.go` covering `dns_only`, refused DNS, and IPv6 ULA cause classification.
 - **Verification:** merged on `main` (`b7fcb68`); `go test -race -count=1 ./internal/diag` covered in CI.
-
-### [2026-12-24 02:57 +03:00] - Staticcheck cleanup (ST1008, SA4000) and gocyclo decision
-- **Changes:** moved `statusErr error` to the last return value in `internal/flow/daemon.go` (`readStatus`, `ST1008`); split the two stateful `RateLimiter.Allow` checks in `internal/recover/recover_test.go` (`SA4000`). Left `internal/wifi/cmdlog.go` (`ofScript`) untouched because it is used on Windows (`adapter_windows.go:435,487`). Dropped the standalone `gocyclo` backlog item (PR #27 already reduced complexity; `gocyclo` is kept as an optional signal only, not a gate). (`goreleaser` was verified later in the `03:14` entry above.)
-- **Verification:** `staticcheck` (`linux`/`windows`/`darwin`) - zero `ST1008`/`SA4000` warnings (only `U1000 ofScript` on non-Windows); `go test -race -count=1 ./internal/flow ./internal/recover` exit 0.
