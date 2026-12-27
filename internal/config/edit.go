@@ -85,7 +85,7 @@ func SetListKey(path, key string, values []string) error {
 // config file; positions past the end mean last. Position 0 removes it. It
 // returns the new list.
 func MovePriority(path, ssid string, position int) ([]string, error) {
-	cfg, _, err := loadFile(path, func(*Config) error { return nil })
+	cfg, _, err := loadFile(path, noEnv)
 	if err != nil {
 		return nil, err
 	}

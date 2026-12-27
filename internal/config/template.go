@@ -159,9 +159,9 @@ func Render(cfg Config) string {
 `)
 	fmt.Fprintf(&b, "portal_helper_status_cmd:%s\n\n", yamlListInline(cfg.PortalHelperStatusCmd))
 
-	b.WriteString(`# Networks known to require a portal login; on these networks WiFi Sentinel
-# never runs disconnect/connect/cycle_radio/radio cycling - at most one
-# renew_dhcp per cooldown. Env: WIFISENTINEL_PORTAL_SSIDS (comma separated)
+	b.WriteString(`# Networks known to require a portal login; while connected to one, WiFi
+# Sentinel never disconnects, reconnects or cycles the radio - at most one
+# renew_dhcp per cooldown (a lost link is reconnected as usual). Env: WIFISENTINEL_PORTAL_SSIDS (comma separated)
 `)
 	fmt.Fprintf(&b, "portal_ssids:%s\n\n", yamlListInline(cfg.PortalSSIDs))
 

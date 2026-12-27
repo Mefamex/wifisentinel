@@ -35,6 +35,20 @@
 
 ---
 
+## Continuous Checks
+*Never "done": go through these before every release, and whenever work runs out.*
+
+- [ ] All tracked `*.md` against the code: commands, flags, settings, defaults, version, dates, links; README EN and TR say the same. Cross-check with a subagent.
+- [ ] `docs/features/`: every user-facing feature has a record, updated in the same commit as the behaviour; refresh "Last verified" after running its command.
+- [ ] `config.example.yaml`, `internal/config/template.go`, `settings keys` and `plugin.yaml` list the same settings; every `plugin.yaml` `config_schema` key and default matches them (it is a subset).
+- [ ] Computer settings change only when the user asks; list new ones in `docs/NOTES.md`.
+- [ ] Real logs next to the NetworkManager journal: wrong causes, noise, unexpected actions.
+- [ ] No names, secrets or local paths in tracked files, releases and support bundles.
+- [ ] CI and releases: workflows green, no open PR or issue left unanswered, dependencies and Go version current.
+- [ ] CHANGELOG `Unreleased` and `docs/TODO.DONE.md` (max 15, older ones archived) are in order.
+
+---
+
 ## 3. High Priority
 
 - [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs ([`history-2026-12.md`](./ASKED/history-2026-12.md) S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.

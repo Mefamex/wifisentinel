@@ -160,7 +160,7 @@ func (a *App) cmdSettingsSet(args []string) int {
 	var path string
 	var err error
 
-	cfg, path, err = config.Load()
+	cfg, path, err = config.LoadStored()
 	if err != nil {
 		printConfigError(a, path, err)
 		return ExitUsage
@@ -300,7 +300,7 @@ func (a *App) cmdSettingsPreset(args []string) int {
 	var path string
 	var err error
 
-	cfg, path, err = config.Load()
+	cfg, path, err = config.LoadStored()
 	if err != nil {
 		// Saving now would replace the user's file with defaults.
 		printConfigError(a, path, err)

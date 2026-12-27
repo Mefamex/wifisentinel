@@ -8,13 +8,13 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-24                                                                      |
+| **Güncel**   | 2026-12-27                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
 | **Şablon**   | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
 
-**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); kayıtlı diğer ağlara `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok. Programı sen başlatırsın; servis değildir, oturum açılınca kendiliğinden başlamaz.
+**WiFi Sentinel** Wi-Fi bağlantısını dikkatli, sınırlı kurtarma ile ayakta tutar. Katmanlı kontroller (L2 bağlantı, L3 IP, L7 internet + DNS); captive portal; kurtarma merdiveni (bağlantı yoksa: `connect` → `disconnect_connect` → `cycle_radio`; internet yoksa: `renew_dhcp` → `connect` → `cycle_radio`); kayıtlı diğer ağlara `failover`/`failback`. Şifre girişi yok, sınırsız döngü yok. Programı sen başlatırsın; servis değildir, oturum açılınca kendiliğinden başlamaz.
 
 > **Oturum başlangıcı (geliştirici veya AI ajanı):** `docs/` altındaki belgeleri sırayla oku. [`docs/TODO.md`](./docs/TODO.md), [`docs/ASK.md`](./docs/ASK.md), [`docs/NOTES.md`](./docs/NOTES.md). Tek özellik için [`docs/features/README.md`](./docs/features/README.md)'teki ilgili tek dosya. `docs/NOTES.local.md`. Kurallar [`docs/standards/`](./docs/standards/).
 
@@ -43,9 +43,9 @@ WiFi Sentinel 0.10.0 - checking every 15 s - Ctrl+C to stop
 
 En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı log dosyalarındadır.
 
-**Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
+**Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Bağlıyken portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
-**Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_recovery_attempts` (eski ad `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
+**Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_recovery_attempts` (eski ad `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry_sec`, `portal_grace_sec`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
 
 ---
 
@@ -53,7 +53,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 
 - Katmanlı L2/L3/L7; URL başına katı kontrol; `HTTP_PROXY` kullanılmaz, hep doğrudan; `probe` hiçbir şey değiştirmez. 
 - DHCP yenile, yeniden bağlan, cihazı yeniden yönet, radyo kapat-aç; sınırlar. 
-- `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`. 
+- `portal_grace_sec`, `portal_ssids`, `portal_helper_status_cmd`. 
 - `failover` varsayılan açık: `max_recovery_attempts` kez bağlanamazsa veya internet düzelmezse görünen başka bir kayıtlı ağa geçer. Hariç tutulan ağlara geçmez; ölçülü veya otomatik bağlanması kapalı ağlara yalnız `priority` listesindeyse geçer; giriş sayfası bekleyen ağdan yalnız `portal_failover_enabled` açıksa ayrılır.
 - IP alınamıyorsa failover: DHCP yenilemeleri ve yeniden bağlanma denemelerinden sonra (veya `portal_failover_enabled` açıkken portal ağında başarısız yenileme sonrası) başka bir kayıtlı ağa geçer.
 - IPv6-only desteği: L3 kontrolü IPv4 veya genel unicast IPv6 adresini kabul eder.
@@ -105,6 +105,8 @@ make build
 make dist
 ```
 
+`make install` depo içine `./config.yaml` de yazar; program onu okumaz. Kendi dosyası `wifisentinel settings init` ile oluşturulur (ya da `WIFISENTINEL_CONFIG` verilir).
+
 ---
 
 ## 5. Yapılandırma
@@ -115,7 +117,7 @@ make dist
 - `settings set interval_sec 30`, `settings set interval_sec=30`, `settings set failover_enabled true`, `settings set exclude_ssids "A,B"`, `settings preset travel`. 
 - Geçersiz anahtar/değer reddedilir; dosya değişmez; ipucu. 
 
-**Senaryolar:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: `failover`, `metered`, `exclude`, `priority`. Portal: `portal_ssids`, `portal_grace`, `portal_helper_status_cmd`. Hotspot/ölçülü: `metered_ssids`. `home`: failover kapalı; diğerleri: açık. 
+**Senaryolar:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: yedek ağa geçiş, giriş sayfasından da (`portal_failover_enabled`), ve daha geç geri dönüş (`failback_stable_polls` 4, `failback_min_sec` 180); hotspot'ları `metered_ssids` listesine kendin ekle. Portal: `portal_ssids`, `portal_grace_sec`, `portal_helper_status_cmd`. Hotspot/ölçülü: `metered_ssids`. `home`: failover kapalı; diğerleri: açık. 
 
 **En çok kullanılan ayarlar:**
 
@@ -181,7 +183,7 @@ wifisentinel update [--json] [--apply]
 
 **Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok; `6` `stop` durduracak bir şey bulamadı. 
 
-**Sinyaller:** SIGINT/SIGTERM; `run` durur; kesilen radyo açılır; `stopped by signal`; kilit bırakılır; runtime kaydedilir. 
+**Sinyaller:** SIGINT/SIGTERM ve (`nohup` ile başlatılmadıysa) terminalin kapanması (SIGHUP); `run` durur; kesilen radyo açılır; `stopped by signal`; kilit bırakılır; runtime kaydedilir. 
 
 ---
 

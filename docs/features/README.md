@@ -29,3 +29,8 @@
 | [logging](./logging.md) | Records what the daemon saw, decided and did: two files per day, short lines in the terminal. | Active | No |
 | [i18n](./i18n.md) | Localizes CLI and live terminal output (`auto`, `en`, `tr`) while keeping logs and JSON English. | Active | No |
 | [update](./update.md) | Verifies and applies official GitHub Releases after 72h soak with built-in self-test and foreground rollback. | Active | No |
+| [connection-checks](./connection-checks.md) | Checks link, IP, DNS and internet without changing anything. | Active | No |
+| [run-control](./run-control.md) | Run, once, stop and replace with a single instance. | Active | No |
+| [settings](./settings.md) | Config file, environment overrides and presets. | Active | No |
+| [integration-contracts](./integration-contracts.md) | JSON outputs and the NerveDispatch plugin file. | Active | No |
+| [power-save](./power-save.md) | Turns Wi-Fi power saving off only on request. | Active | No |

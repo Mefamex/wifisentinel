@@ -19,6 +19,7 @@ All answered questions and agent decisions (`S1`-`S10`, `V1`-`V12`, `Naming E3`-
 
 ## 3. Decided Gate
 
+- **computer-settings (2026-12-27):** the network order is the program's own; computer settings (network priority, Wi-Fi power saving) change only when the user asks → [`docs/NOTES.md`](./NOTES.md), [`features/failover.md`](./features/failover.md), [`features/power-save.md`](./features/power-save.md)
 - **history-2026-12:** full verbatim record of `S1`-`S10`, `V1`-`V12`, and `Naming E3`-`J1 update` → [`docs/ASKED/history-2026-12.md`](./ASKED/history-2026-12.md)
 - **agent-decisions-review (2026-12-24):** summary of the 9 remaining agent decisions (`Naming E3`-`J1 update`, including RSSI ranking and `1C+2C+3A+4A` self-update) → [`docs/ASKED/agent-decisions-review.md`](./ASKED/agent-decisions-review.md)
 - **owner-review (2026-12-12):** 11 answers from Mefamex → [`docs/ASKED/owner-review.md`](./ASKED/owner-review.md)

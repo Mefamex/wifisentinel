@@ -8,13 +8,13 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-24                                                                      |
+| **Updated**  | 2026-12-27                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development (v0.x); see [CHANGELOG](./CHANGELOG.md)                        |
 | **Template** | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
 
-**WiFi Sentinel** keeps Wi-Fi connected with careful, bounded recovery. Layered checks (L2 link, L3 IP, L7 internet + DNS); captive portal awareness; recovery ladder (`renew_dhcp` → `connect` → `reconnect_device` → `cycle_radio`); `failover`/`failback` to other saved networks. No passwords, no portal login, no unbounded loops. You start it yourself; it is never a service and never starts at login.
+**WiFi Sentinel** keeps Wi-Fi connected with careful, bounded recovery. Layered checks (L2 link, L3 IP, L7 internet + DNS); captive portal awareness; recovery ladder (lost link: `connect` → `disconnect_connect` → `cycle_radio`; no internet: `renew_dhcp` → `connect` → `cycle_radio`); `failover`/`failback` to other saved networks. No passwords, no portal login, no unbounded loops. You start it yourself; it is never a service and never starts at login.
 
 > **Starting a session (developer or AI agent):** All working documents live under `docs/`. Read [`docs/TODO.md`](./docs/TODO.md), [`docs/ASK.md`](./docs/ASK.md) (if used), and [`docs/NOTES.md`](./docs/NOTES.md) in order. For single-feature work, open only that feature's file from [`docs/features/README.md`](./docs/features/README.md). If present, read private notes (`docs/NOTES.local.md` and feature `.local.md`) by full path. Rules live under [`docs/standards/`](./docs/standards/).
 
@@ -53,9 +53,9 @@ WiFi Sentinel 0.10.0 - checking every 15 s - Ctrl+C to stop
 
 The last line is live: it is rewritten on every check. The log files keep the full details.
 
-**Captive portal:** on newly joined or portal networks, disruptive actions pause. Portal-marked networks receive at most one `renew_dhcp` per cooldown; never `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, no shell) reports JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
+**Captive portal:** on newly joined or portal networks, disruptive actions pause. While connected, portal-marked networks receive at most one `renew_dhcp` per cooldown; never `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, no shell) reports JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
-**Safety:** per-network `cooldown`, exponential backoff, `max_recovery_attempts` (alias `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry`, `portal_grace`. No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID roaming, portal passwords, randomized-MAC toggling, metered/excluded failover.
+**Safety:** per-network `cooldown`, exponential backoff, `max_recovery_attempts` (alias `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry_sec`, `portal_grace_sec`. No `modprobe -r`, `reboot`, auto `rfkill unblock`, auto BSSID roaming, portal passwords, randomized-MAC toggling, metered/excluded failover.
 
 ---
 
@@ -63,8 +63,8 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 
 - **Layered checks** L2/L3/L7, per-URL expectations; always direct, never through `HTTP_PROXY`; `probe` doesn't change anything.
 - **Bounded recovery** DHCP renewal, reconnect, reconnect device, radio cycle; `radio_after`, `max_backoff_sec`, `slow_retry_sec`.
-- **Captive portal** `portal_grace`, `portal_blocked`, `portal_ssids`, `portal_helper_status_cmd`, `portal_grace_sec`.
-- **Failover** on by default: switches to another visible saved network after `max_recovery_attempts` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority`; login pages only with `portal_failover_enabled`.
+- **Captive portal** `portal_grace_sec`, `portal_ssids`, `portal_helper_status_cmd`.
+- **Failover** on by default: switches to another visible saved network after `max_recovery_attempts` failed reconnects or when the internet does not recover. Never to excluded networks; metered or auto-connect-off networks only if listed in `priority` (`metered_ssids` and `exclude_ssids` always win); login pages only with `portal_failover_enabled`.
 - **No-IP failover** if a network still has no IP after DHCP renewals and reconnect attempts (or after a failed renewal on a portal network with `portal_failover_enabled`), failover tries another saved network.
 - **IPv6-only support** L3 checks accept either an IPv4 or a global unicast IPv6 address.
 - **DNS-only skip** when DNS fails but direct IP reachability (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) succeeds, WiFi Sentinel logs a DNS/VPN warning and skips Wi-Fi recovery and failover.
@@ -114,6 +114,8 @@ make build
 make dist
 ```
 
+`make install` also writes `./config.yaml` in the repository; the program does not read it. Its own file is created with `wifisentinel settings init` (or set `WIFISENTINEL_CONFIG`).
+
 Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel help`.
 
 ---
@@ -126,7 +128,7 @@ Manual: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel he
 - `settings set interval_sec 30`, `settings set interval_sec=30`, `settings set failover_enabled true`, `settings set exclude_ssids "A,B"`, `settings preset travel`, `settings init [--force]`. 
 - Invalid keys/values rejected; file unchanged; hint printed. 
 
-**Scenarios:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: `failover_enabled`, `metered_ssids`, `exclude_ssids`, `priority`. Office portal: `portal_grace`, `portal_helper_status_cmd`. Captive: `portal_ssids`. Hotspot/metered: `metered_ssids`. `home`: failover off; all other presets: on. 
+**Scenarios:** `home`, `office`, `travel`, `aggressive`, `minimal`. `travel`: failover, also from login pages (`portal_failover_enabled`), and a slower return (`failback_stable_polls` 4, `failback_min_sec` 180); add hotspots to `metered_ssids` yourself. Office portal: `portal_grace_sec`, `portal_helper_status_cmd`. Captive: `portal_ssids`. Hotspot/metered: `metered_ssids`. `home`: failover off; all other presets: on. 
 
 **Most used settings:**
 
@@ -195,7 +197,7 @@ wifisentinel update [--json] [--apply]
 
 **Exit:** `0` ok; `1` runtime; `2` usage; `3` no Wi-Fi + no target; `4` already running; `5` permission; `6` `stop` found nothing to stop. 
 
-**Signals:** SIGINT/SIGTERM; stop `run`; restore radio after cancelled cycle; `stopped by signal`; release lock; save runtime. 
+**Signals:** SIGINT/SIGTERM, and SIGHUP (closing the terminal) unless started with `nohup`; stop `run`; restore radio after cancelled cycle; `stopped by signal`; release lock; save runtime. 
 
 ---
 

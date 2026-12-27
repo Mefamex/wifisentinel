@@ -2,7 +2,7 @@
 #
 # This file is the tracked template. Real settings live in `config.yaml`,
 # which is gitignored and never enters the repository.
-# `just install` / `make install` copies this file to `config.yaml` if missing.
+# `make install` copies this file to `config.yaml` if missing.
 #
 # PRECEDENCE ORDER (12-Factor):
 # 1. Environment Variables (ENV) -> [HIGHEST] Runtime overrides (e.g. WIFISENTINEL_SSID=MyWiFi)
@@ -11,7 +11,7 @@
 #
 # RULES FOR DEVELOPERS AND AI AGENTS:
 # - ZERO SECRETS: Never store API keys, passwords, or tokens here; read them from
-#   environment variables (WIFISENTINEL_*) or a gitignored `.env` file.
+#   environment variables (WIFISENTINEL_*).
 # - EXPLICIT UNITS: Always include units in duration and size field names
 #   (e.g. timeout_sec, delay_ms, max_size_mb, cache_ttl_sec).
 # - SAFE DEFAULTS: A fresh clone must start safely without editing this file.
@@ -96,6 +96,7 @@ probes:
   - "http://connectivitycheck.gstatic.com/generate_204"
   - "http://detectportal.firefox.com/success.txt"
   - "http://www.msftconnecttest.com/connecttest.txt"
+  - "https://www.gstatic.com/generate_204"
 
 # --- 5. LOGGING ---
 # Every day gets two files: wifisentinel-YYYY-MM-DD.log (short) and
@@ -134,6 +135,11 @@ portal_grace_sec: 75
 # captcha_required, login_failed (stop waiting).
 # Env: WIFISENTINEL_PORTAL_HELPER_STATUS_CMD
 portal_helper_status_cmd: ""
+
+# Networks known to require a portal login; while connected to one, WiFi
+# Sentinel never disconnects, reconnects or cycles the radio - at most one
+# renew_dhcp per cooldown (a lost link is reconnected as usual). Env: WIFISENTINEL_PORTAL_SSIDS (comma separated)
+portal_ssids: []
 
 # --- 7. FAILOVER AND PRIORITY ---
 # Switch to another saved network when the current one is lost or its internet
@@ -186,3 +192,9 @@ auto_update_enabled: true
 # Disk logs and JSON outputs always remain English.
 # Env: WIFISENTINEL_LANGUAGE
 language: "auto"
+
+# --- 9. SAFETY LIMITS ---------------------------------------------------
+# Hard rate limits for disruptive actions (reconnects, DHCP, radio cycles).
+# Env: WIFISENTINEL_MAX_ACTIONS_PER_HOUR / WIFISENTINEL_MAX_RADIO_CYCLES_PER_HOUR
+max_actions_per_hour: 6
+max_radio_cycles_per_hour: 2
