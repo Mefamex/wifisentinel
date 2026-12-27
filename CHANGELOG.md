@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-(nothing yet)
+### Changed
+
+- **Breaking Change:** Wi-Fi power saving is no longer turned off on its own. Set `disable_power_save: true` (`WIFISENTINEL_DISABLE_POWER_SAVE`) to keep the old behaviour. Values already written to the computer by earlier versions are not changed back.
 
 ## 2026-12-27 | v0.9.0 | network order inside WiFi Sentinel
 

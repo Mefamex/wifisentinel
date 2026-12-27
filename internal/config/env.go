@@ -103,6 +103,7 @@ func ApplyEnv(cfg *Config) error {
 
 	for key, dst := range map[string]*bool{
 		"WIFISENTINEL_LOG_JSON":                &cfg.LogJSON,
+		"WIFISENTINEL_DISABLE_POWER_SAVE":      &cfg.DisablePowerSave,
 		"WIFISENTINEL_FAILOVER_ENABLED":        &cfg.FailoverEnabled,
 		"WIFISENTINEL_PORTAL_FAILOVER_ENABLED": &cfg.PortalFailoverEnabled,
 		"WIFISENTINEL_FAILBACK_ENABLED":        &cfg.FailbackEnabled,

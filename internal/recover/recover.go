@@ -211,6 +211,9 @@ func (e *Executor) fallbackSSID(actionSSID string) string {
 }
 
 func (e *Executor) keepAwake(ctx context.Context) error {
+	if !e.Cfg.DisablePowerSave {
+		return nil
+	}
 	if err := e.Adapter.DisablePowerSave(ctx, e.Device, ""); err != nil {
 		if errors.Is(err, wifi.ErrNotSupported) {
 			e.log().Warn("disable power save not supported; continuing", "err", err)

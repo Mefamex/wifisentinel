@@ -59,6 +59,13 @@ func Render(cfg Config) string {
 `)
 	fmt.Fprintf(&b, "dns_timeout_sec: %d\nhttp_timeout_sec: %d\n\n", cfg.DNSTimeoutSec, cfg.HTTPTimeoutSec)
 
+	b.WriteString(`# Turn Wi-Fi power saving off (can help with delays and drops). This changes a
+# setting of this computer (Linux: card or network profile; Windows, as
+# administrator: adapter driver) that stays after the program stops.
+# Env: WIFISENTINEL_DISABLE_POWER_SAVE
+`)
+	fmt.Fprintf(&b, "disable_power_save: %t\n\n", cfg.DisablePowerSave)
+
 	b.WriteString(`# Optional session keep-alive request interval in seconds (0 = disabled).
 # Useful on networks that drop idle sessions. Portals can dislike this; keep 0
 # unless you know the network needs it.

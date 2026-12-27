@@ -318,8 +318,12 @@ func (r *daemonRunner) stopAndLog() {
 	r.logger.Info("stopped by signal")
 }
 
-// disablePowerSave keeps Wi-Fi power saving off on a best-effort basis. Never blocks recovery.
+// disablePowerSave turns Wi-Fi power saving off if the user asked for it, on a
+// best-effort basis. Never blocks recovery.
 func (r *daemonRunner) disablePowerSave(ctx context.Context) {
+	if !r.opts.Cfg.DisablePowerSave {
+		return
+	}
 	err := r.detail.action(func() error { return r.opts.Adapter.DisablePowerSave(ctx, r.device, "") })
 	if err == nil {
 		return
