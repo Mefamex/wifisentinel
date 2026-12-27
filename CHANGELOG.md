@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-(nothing yet)
+### Fixed
+
+- macOS 14.4+/15: a connected Wi-Fi link is no longer taken for a disconnected one when `networksetup` says "not associated" (not verified on a real Mac).
 
 ## 2026-12-27 | v0.8.1 | recovery after sleep, fewer profile writes on Linux
 

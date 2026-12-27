@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +94,31 @@ func TestRealOSDefaultGateway(t *testing.T) {
 	}
 }
 
+// The summary format is only known from samples; en0 of the runner is wired.
+func TestRealOSInterfaceSummary(t *testing.T) {
+	ctx := onCI(t)
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS only")
+	}
+	for _, name := range connectedInterfaces(t) {
+		out, err := runCmd(ctx, "ipconfig", "getsummary", ofDevice("", name))
+		if err != nil {
+			t.Fatalf("getsummary: %v", err)
+		}
+		found := 0
+		for _, line := range strings.Split(out, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "InterfaceType : ") || line == "LinkStatusActive : TRUE" {
+				t.Logf("%s: %s", name, line)
+				found++
+			}
+		}
+		if found != 2 {
+			t.Errorf("%s: InterfaceType and LinkStatusActive not found, %d lines matched", name, found)
+		}
+	}
+}
+
 // Without a Wi-Fi adapter the calls must fail or say "not connected".
 func TestRealOSWithoutWiFi(t *testing.T) {
 	ctx := onCI(t)
@@ -106,7 +132,10 @@ func TestRealOSWithoutWiFi(t *testing.T) {
 		t.Errorf("DetectDevice: device=%q err=%v", device, err)
 	}
 	status, err := a.Status(ctx, device)
-	t.Logf("connected=%v ssid=%q err=%v", status.Connected, status.SSID, err)
+	t.Logf("connected=%v ssid=%q permission_denied=%v err=%v", status.Connected, status.SSID, status.PermissionDenied, err)
+	if status.PermissionDenied {
+		t.Error("a wired link is taken for a hidden Wi-Fi network")
+	}
 	if status.Connected || status.SSID != "" {
 		t.Errorf("reports a Wi-Fi connection: ssid=%q", status.SSID)
 	}

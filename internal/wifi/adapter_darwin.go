@@ -45,6 +45,12 @@ func (a *darwinAdapter) Status(ctx context.Context, device string) (LinkStatus, 
 		parseDarwinAirportNetwork(out, &status)
 	}
 
+	if !status.Connected && !status.PermissionDenied && status.RadioOn {
+		if out, err := runCmd(ctx, "ipconfig", "getsummary", ofDevice("", device)); err == nil {
+			parseDarwinSummary(out, &status)
+		}
+	}
+
 	if status.SSID != "" {
 		if out, err := runCmdTimeout(ctx, 8*time.Second, "system_profiler", "SPAirPortDataType"); err == nil {
 			parseDarwinAirport(out, &status)
