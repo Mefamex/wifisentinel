@@ -82,13 +82,28 @@ func stopOne(ctx context.Context, lockPath string, meta InstanceMeta, deadline t
 	}
 	defer RemoveStopRequestIfMatch(lockPath, req.RequestID)
 
-	lock, err := acquireBounded(ctx, lockPath, deadline)
-	if err != nil {
-		if errors.Is(err, ErrLocked) {
+	for {
+		slice := time.Now().Add(200 * time.Millisecond)
+		if deadline.Before(slice) {
+			slice = deadline
+		}
+		lock, err := acquireBounded(ctx, lockPath, slice)
+		if err == nil {
+			lock.Close()
+			return nil
+		}
+		if !errors.Is(err, ErrLocked) {
+			return err
+		}
+		if !time.Now().Before(deadline) {
 			return ErrStopTimeout
 		}
-		return err
+		// The holder may be newer than the one asked (update handoff).
+		if now, err := ReadMeta(lockPath); err == nil && now.InstanceID != "" && now.InstanceID != req.TargetInstanceID {
+			req.TargetInstanceID = now.InstanceID
+			if err := WriteStopRequest(lockPath, req); err != nil {
+				return fmt.Errorf("write stop request: %w", err)
+			}
+		}
 	}
-	lock.Close()
-	return nil
 }
