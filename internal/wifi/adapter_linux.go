@@ -253,12 +253,12 @@ func (a *linuxAdapter) VisibleNetworks(ctx context.Context, device string) ([]Vi
 }
 
 func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, error) {
-	out, err := runCmd(ctx, "nmcli", "-t", "-f", "NAME,TYPE", "connection", "show")
+	out, err := runCmd(ctx, "nmcli", "-t", "-f", "NAME,TYPE,UUID", "connection", "show")
 	if err != nil {
 		return nil, fmt.Errorf("nmcli connection show: %w", err)
 	}
 	activeNames := map[string]bool{}
-	if active, err := runCmd(ctx, "nmcli", "-t", "-f", "NAME", "connection", "show", "--active"); err == nil {
+	if active, err := runCmd(ctx, "nmcli", "-t", "-f", "UUID", "connection", "show", "--active"); err == nil {
 		for _, line := range strings.Split(active, "\n") {
 			fields := splitTerse(line)
 			if len(fields) > 0 && fields[0] != "" {
@@ -274,24 +274,29 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 			continue
 		}
 		name, typ := fields[0], fields[1]
+		// Names repeat, UUIDs do not; nmcli accepts either here.
+		id := name
+		if len(fields) > 2 && fields[2] != "" {
+			id = fields[2]
+		}
 		if typ != "802-11-wireless" && typ != "wifi" {
 			continue
 		}
-		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[name], Autoconnect: true}
-		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", ofProfile("", name)); err == nil {
+		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[id], Autoconnect: true}
+		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", ofProfile("", id)); err == nil {
 			if v := terseValue(ssid); v != "" {
 				profile.SSID = v
 			}
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect-priority", "connection", "show", ofProfile("", name)); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect-priority", "connection", "show", ofProfile("", id)); err == nil {
 			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 				profile.Priority = n
 			}
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect", "connection", "show", ofProfile("", name)); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.autoconnect", "connection", "show", ofProfile("", id)); err == nil {
 			profile.Autoconnect = strings.EqualFold(strings.TrimSpace(v), "yes")
 		}
-		if v, err := runCmd(ctx, "nmcli", "-g", "connection.metered", "connection", "show", ofProfile("", name)); err == nil {
+		if v, err := runCmd(ctx, "nmcli", "-g", "connection.metered", "connection", "show", ofProfile("", id)); err == nil {
 			profile.Metered = strings.EqualFold(strings.TrimSpace(v), "yes")
 		}
 		profiles = append(profiles, profile)
@@ -311,6 +316,46 @@ func (a *linuxAdapter) SetProfilePriority(ctx context.Context, ssid string, prio
 	}
 	if _, err := runCmd(ctx, "nmcli", "connection", "modify", ofProfile("", name), "connection.autoconnect-priority", strconv.Itoa(priority)); err != nil {
 		return fmt.Errorf("set priority for %q: %w", ssid, err)
+	}
+	return nil
+}
+
+// SetProfileAutoconnect changes every saved profile of the network, since one
+// left on would still join it. Profiles are addressed by UUID: names repeat.
+func (a *linuxAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, on bool) error {
+	out, err := runCmd(ctx, "nmcli", "-t", "-f", "UUID,TYPE", "connection", "show")
+	if err != nil {
+		return fmt.Errorf("nmcli connection show: %w", err)
+	}
+	// Read everything first, so that a read failure changes nothing.
+	var matches []string
+	for _, line := range strings.Split(out, "\n") {
+		fields := splitTerse(line)
+		if len(fields) < 2 || (fields[1] != "802-11-wireless" && fields[1] != "wifi") {
+			continue
+		}
+		name, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", ofProfile("", fields[0]))
+		if err != nil {
+			return fmt.Errorf("read saved profile: %w", err)
+		}
+		// Exact: spaces at either end are part of an SSID.
+		if strings.Join(splitTerse(strings.TrimRight(name, "\r\n")), ":") == ssid {
+			matches = append(matches, fields[0])
+		}
+	}
+	if len(matches) == 0 {
+		return fmt.Errorf("%w: %q", ErrProfileNotFound, ssid)
+	}
+	for done, uuid := range matches {
+		args := []any{"connection", "modify", "uuid", ofProfile("", uuid), "connection.autoconnect"}
+		if on {
+			args = append(args, "yes")
+		} else {
+			args = append(args, "no")
+		}
+		if out, err := runCmd(ctx, "nmcli", args...); err != nil {
+			return fmt.Errorf("set auto-connect for %q (%d of %d saved profiles changed): %w: %s", ssid, done, len(matches), err, tailLine(out))
+		}
 	}
 	return nil
 }

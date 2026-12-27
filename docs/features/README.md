@@ -34,3 +34,4 @@
 | [settings](./settings.md) | Config file, environment overrides and presets. | Active | No |
 | [integration-contracts](./integration-contracts.md) | JSON outputs and the NerveDispatch plugin file. | Active | No |
 | [power-save](./power-save.md) | Turns Wi-Fi power saving off only on request. | Active | No |
+| [system-priority](./system-priority.md) | Changes a saved network's auto-connect priority and on/off on the computer, only on request. | Active | No |

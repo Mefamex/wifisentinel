@@ -10,6 +10,7 @@ import (
 // Common adapter errors.
 var (
 	ErrLocationPermission = errors.New("location permission is required to read Wi-Fi details")
+	ErrProfileNotFound    = errors.New("no saved profile for this network")
 	ErrNotSupported       = errors.New("operation is not supported on this platform")
 	ErrNoDevice           = errors.New("no wireless device found")
 )
@@ -62,6 +63,9 @@ type Adapter interface {
 	// VisibleSSIDs returns the networks in range: empty = none, nil = unknown.
 	VisibleSSIDs(ctx context.Context, device string) ([]string, error)
 	SetProfilePriority(ctx context.Context, ssid string, priority int) error
+	// SetProfileAutoconnect changes the computer's auto-connect setting of the
+	// saved network ssid. Only an explicit user command calls it.
+	SetProfileAutoconnect(ctx context.Context, ssid string, on bool) error
 	Connect(ctx context.Context, device, ssid string, timeout time.Duration) error
 	Disconnect(ctx context.Context, device string) error
 	ReconnectDevice(ctx context.Context, device string) error
