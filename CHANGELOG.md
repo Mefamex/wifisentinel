@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-27 | v0.10.1 | settings keep environment values out of the file
+
 ### Fixed
 
 - `settings set` and `settings preset` no longer write `WIFISENTINEL_*` environment values into the config file.
