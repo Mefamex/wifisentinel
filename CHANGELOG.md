@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Security maintenance:** built with Go 1.27.5.
 
 ## 2026-12-28 | v0.12.0 | network order and auto-connect on Windows (experimental)
 
