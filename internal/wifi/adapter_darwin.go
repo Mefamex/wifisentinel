@@ -110,7 +110,7 @@ func (a *darwinAdapter) SetProfilePriority(ctx context.Context, ssid string, pri
 
 // SetProfileAutoconnect is not offered: networksetup has no such setting.
 func (a *darwinAdapter) SetProfileAutoconnect(context.Context, string, bool) error {
-	return fmt.Errorf("%w: auto-connect is changed on Linux only", ErrNotSupported)
+	return fmt.Errorf("%w: auto-connect is changed on Linux and Windows only", ErrNotSupported)
 }
 
 func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {

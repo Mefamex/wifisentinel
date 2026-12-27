@@ -14,7 +14,8 @@
 
 ## Unreleased
 
-(nothing yet)
+- **Windows (experimental):** `priority system <ssid> <n>` moves a saved network to place n in Windows' order (1 = first), and `priority autoconnect <ssid> on|off` works too. Not yet run on a real Windows machine.
+- **Windows:** `priority list` and failover now follow Windows' network order (before signal strength) and skip networks set to connect manually unless they are in your `priority`.
 
 ## 2026-12-28 | v0.11.0 | change auto-connect of a saved network
 
