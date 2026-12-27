@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-27 | v0.8.1 | recovery after sleep, fewer profile writes on Linux
+
 - **Fix (sleep) :** time asleep now counts toward network cooldowns, slow retries and the hourly action limit, so after waking recovery is no longer held back by the previous session.
 - **Fix (stop) :** a stop request that arrives during a radio off/on cycle is reported as an interrupted action, not as a completed one.
 - **Fix (Linux power save) :** when power save is already off, starting WiFi Sentinel no longer rewrites the saved network profile; the useless `nmcli device reapply` call is gone.
