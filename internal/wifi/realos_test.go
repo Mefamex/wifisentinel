@@ -102,9 +102,16 @@ func TestRealOSWithoutWiFi(t *testing.T) {
 	a := New()
 	device, err := a.DetectDevice(ctx)
 	t.Logf("device=%q err=%v", device, err)
+	if (err == nil) == (device == "") {
+		t.Errorf("DetectDevice: device=%q err=%v", device, err)
+	}
 	status, err := a.Status(ctx, device)
 	t.Logf("connected=%v ssid=%q err=%v", status.Connected, status.SSID, err)
 	if status.Connected || status.SSID != "" {
 		t.Errorf("reports a Wi-Fi connection: ssid=%q", status.SSID)
+	}
+	// Either a clear error, or a named device that is not connected.
+	if err == nil && status.Device == "" {
+		t.Error("Status names no device and reports no error")
 	}
 }

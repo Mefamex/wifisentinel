@@ -44,7 +44,7 @@
 
 ## 4. Backlog
 
-- [ ] **Diagnostic log on Windows and macOS:** socket error codes, the gateway, the network DNS reader and command records now run on the CI machines (PR #40, no Wi-Fi there). Left: the same on real devices with Wi-Fi, localized `netsh` output.
+- [ ] **Diagnostic log on Windows and macOS:** refused and timeout socket errors, the gateway, the network DNS reader and command records now run on the CI machines (PR #40, no Wi-Fi there). Left: the same on real devices with Wi-Fi, localized `netsh` output.
 - [ ] **Closed DNS port on Windows:** Go does not report the ICMP answer on a UDP socket, so it reads as `timeout` instead of `refused`. With a silent gateway the cause can say `nothing answers` instead of `no internet`. Fix only if real Windows logs show it.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
