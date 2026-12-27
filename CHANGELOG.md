@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-27 | v0.9.0 | network order inside WiFi Sentinel
+
 ### Changed
 
 - **Breaking Change:** `priority set <ssid> <position>` now sets WiFi Sentinel's own network order (1 = first choice) and leaves the computer's settings alone. The old behaviour is `priority system <ssid> <value>`.
