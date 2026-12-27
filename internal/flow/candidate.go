@@ -1,6 +1,9 @@
 package flow
 
 import (
+	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/state"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -89,6 +92,16 @@ type RankedProfile struct {
 	Position int  `json:"position"` // place in the priority list, 1 = first; 0 = not listed
 	Usable   bool `json:"usable"`   // failover may switch to it
 	Saved    bool `json:"saved"`    // the computer has a profile for it
+}
+
+// RememberedMetered marks the profiles a running program saw as metered, which
+// failover therefore treats as metered.
+func RememberedMetered(profiles []wifi.SavedProfile, paths contract.Paths) []wifi.SavedProfile {
+	persisted, err := state.LoadPersisted(MachineStateFile(paths))
+	if err != nil {
+		return profiles
+	}
+	return markMetered(profiles, slices.Collect(maps.Keys(persisted.Metered)))
 }
 
 // RankProfiles returns the saved networks in the order failover tries them,

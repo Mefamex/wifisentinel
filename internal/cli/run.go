@@ -483,6 +483,9 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 		if err != nil {
 			return a.failf(ExitError, "%s", a.t("cli.priority.list_err", err))
 		}
+		if paths, err := contract.Resolve(version()); err == nil {
+			profiles = flow.RememberedMetered(profiles, paths)
+		}
 		ranked := flow.RankProfiles(profiles, cfg)
 		if jsonOut {
 			return a.emitJSON(ranked)
@@ -491,7 +494,7 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 			a.printf("%s", a.t("cli.priority.empty"))
 			return ExitOK
 		}
-		a.printPriority(ranked)
+		a.printPriority(ranked, cfg.ExcludeSSIDs)
 		return ExitOK
 
 	case "set":
@@ -569,7 +572,7 @@ func (a *App) movePriority(ctx context.Context, adapter wifi.Adapter, path, ssid
 	return ExitOK
 }
 
-func (a *App) printPriority(ranked []flow.RankedProfile) {
+func (a *App) printPriority(ranked []flow.RankedProfile, excluded []string) {
 	w := tabwriter.NewWriter(a.ErrOut, 0, 2, 2, ' ', 0)
 	fmt.Fprintf(w, "\t%s\t%s\t%s\t%s\n", a.t("cli.priority.col_order"), a.t("cli.priority.col_network"), a.t("cli.priority.col_system"), a.t("cli.priority.col_note"))
 	for _, p := range ranked {
@@ -579,6 +582,9 @@ func (a *App) printPriority(ranked []flow.RankedProfile) {
 		}
 		if p.Saved && !p.Autoconnect {
 			notes = append(notes, a.t("cli.priority.note_manual"))
+		}
+		if slices.ContainsFunc(excluded, func(n string) bool { return strings.EqualFold(n, p.SSID) }) {
+			notes = append(notes, a.t("cli.priority.note_excluded"))
 		}
 		active, position, system := "", "-", "-"
 		if p.Active {

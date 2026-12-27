@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // SetListKey updates a top-level list key while preserving the rest of the
@@ -25,6 +27,13 @@ func SetListKey(path, key string, values []string) error {
 		}
 		if strings.HasPrefix(line, key+":") {
 			end := i + 1
+			// A [ ... ] list can go on over several lines.
+			if value := strings.TrimSpace(line[len(key)+1:]); strings.HasPrefix(value, "[") && !strings.Contains(value, "]") {
+				for end < len(lines) && !strings.Contains(lines[end], "]") {
+					end++
+				}
+				end = min(end+1, len(lines))
+			}
 			for end < len(lines) {
 				trimmed := strings.TrimSpace(lines[end])
 				if strings.HasPrefix(trimmed, "-") {
@@ -63,14 +72,20 @@ func SetListKey(path, key string, values []string) error {
 		}
 		lines = append(lines, replacement)
 	}
-	return writeAtomic(path, []byte(strings.Join(lines, "\n")), 0o600)
+	out := []byte(strings.Join(lines, "\n"))
+	// Never leave a file behind that cannot be read again.
+	var doc yaml.Node
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		return fmt.Errorf("edit config %s: %w", path, err)
+	}
+	return writeAtomic(path, out, 0o600)
 }
 
 // MovePriority puts ssid at the 1-based position of the priority list in the
 // config file; positions past the end mean last. Position 0 removes it. It
 // returns the new list.
 func MovePriority(path, ssid string, position int) ([]string, error) {
-	cfg, _, err := LoadFile(path)
+	cfg, _, err := loadFile(path, func(*Config) error { return nil })
 	if err != nil {
 		return nil, err
 	}
