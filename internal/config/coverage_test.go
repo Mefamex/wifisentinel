@@ -160,6 +160,7 @@ func TestSetAllSupportedKeysAndErrors(t *testing.T) {
 		"max_radio_cycles_per_hour": "3",
 		"update_check_enabled":      "off",
 		"auto_update_enabled":       "false",
+		"disable_power_save":        "true",
 		"language":                  "TR",
 	}
 

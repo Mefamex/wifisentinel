@@ -105,7 +105,9 @@ func TestExecuteRateLimitedReturnsErrRateLimit(t *testing.T) {
 func TestExecuteNotSupportedReturnsNilButLogs(t *testing.T) {
 	m := wifi.NewMockAdapter()
 	m.PowerSaveErr = wifi.ErrNotSupported
-	e := New(m, "wlan0", config.Default(), logx.Discard(), nil)
+	cfg := config.Default()
+	cfg.DisablePowerSave = true
+	e := New(m, "wlan0", cfg, logx.Discard(), nil)
 	if err := e.Execute(context.Background(), state.Action{Kind: state.ActionKeepAwake}); err != nil {
 		t.Fatalf("not-supported should not fail recovery, got %v", err)
 	}

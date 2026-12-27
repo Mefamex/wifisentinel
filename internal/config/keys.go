@@ -84,6 +84,8 @@ func Set(cfg *Config, key, value string) error {
 		cfg.PortalHelperStatusCmd = Cmd(strings.Fields(value))
 	case "update_check_enabled":
 		return parseBool(&cfg.UpdateCheckEnabled)
+	case "disable_power_save":
+		return parseBool(&cfg.DisablePowerSave)
 	case "auto_update_enabled":
 		return parseBool(&cfg.AutoUpdateEnabled)
 	case "language":
@@ -126,7 +128,7 @@ func Keys() []string {
 		"ssid", "device", "interval_sec", "connect_timeout_sec",
 		"dns_timeout_sec", "http_timeout_sec", "keepalive_sec",
 		"offline_limit", "max_recovery_attempts", "radio_after", "max_backoff_sec",
-		"slow_retry_sec", "rssi_warn_dbm", "log_max_bytes", "log_max_total_bytes", "log_max_files", "log_path",
+		"slow_retry_sec", "rssi_warn_dbm", "disable_power_save", "log_max_bytes", "log_max_total_bytes", "log_max_files", "log_path",
 		"log_level", "log_json", "portal_grace_sec",
 		"portal_helper_status_cmd", "portal_ssids", "failover_enabled", "portal_failover_enabled",
 		"failback_enabled", "failback_stable_polls", "failback_min_sec",

@@ -269,6 +269,8 @@ func currentValue(cfg config.Config, key string) string {
 		return fmt.Sprint(cfg.MaxRadioCyclesPerHour)
 	case "update_check_enabled":
 		return fmt.Sprint(cfg.UpdateCheckEnabled)
+	case "disable_power_save":
+		return fmt.Sprint(cfg.DisablePowerSave)
 	case "auto_update_enabled":
 		return fmt.Sprint(cfg.AutoUpdateEnabled)
 	case "language":

@@ -48,6 +48,12 @@ connect_timeout_sec: 45
 dns_timeout_sec: 3
 http_timeout_sec: 3
 
+# Turn Wi-Fi power saving off (can help with delays and drops). This changes a
+# setting of this computer (Linux: card or network profile; Windows, as
+# administrator: adapter driver) that stays after the program stops.
+# Env: WIFISENTINEL_DISABLE_POWER_SAVE
+disable_power_save: false
+
 # Optional session keep-alive request interval in seconds (0 = disabled).
 # Useful on networks that drop idle sessions. Portals can dislike this; keep 0
 # unless you know the network needs it.

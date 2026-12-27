@@ -94,9 +94,9 @@ func TestDaemonDNSOnlySkipsRecoveryAndRecoversCleanly(t *testing.T) {
 		}
 	})
 
-	// Only initial disable-power-save should run; zero Wi-Fi recovery or failover actions.
-	if got := strings.Join(mock.TakeActions(), ","); got != "disable-power-save" {
-		t.Fatalf("actions = %q, want only disable-power-save", got)
+	// Zero Wi-Fi recovery or failover actions.
+	if got := strings.Join(mock.TakeActions(), ","); got != "" {
+		t.Fatalf("actions = %q, want none", got)
 	}
 
 	mainLog, err := os.ReadFile(filepath.Join(paths.LogDir, "wifisentinel-2000-01-01.log"))

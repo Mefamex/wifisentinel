@@ -49,6 +49,7 @@ func TestDeviceThatAppearsLaterIsUsed(t *testing.T) {
 	cfg := config.Default()
 	cfg.SSID = "Home"
 	cfg.IntervalSec = 1
+	cfg.DisablePowerSave = true
 	paths := testPaths(t)
 	if err := paths.EnsureDirs(); err != nil {
 		t.Fatal(err)

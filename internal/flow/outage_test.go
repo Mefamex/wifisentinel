@@ -126,7 +126,7 @@ func TestDiagnosticsDoNotChangeMainLogTerminalOrRecovery(t *testing.T) {
 	if got := logs.main + "=====\n" + logs.screen + "=====\n"; got != strings.ReplaceAll(string(want), "\r\n", "\n") {
 		t.Errorf("output changed:\n%s", got)
 	}
-	if got := strings.Join(mock.TakeActions(), ","); got != "disable-power-save,renew-dhcp,connect:Kafe Net,cycle-radio,connect:Kafe Net" {
+	if got := strings.Join(mock.TakeActions(), ","); got != "renew-dhcp,connect:Kafe Net,cycle-radio,connect:Kafe Net" {
 		t.Errorf("recovery steps = %s", got)
 	}
 	if diagnosed != 5 {

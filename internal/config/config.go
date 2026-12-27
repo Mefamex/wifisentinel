@@ -79,6 +79,10 @@ type Config struct {
 	// Interface language ("auto", "en", "tr").
 	Language string `yaml:"language" json:"language"`
 
+	// DisablePowerSave lets the program turn Wi-Fi power saving off on this
+	// computer. Off by default: computer settings change only on request.
+	DisablePowerSave bool `yaml:"disable_power_save" json:"disable_power_save"`
+
 	// Safety limits (destructive action rate limiting).
 	MaxActionsPerHour     int `yaml:"max_actions_per_hour" json:"max_actions_per_hour"`
 	MaxRadioCyclesPerHour int `yaml:"max_radio_cycles_per_hour" json:"max_radio_cycles_per_hour"`
