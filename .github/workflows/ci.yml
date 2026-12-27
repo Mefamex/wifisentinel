@@ -40,6 +40,11 @@ jobs:
       - name: go test (race)
         run: go test -race -count=1 ./...
 
+      # The real system commands, with their output in the log.
+      - name: real Windows/macOS commands
+        if: runner.os != 'Linux'
+        run: go test -count=1 -v -run RealOS ./internal/wifi
+
       - name: build current platform
         shell: bash
         run: CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel

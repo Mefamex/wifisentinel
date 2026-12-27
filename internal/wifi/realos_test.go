@@ -1,0 +1,110 @@
+//go:build windows || darwin
+
+package wifi
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// These tests run the real system commands on the CI machines. They have no
+// Wi-Fi, so only the parts that work on any network interface are checked.
+// Elsewhere they are left out: the output depends on the machine.
+func onCI(t *testing.T) context.Context {
+	t.Helper()
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Skip("runs real system commands; CI only")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// connectedInterfaces are the interfaces that have a usable IPv4 address.
+func connectedInterfaces(t *testing.T) []string {
+	t.Helper()
+	all, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, i := range all {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		ipv4, _, _, err := InterfaceIPs(i.Name)
+		if err == nil && ipv4 != "" && !strings.HasPrefix(ipv4, "169.254.") {
+			names = append(names, i.Name)
+		}
+	}
+	if len(names) == 0 {
+		t.Fatal("no interface with an IPv4 address")
+	}
+	return names
+}
+
+func TestRealOSNetworkDNS(t *testing.T) {
+	ctx := onCI(t)
+	var commands []Command
+	ctx = WithCommandLog(ctx, func(c Command) { commands = append(commands, c) })
+	reader := New().(DNSReader)
+	found := 0
+	for _, name := range connectedInterfaces(t) {
+		commands = nil
+		dns, err := reader.NetworkDNS(ctx, name)
+		t.Logf("interface %q: servers=%v source=%q err=%v", name, dns.Servers, dns.Source, err)
+		if len(commands) != 1 {
+			t.Fatalf("command records = %d, want 1", len(commands))
+		}
+		c := commands[0]
+		t.Logf("record: %s %s exit=%d error=%q", c.Name, c.Args, c.Exit, c.Error)
+		if !strings.Contains(c.Args, "<device>") {
+			t.Errorf("record %q does not hide the interface name", c.Args)
+		}
+		if err != nil {
+			continue
+		}
+		found++
+		if dns.Source != "dhcp" && dns.Source != "settings" {
+			t.Errorf("source = %q", dns.Source)
+		}
+		for _, s := range dns.Servers {
+			if _, err := netip.ParseAddr(s); err != nil {
+				t.Errorf("server %q is not an address", s)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no DNS server read from any connected interface")
+	}
+}
+
+func TestRealOSDefaultGateway(t *testing.T) {
+	ctx := onCI(t)
+	gateway := defaultGateway(ctx)
+	t.Logf("gateway = %q", gateway)
+	if _, err := netip.ParseAddr(gateway); err != nil {
+		t.Errorf("gateway %q is not an address", gateway)
+	}
+}
+
+// Without a Wi-Fi adapter the calls must fail or say "not connected".
+func TestRealOSWithoutWiFi(t *testing.T) {
+	ctx := onCI(t)
+	ctx = WithCommandLog(ctx, func(c Command) {
+		t.Logf("record: %s %s exit=%d error=%q", c.Name, c.Args, c.Exit, c.Error)
+	})
+	a := New()
+	device, err := a.DetectDevice(ctx)
+	t.Logf("device=%q err=%v", device, err)
+	status, err := a.Status(ctx, device)
+	t.Logf("connected=%v ssid=%q err=%v", status.Connected, status.SSID, err)
+	if status.Connected || status.SSID != "" {
+		t.Errorf("reports a Wi-Fi connection: ssid=%q", status.SSID)
+	}
+}
