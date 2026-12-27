@@ -38,10 +38,10 @@ If the backup gives no IP address, none of these conditions apply: after `offlin
 ## Selection order
 `priority` (user order) → OS `autoconnect-priority` → auto-connect enabled → strongest known RSSI (known signal beats unknown) → stable name.
 
-The `priority` list is WiFi Sentinel's own: position 1 is the first choice. `priority set|remove` edit the config file only; the computer's settings are changed only by `priority system <ssid> <value>` and `priority autoconnect <ssid> on|off` (Linux; every saved profile of that network). Turning auto-connect off only keeps a network out of failover candidates (unless it is in `priority`); the network in use or used last, the target and failback still reconnect it. `priority list` prints this order (`flow.RankProfiles`, without the signal tie-break).
+The `priority` list is WiFi Sentinel's own: position 1 is the first choice. `priority set|remove` edit the config file only; the computer's settings are changed only by `priority system <ssid> <value>` and `priority autoconnect <ssid> on|off` (Linux, Windows experimental; every saved profile of that network). Turning auto-connect off only keeps a network out of failover candidates (unless it is in `priority`); the network in use or used last, the target and failback still reconnect it. `priority list` prints this order (`flow.RankProfiles`, without the signal tie-break).
 
 ## Limits
-- Windows and macOS do not report metered or auto-connect per saved profile here: list hotspots in `metered_ssids`.
+- macOS does not report metered or auto-connect per saved profile, Windows not metered: list hotspots in `metered_ssids`.
 - The signal of the target is not checked before returning; visibility and the growing hold time limit flapping.
 
 ## Settings

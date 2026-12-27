@@ -1,7 +1,7 @@
 # system-priority
 
 > **What It Does:** Changes the computer's auto-connect priority and auto-connect on/off of a saved network, when the user types the command.  
-> **Status:** Active (Linux)  
+> **Status:** Active (Linux); Experimental (Windows, not run on a real machine)  
 > **Private notes:** No  
 > **Last verified:** 2026-12-28, v0.11.0  
 > **Verification command:** `scripts/live-priority-check.sh` (Linux with NetworkManager; prints `OK`)
@@ -13,13 +13,15 @@
 ## 2. How It Works
 - `priority system <ssid> <value>` sets `connection.autoconnect-priority` of the saved profile (higher is preferred).
 - `priority autoconnect <ssid> on|off` sets `connection.autoconnect` of every saved profile of that network (exact name).
-- `priority list [--json]` shows both values (`priority`, `autoconnect`).
+- Windows: `priority system <ssid> <n>` uses `netsh wlan set profileorder` (n = place, 1 = first); `autoconnect` uses `set profileparameter connectionmode=auto|manual`. SSID and mode are read from `netsh wlan export profile` (keys stay protected, files removed at once).
+- `priority list [--json]` shows both values (`priority`, higher is preferred, and `autoconnect`).
 
 ## 3. Settings
 None.
 
 ## 4. Limits and Gotchas
-- Windows and macOS: not supported.
+- macOS: not supported.
+- Windows: all-users and Group Policy profiles may refuse the change; if the export fails, auto-connect reads as on.
 - Auto-connect off does not stop a running WiFi Sentinel from reconnecting the network in use or used last, the target, or one in its own order.
 - NetworkManager may ask for permission (polkit).
 
@@ -30,6 +32,7 @@ Run the verification command; `go test ./internal/wifi -run Autoconnect` for the
 - `internal/cli/run.go` (`cmdPriority`)
 - `internal/wifi/adapter_linux.go`
 - `scripts/live-priority-check.sh`
+- `internal/wifi/windows_profiles.go`
 
 ## 7. Links
 - **Open tasks:** "Continuous Checks" in `docs/TODO.md`

@@ -69,6 +69,11 @@ func (a *windowsAdapter) resolveProfileForSSID(ctx context.Context, ssid string)
 		}
 	}
 	for _, p := range profiles {
+		if strings.EqualFold(p.SSID, ssid) {
+			return p.Name
+		}
+	}
+	for _, p := range profiles {
 		out, err := runCmd(ctx, "netsh", "wlan", "show", "profile", ofProfile("name=", p.Name))
 		if err != nil {
 			continue
@@ -115,17 +120,31 @@ func (a *windowsAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile,
 			Autoconnect: true,
 		})
 	}
+	// Without the export (not permitted, older netsh) auto-connect reads as on.
+	exported, _ := exportNetshProfiles(ctx, runNetsh)
+	applyNetshSettings(profiles, exported)
+	for i := range profiles {
+		profiles[i].Active = strings.EqualFold(profiles[i].SSID, current)
+	}
 	return profiles, nil
 }
 
-func (a *windowsAdapter) SetProfilePriority(ctx context.Context, ssid string, priority int) error {
-	return fmt.Errorf("%w: profile priority is not exposed by netsh", ErrNotSupported)
+// SetProfilePriority moves the network in Windows' profile order: the value is
+// the place, 1 = first, unlike Linux where a higher value is preferred.
+func (a *windowsAdapter) SetProfilePriority(ctx context.Context, ssid string, position int) error {
+	iface, err := a.DetectDevice(ctx)
+	if err != nil {
+		return err
+	}
+	return setNetshOrder(ctx, runNetsh, ssid, iface, position)
 }
 
-// SetProfileAutoconnect is not offered: netsh profiles are not read back for
-// this setting, so the change could not be shown or verified.
-func (a *windowsAdapter) SetProfileAutoconnect(context.Context, string, bool) error {
-	return fmt.Errorf("%w: auto-connect is changed on Linux only", ErrNotSupported)
+func runNetsh(ctx context.Context, args ...any) (string, error) {
+	return runCmd(ctx, "netsh", args...)
+}
+
+func (a *windowsAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, on bool) error {
+	return setNetshAutoconnect(ctx, runNetsh, ssid, on)
 }
 
 func (a *windowsAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {

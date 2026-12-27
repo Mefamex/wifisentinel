@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -526,7 +527,11 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 			a.printf("%s", a.t("cli.priority.set_hint"))
 			return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
 		}
-		a.printf("%s", a.t("cli.priority.system_ok", logx.SafeSSID(rest[0]), value))
+		ok := "cli.priority.system_ok"
+		if runtime.GOOS == "windows" {
+			ok = "cli.priority.system_ok_position"
+		}
+		a.printf("%s", a.t(ok, logx.SafeSSID(rest[0]), value))
 		return ExitOK
 
 	case "autoconnect":
