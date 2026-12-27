@@ -29,9 +29,8 @@
 
 ## 2. Active Sprint
 
-**v0.8.2** - macOS no longer treats a connected link as lost, `priority set` cannot lose a saved network there, smaller macOS/Windows adapter fixes. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.9.0** - the network order is WiFi Sentinel's own (`priority set|remove`; `priority system` changes the computer), a running portal login is not cut off. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
-- [ ] **Own network order (owner, 2026-12-27):** the order set in WiFi Sentinel is only for its own decisions and never changes the computer; changing the computer is a separate, explicit command. Make the order and its meaning clear in `priority list`.
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed. So far `no_link` matched the journal twice (2026-12-24 wake from sleep, 2026-12-27 manual disconnect); no DNS outage has been recorded with a cause yet.
 
 ---
