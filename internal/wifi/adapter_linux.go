@@ -258,7 +258,7 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 		return nil, fmt.Errorf("nmcli connection show: %w", err)
 	}
 	activeNames := map[string]bool{}
-	if active, err := runCmd(ctx, "nmcli", "-t", "-f", "NAME", "connection", "show", "--active"); err == nil {
+	if active, err := runCmd(ctx, "nmcli", "-t", "-f", "UUID", "connection", "show", "--active"); err == nil {
 		for _, line := range strings.Split(active, "\n") {
 			fields := splitTerse(line)
 			if len(fields) > 0 && fields[0] != "" {
@@ -282,7 +282,7 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 		if typ != "802-11-wireless" && typ != "wifi" {
 			continue
 		}
-		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[name], Autoconnect: true}
+		profile := SavedProfile{Name: name, SSID: name, Active: activeNames[id], Autoconnect: true}
 		if ssid, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", ofProfile("", id)); err == nil {
 			if v := terseValue(ssid); v != "" {
 				profile.SSID = v
@@ -338,7 +338,8 @@ func (a *linuxAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, o
 		if err != nil {
 			return fmt.Errorf("read saved profile: %w", err)
 		}
-		if strings.TrimSpace(terseValue(name)) == strings.TrimSpace(ssid) {
+		// Exact: spaces at either end are part of an SSID.
+		if strings.Join(splitTerse(strings.TrimRight(name, "\r\n")), ":") == ssid {
 			matches = append(matches, fields[0])
 		}
 	}
