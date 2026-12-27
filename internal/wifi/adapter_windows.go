@@ -121,7 +121,7 @@ func (a *windowsAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile,
 		})
 	}
 	// Without the export (not permitted, older netsh) auto-connect reads as on.
-	exported, _ := exportNetshProfiles(ctx, runNetsh)
+	exported, _ := exportNetshProfiles(ctx, runNetsh, "")
 	applyNetshSettings(profiles, exported)
 	for i := range profiles {
 		profiles[i].Active = strings.EqualFold(profiles[i].SSID, current)

@@ -22,6 +22,8 @@ None.
 ## 4. Limits and Gotchas
 - macOS: not supported.
 - Windows: all-users and Group Policy profiles may refuse the change; if the export fails, auto-connect reads as on.
+- Windows: a profile name with non-ASCII letters may not match between the two netsh outputs, so `priority list` can show it as auto-connecting.
+- Windows: `priority list` shows the order as a number where higher is first, not the place you typed.
 - Auto-connect off does not stop a running WiFi Sentinel from reconnecting the network in use or used last, the target, or one in its own order.
 - NetworkManager may ask for permission (polkit).
 

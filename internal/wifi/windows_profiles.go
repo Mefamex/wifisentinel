@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 )
 
 type netshRunner func(ctx context.Context, args ...any) (string, error)
@@ -39,15 +40,33 @@ func parseWlanProfileXML(data []byte) (netshProfile, bool) {
 	return netshProfile{Name: doc.Name, SSID: doc.SSID, Autoconnect: doc.Mode != "manual"}, true
 }
 
-// exportNetshProfiles returns the saved profiles by name. Keys are exported
-// protected (no key=clear) and the files are removed right after.
-func exportNetshProfiles(ctx context.Context, run netshRunner) (map[string]netshProfile, error) {
-	dir, err := os.MkdirTemp("", "wifisentinel-profiles-")
+const exportPrefix = "wifisentinel-profiles-"
+
+// sweepOldExports removes folders a killed run may have left behind.
+func sweepOldExports() {
+	old, _ := filepath.Glob(filepath.Join(os.TempDir(), exportPrefix+"*"))
+	for _, dir := range old {
+		if info, err := os.Stat(dir); err == nil && time.Since(info.ModTime()) > time.Minute {
+			_ = os.RemoveAll(dir)
+		}
+	}
+}
+
+// exportNetshProfiles returns the saved profiles by name, of one interface or,
+// with iface empty, of all. Keys are exported protected (no key=clear) and the
+// files are removed right after.
+func exportNetshProfiles(ctx context.Context, run netshRunner, iface string) (map[string]netshProfile, error) {
+	sweepOldExports()
+	dir, err := os.MkdirTemp("", exportPrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	if _, err := run(ctx, "wlan", "export", "profile", ofProfile("folder=", dir)); err != nil {
+	args := []any{"wlan", "export", "profile", ofProfile("folder=", dir)}
+	if iface != "" {
+		args = append(args, ofDevice("interface=", iface))
+	}
+	if _, err := run(ctx, args...); err != nil {
 		return nil, fmt.Errorf("netsh wlan export profile: %w", err)
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
@@ -71,8 +90,8 @@ func exportNetshProfiles(ctx context.Context, run netshRunner) (map[string]netsh
 }
 
 // netshProfilesFor returns the names of every profile of the network.
-func netshProfilesFor(ctx context.Context, run netshRunner, ssid string) ([]string, error) {
-	profiles, err := exportNetshProfiles(ctx, run)
+func netshProfilesFor(ctx context.Context, run netshRunner, ssid, iface string) ([]string, error) {
+	profiles, err := exportNetshProfiles(ctx, run, iface)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +109,7 @@ func netshProfilesFor(ctx context.Context, run netshRunner, ssid string) ([]stri
 }
 
 func setNetshAutoconnect(ctx context.Context, run netshRunner, ssid string, on bool) error {
-	names, err := netshProfilesFor(ctx, run, ssid)
+	names, err := netshProfilesFor(ctx, run, ssid, "")
 	if err != nil {
 		return err
 	}
@@ -103,6 +122,16 @@ func setNetshAutoconnect(ctx context.Context, run netshRunner, ssid string, on b
 			return fmt.Errorf("set auto-connect for %q (%d of %d saved profiles changed): %w: %s", ssid, done, len(names), err, tailLine(out))
 		}
 	}
+	// Read back: success must not depend on netsh's exit code alone.
+	after, err := exportNetshProfiles(ctx, run, "")
+	if err != nil {
+		return fmt.Errorf("set auto-connect for %q: cannot verify: %w", ssid, err)
+	}
+	for _, name := range names {
+		if after[name].Autoconnect != on {
+			return fmt.Errorf("set auto-connect for %q: Windows did not keep the change", ssid)
+		}
+	}
 	return nil
 }
 
@@ -111,12 +140,15 @@ func setNetshOrder(ctx context.Context, run netshRunner, ssid, iface string, pos
 	if position < 1 {
 		return fmt.Errorf("on Windows the value is the place in the network order, 1 = first; got %d", position)
 	}
-	names, err := netshProfilesFor(ctx, run, ssid)
+	names, err := netshProfilesFor(ctx, run, ssid, iface)
 	if err != nil {
 		return err
 	}
-	if out, err := run(ctx, "wlan", "set", "profileorder", ofProfile("name=", names[0]), ofDevice("interface=", iface), "priority="+strconv.Itoa(position)); err != nil {
-		return fmt.Errorf("set position of %q: %w: %s", ssid, err, tailLine(out))
+	// Every profile of the network, together, from the asked place on.
+	for i, name := range names {
+		if out, err := run(ctx, "wlan", "set", "profileorder", ofProfile("name=", name), ofDevice("interface=", iface), "priority="+strconv.Itoa(position+i)); err != nil {
+			return fmt.Errorf("set position of %q: %w: %s", ssid, err, tailLine(out))
+		}
 	}
 	return nil
 }

@@ -22,14 +22,15 @@ func wlanXML(name, ssid, mode string) string {
 
 // fakeNetsh writes the profiles on export and records every other call.
 func fakeNetsh(t *testing.T, calls *[]string) netshRunner {
+	mode := map[string]string{"Home": "auto", "Home 2": "manual", "Cafe": "auto"}
 	return func(_ context.Context, args ...any) (string, error) {
 		values := commandValues(args)
 		if values[1] == "export" {
 			dir := strings.TrimPrefix(values[3], "folder=")
 			for file, body := range map[string]string{
-				"a.xml": wlanXML("Home", "Home &amp; Co", "auto"),
-				"b.xml": wlanXML("Home 2", "Home &amp; Co", "manual"),
-				"c.xml": wlanXML("Cafe", "Cafe", "auto"),
+				"a.xml": wlanXML("Home", "Home &amp; Co", mode["Home"]),
+				"b.xml": wlanXML("Home 2", "Home &amp; Co", mode["Home 2"]),
+				"c.xml": wlanXML("Cafe", "Cafe", mode["Cafe"]),
 			} {
 				if err := os.WriteFile(filepath.Join(dir, "Wi-Fi-"+file), []byte(body), 0o600); err != nil {
 					t.Fatal(err)
@@ -38,6 +39,9 @@ func fakeNetsh(t *testing.T, calls *[]string) netshRunner {
 			return "", nil
 		}
 		*calls = append(*calls, strings.Join(values, " "))
+		if values[2] == "profileparameter" {
+			mode[strings.TrimPrefix(values[3], "name=")] = strings.TrimPrefix(values[4], "connectionmode=")
+		}
 		return "", nil
 	}
 }
@@ -68,7 +72,7 @@ func TestNetshSettings(t *testing.T) {
 		t.Errorf("position 0: err = %v, calls = %d", err, len(calls))
 	}
 
-	exported, err := exportNetshProfiles(ctx, run)
+	exported, err := exportNetshProfiles(ctx, run, "")
 	if err != nil {
 		t.Fatal(err)
 	}
