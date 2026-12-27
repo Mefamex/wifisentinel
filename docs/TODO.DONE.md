@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-28 01:45 +03:00] - Windows order and auto-connect, experimental (PR #52)
+- **Changes:** `priority system` and `priority autoconnect` work through netsh; `priority list` and failover follow Windows' order.
+- **Verification:** `go test ./...` with a fake netsh, CI 6/6; reviewed by a subagent and OpenCode. Not run on a real Windows machine.
+
 ### [2026-12-28 00:30 +03:00] - Auto-connect on request (PR #50)
 - **Changes:** `priority autoconnect <ssid> on|off` (Linux); saved networks are read by UUID; `scripts/live-priority-check.sh` checks both computer settings before a release.
 - **Verification:** `go test ./...`, CI 6/6, live check OK on a temporary profile; reviewed by a subagent and OpenCode.
@@ -70,8 +74,4 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 03:52 +03:00] - Candidate ranking by RSSI
 - **Changes:** added optional `wifi.VisibleSignalScanner` interface and build-tag-free `nmcli`/`netsh` visible-signal parsers (`internal/wifi/signal.go`), wired `VisibleNetworks` on Linux, Windows, and `MockAdapter` with fallback to `VisibleSSIDs` in `daemonRunner.refreshProfiles`, and added `flow.SelectCandidateWithSignals` so ties after `priority`, OS `autoconnect-priority`, and `Autoconnect` prefer stronger known RSSI (`< 0` dBm, known beats unknown `0`) before alphabetical fallback.
 - **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...` exit 0.
-
-### [2026-12-24 03:14 +03:00] - Rename `max_retries` to `max_recovery_attempts` (compatible alias)
-- **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
-- **Verification:** `go test -race -count=1 ./internal/config ./internal/cli ./internal/state ./internal/flow && go vet ./...` exit 0; `bash scripts/check.sh` 34 PASS / 0 FAIL.
 
