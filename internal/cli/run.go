@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -469,12 +470,11 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 	sub := args[0]
 	rest := args[1:]
 
-	cfg, _, ok := a.loadConfigOrExit()
+	cfg, path, ok := a.loadConfigOrExit()
 	if !ok {
 		return ExitUsage
 	}
 	adapter := testOverrideAdapter(wifi.New())
-	device := cfg.Device
 
 	switch sub {
 	case "list":
@@ -483,55 +483,47 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 		if err != nil {
 			return a.failf(ExitError, "%s", a.t("cli.priority.list_err", err))
 		}
-		// sorted display
-		sortProfiles(profiles)
+		ranked := flow.RankProfiles(profiles, cfg)
 		if jsonOut {
-			if profiles == nil {
-				profiles = []wifi.SavedProfile{} // [] instead of null
-			}
-			return a.emitJSON(profiles)
+			return a.emitJSON(ranked)
 		}
-		if len(profiles) == 0 {
+		if len(ranked) == 0 {
 			a.printf("%s", a.t("cli.priority.empty"))
 			return ExitOK
 		}
-		w := tabwriter.NewWriter(a.ErrOut, 0, 2, 2, ' ', 0)
-		fmt.Fprintf(w, "\t%s\t%s\t%s\n", a.t("cli.priority.col_network"), a.t("cli.priority.col_priority"), a.t("cli.priority.col_note"))
-		for _, p := range profiles {
-			var notes []string
-			if p.Metered {
-				notes = append(notes, a.t("cli.priority.note_metered"))
-			}
-			for _, ex := range cfg.ExcludeSSIDs {
-				if ex == p.SSID {
-					notes = append(notes, a.t("cli.priority.note_excluded"))
-					break
-				}
-			}
-			active := ""
-			if p.Active {
-				active = "*"
-			}
-			fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", active, truncate(logx.SafeSSID(p.SSID), 32), p.Priority, strings.Join(notes, " "))
-		}
-		w.Flush()
-		_ = device
+		a.printPriority(ranked)
 		return ExitOK
 
 	case "set":
-		if len(rest) < 2 {
+		if len(rest) != 2 {
 			return a.usageError("%s", a.t("cli.priority.set_usage"))
 		}
-		ssid := rest[0]
-		rank, err := parseInt(rest[1])
-		if err != nil {
+		position, err := parseInt(rest[1])
+		if err != nil || position < 1 {
 			return a.usageError("%s", a.t("cli.priority.rank_int", rest[1]))
 		}
-		if err := adapter.SetProfilePriority(ctx, ssid, rank); err != nil {
+		return a.movePriority(ctx, adapter, path, rest[0], position)
+
+	case "remove":
+		if len(rest) != 1 {
+			return a.usageError("%s", a.t("cli.priority.remove_usage"))
+		}
+		return a.movePriority(ctx, adapter, path, rest[0], 0)
+
+	case "system":
+		// The only priority command that changes the computer.
+		if len(rest) != 2 {
+			return a.usageError("%s", a.t("cli.priority.system_usage"))
+		}
+		value, err := parseInt(rest[1])
+		if err != nil {
+			return a.usageError("%s", a.t("cli.priority.system_int", rest[1]))
+		}
+		if err := adapter.SetProfilePriority(ctx, rest[0], value); err != nil {
 			a.printf("%s", a.t("cli.priority.set_hint"))
 			return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
 		}
-		a.printf("%s", a.t("cli.priority.set_ok", logx.SafeSSID(ssid), rank))
+		a.printf("%s", a.t("cli.priority.system_ok", logx.SafeSSID(rest[0]), value))
 		return ExitOK
 
 	default:
@@ -539,13 +531,74 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 	}
 }
 
-func sortProfiles(profiles []wifi.SavedProfile) {
-	// stable insertion sort keeps it simple and deterministic
-	for i := 1; i < len(profiles); i++ {
-		for j := i; j > 0 && profiles[j-1].Priority < profiles[j].Priority; j-- {
-			profiles[j-1], profiles[j] = profiles[j], profiles[j-1]
+// movePriority changes WiFi Sentinel's own network order; position 0 removes.
+func (a *App) movePriority(ctx context.Context, adapter wifi.Adapter, path, ssid string, position int) int {
+	ssid = strings.TrimSpace(ssid)
+	if ssid == "" {
+		return a.usageError("%s", a.t("cli.priority.usage"))
+	}
+	if path == "" {
+		p, err := config.DefaultPath()
+		if err != nil {
+			return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
+		}
+		path = p
+	}
+	list, err := config.MovePriority(path, ssid, position)
+	if err != nil {
+		return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
+	}
+	if len(list) == 0 {
+		a.printf("%s", a.t("cli.priority.order_empty"))
+	} else {
+		shown := make([]string, len(list))
+		for i, name := range list {
+			shown[i] = fmt.Sprintf("%d. %s", i+1, logx.SafeSSID(name))
+		}
+		a.printf("%s", a.t("cli.priority.order", strings.Join(shown, ", ")))
+	}
+	if position > 0 {
+		if profiles, err := adapter.ListSavedProfiles(ctx); err == nil && !slices.ContainsFunc(profiles, func(p wifi.SavedProfile) bool { return strings.EqualFold(p.SSID, ssid) }) {
+			a.printf("%s", a.t("cli.priority.not_saved", logx.SafeSSID(ssid)))
 		}
 	}
+	if os.Getenv("WIFISENTINEL_PRIORITY") != "" {
+		a.printf("%s", a.t("cli.priority.env_wins"))
+	}
+	a.printf("%s", a.t("cli.priority.own_only"))
+	return ExitOK
+}
+
+func (a *App) printPriority(ranked []flow.RankedProfile) {
+	w := tabwriter.NewWriter(a.ErrOut, 0, 2, 2, ' ', 0)
+	fmt.Fprintf(w, "\t%s\t%s\t%s\t%s\n", a.t("cli.priority.col_order"), a.t("cli.priority.col_network"), a.t("cli.priority.col_system"), a.t("cli.priority.col_note"))
+	for _, p := range ranked {
+		var notes []string
+		if p.Metered {
+			notes = append(notes, a.t("cli.priority.note_metered"))
+		}
+		if p.Saved && !p.Autoconnect {
+			notes = append(notes, a.t("cli.priority.note_manual"))
+		}
+		active, position, system := "", "-", "-"
+		if p.Active {
+			active = "*"
+		}
+		if p.Position > 0 {
+			position = strconv.Itoa(p.Position)
+		}
+		if p.Saved {
+			system = strconv.Itoa(p.Priority)
+			if !p.Usable {
+				notes = append(notes, a.t("cli.priority.note_never"))
+			}
+		} else {
+			notes = append(notes, a.t("cli.priority.note_unsaved"))
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", active, position, truncate(logx.SafeSSID(p.SSID), 32), system, strings.Join(notes, ", "))
+	}
+	w.Flush()
+	a.printf("%s", a.t("cli.priority.legend"))
 }
 
 func truncate(s string, n int) string {

@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -64,15 +66,13 @@ func SetListKey(path, key string, values []string) error {
 	return writeAtomic(path, []byte(strings.Join(lines, "\n")), 0o600)
 }
 
-// MovePriority inserts ssid at the requested 1-based position in the priority
-// list and writes it back to the config file.
-func MovePriority(path, ssid string, position int) error {
+// MovePriority puts ssid at the 1-based position of the priority list in the
+// config file; positions past the end mean last. Position 0 removes it. It
+// returns the new list.
+func MovePriority(path, ssid string, position int) ([]string, error) {
 	cfg, _, err := LoadFile(path)
 	if err != nil {
-		return err
-	}
-	if position < 1 {
-		position = 1
+		return nil, err
 	}
 	list := make([]string, 0, len(cfg.Priority)+1)
 	for _, item := range cfg.Priority {
@@ -80,13 +80,17 @@ func MovePriority(path, ssid string, position int) error {
 			list = append(list, item)
 		}
 	}
-	if position > len(list)+1 {
-		position = len(list) + 1
+	if position > 0 {
+		list = slices.Insert(list, min(position-1, len(list)), ssid)
 	}
-	list = append(list, "")
-	copy(list[position:], list[position-1:])
-	list[position-1] = ssid
-	return SetListKey(path, "priority", list)
+	cfg.Priority = list
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return list, Save(path, cfg)
+	}
+	return list, SetListKey(path, "priority", list)
 }
 
 // FormatValue renders a scalar for `config show`.

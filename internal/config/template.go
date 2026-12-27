@@ -197,7 +197,8 @@ func Render(cfg Config) string {
 `)
 	fmt.Fprintf(&b, "metered_ssids:%s\n\n", yamlListInline(cfg.MeteredSSIDs))
 
-	b.WriteString(`# Preferred network order for failover/failback (best first).
+	b.WriteString(`# WiFi Sentinel's own network order, best first (priority set/remove). The
+# computer's network settings are not changed.
 # Env: WIFISENTINEL_PRIORITY (comma separated)
 `)
 	fmt.Fprintf(&b, "priority:%s\n\n", yamlListInline(cfg.Priority))

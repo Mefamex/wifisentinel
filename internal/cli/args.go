@@ -37,6 +37,8 @@ var argSpecs = map[string]argSpec{
 	"priority":        {raw: true}, // reports its own usage
 	"priority list":   {flags: []string{"--json"}},
 	"priority set":    {raw: true},
+	"priority remove": {raw: true},
+	"priority system": {raw: true},
 	"settings":        {raw: true}, // unknown subcommand: reports its own usage
 	"settings show":   {flags: []string{"--json", "--defaults", "keys"}},
 	"settings set":    {raw: true},

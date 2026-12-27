@@ -16,7 +16,6 @@ import (
 
 	"github.com/Mefamex/wifisentinel/internal/contract"
 	"github.com/Mefamex/wifisentinel/internal/lockfile"
-	"github.com/Mefamex/wifisentinel/internal/wifi"
 )
 
 func isolateEnv(t *testing.T) string {
@@ -375,20 +374,8 @@ func TestOpenCommandHermetic(t *testing.T) {
 	}
 }
 
-func TestHelpersSortProfilesTruncateProbeWritableSleepShort(t *testing.T) {
+func TestHelpersTruncateProbeWritableSleepShort(t *testing.T) {
 	dir := isolateEnv(t)
-
-	// sortProfiles sorts descending by priority stably.
-	profiles := []wifi.SavedProfile{
-		{SSID: "Low", Priority: 1},
-		{SSID: "High1", Priority: 10},
-		{SSID: "Mid", Priority: 5},
-		{SSID: "High2", Priority: 10},
-	}
-	sortProfiles(profiles)
-	if profiles[0].SSID != "High1" || profiles[1].SSID != "High2" || profiles[2].SSID != "Mid" || profiles[3].SSID != "Low" {
-		t.Fatalf("sortProfiles = %+v", profiles)
-	}
 
 	// truncate short and long strings.
 	if got := truncate("short", 10); got != "short" {
