@@ -96,3 +96,29 @@ func TestStopHolderFollowsHandoff(t *testing.T) {
 		t.Fatal("successor was left running")
 	}
 }
+
+// The holder can change between reading its identity and asking it to stop (an
+// update handoff reads as the old instance for a moment). The request follows.
+func TestStopHolderRetargetsNewInstance(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "w.lock")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	holder, err := Acquire(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMeta(path, NewInstanceMeta()); err != nil { // stale identity
+		t.Fatal(err)
+	}
+	next := NewInstanceMeta()
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		_ = WriteMeta(path, next)
+		WatchStop(ctx, path, next.InstanceID, 10*time.Millisecond, func() { holder.Close() })
+	}()
+
+	if err := StopHolder(ctx, path, 5*time.Second); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+}
