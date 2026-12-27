@@ -3,7 +3,7 @@
 > **What It Does:** Changes the computer's auto-connect priority and auto-connect on/off of a saved network, when the user types the command.  
 > **Status:** Active (Linux); Experimental (Windows, not run on a real machine)  
 > **Private notes:** No  
-> **Last verified:** 2026-12-28, v0.11.0  
+> **Last verified:** 2026-12-28, v0.12.0  
 > **Verification command:** `scripts/live-priority-check.sh` (Linux with NetworkManager; prints `OK`)
 
 ## 1. Invariants (DO NOT)
@@ -38,4 +38,4 @@ Run the verification command; `go test ./internal/wifi -run Autoconnect` for the
 
 ## 7. Links
 - **Open tasks:** "Continuous Checks" in `docs/TODO.md`
-- **History:** PR #50
+- **History:** PR #50, #52
