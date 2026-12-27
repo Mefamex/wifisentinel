@@ -77,7 +77,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - Go 1.27+; CGO kapalı. 
 - **Linux:** NetworkManager (`nmcli`), `iw`, `rfkill`, `xdg-open`; root gerekmez. 
 - **Windows:** `netsh`, `ipconfig`, `route`; Win11 24H2+ konum izni; yönetici yalnız adaptör/radyo eylemleri. 
-- **macOS:** `networksetup`, `ipconfig`, `route`; macOS 14.4+ ağ adını gizleyebilir (`<redacted>`); program o durumda yalnızca uyarır, hiçbir şeyi değiştirmez. 
+- **macOS:** `networksetup`, `ipconfig`, `route`; macOS 14.4+ ağ adını gizleyebilir (`<redacted>`); program o durumda yalnızca uyarır: interneti denetlemez, hiçbir şeyi değiştirmez. 
 - Gizli bilgi repoya girmez. 
 - Başlatıcılar `.cmd`, `.command`, `.desktop`. 
 

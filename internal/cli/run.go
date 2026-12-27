@@ -438,6 +438,10 @@ func (a *App) cmdReconnect(ctx context.Context, args []string) int {
 
 	_ = adapter.Disconnect(ctx, device)
 	if err := sleepShort(ctx, time.Second); err != nil {
+		// On some systems disconnecting turns the radio off.
+		restore, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		_ = adapter.EnsureRadioOn(restore)
 		return ExitOK
 	}
 	if err := adapter.Connect(ctx, device, target, cfg.ConnectTimeout()); err != nil {

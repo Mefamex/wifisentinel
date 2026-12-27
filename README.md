@@ -86,7 +86,7 @@ The last line is live: it is rewritten on every check. The log files keep the fu
 - Go 1.27+; CGO disabled.
 - **Linux:** NetworkManager (`nmcli`); `iw`; `rfkill`; `xdg-open`. No root. 
 - **Windows:** `netsh`, `ipconfig`, `route`. Win11 24H2+ may need Location permission; elevated only for adapter/radio actions. 
-- **macOS:** `networksetup`, `ipconfig`, `route`. macOS 14.4+ can hide the network name (`<redacted>`); the program then only warns and changes nothing. 
+- **macOS:** `networksetup`, `ipconfig`, `route`. macOS 14.4+ can hide the network name (`<redacted>`); the program then only warns: it does not check the internet or change anything. 
 - No secrets in repo. 
 - Launchers: `.cmd`, `.command`, `.desktop`. 
 

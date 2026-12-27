@@ -7,10 +7,15 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
-type darwinAdapter struct{}
+type darwinAdapter struct {
+	// radioOff is set while the radio is off because Disconnect turned it off.
+	// A radio that the user turned off stays off.
+	radioOff atomic.Bool
+}
 
 func newPlatformAdapter() Adapter { return &darwinAdapter{} }
 
@@ -104,9 +109,13 @@ func (a *darwinAdapter) SetProfilePriority(ctx context.Context, ssid string, pri
 }
 
 func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {
-	// Disconnect turns the radio off on macOS, so turn it on first.
-	if err := a.ReconnectDevice(ctx, device); err != nil {
-		return err
+	if a.radioOff.Load() {
+		if err := a.ReconnectDevice(ctx, device); err != nil {
+			return err
+		}
+		if err := sleepCtx(ctx, 2*time.Second); err != nil { // the first scan
+			return err
+		}
 	}
 	if _, err := runCmdTimeout(ctx, timeout+5*time.Second, "networksetup", "-setairportnetwork", ofDevice("", device), ofSSID("", ssid)); err != nil {
 		return fmt.Errorf("connect to %q: %w", ssid, err)
@@ -128,6 +137,7 @@ func (a *darwinAdapter) Disconnect(ctx context.Context, device string) error {
 	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "off"); err != nil {
 		return fmt.Errorf("disconnect %s: %w", device, err)
 	}
+	a.radioOff.Store(true)
 	return nil
 }
 
@@ -135,6 +145,7 @@ func (a *darwinAdapter) ReconnectDevice(ctx context.Context, device string) erro
 	if _, err := runCmd(ctx, "networksetup", "-setairportpower", ofDevice("", device), "on"); err != nil {
 		return fmt.Errorf("enable radio %s: %w", device, err)
 	}
+	a.radioOff.Store(false)
 	return nil
 }
 
