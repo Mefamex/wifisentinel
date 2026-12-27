@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-27 08:40 +03:00] - macOS and Windows adapter fixes after real-system CI (PR #40, #41)
+- **Changes:** CI runs the real Windows/macOS commands; macOS "not associated" fallback, `priority set` disabled on macOS, radio restored after disconnect, Windows `netsh` interface argument.
+- **Verification:** `go test ./...` and CI 6/6 green; reviewed by a subagent and agy. Not verified on a real Mac or a Windows machine with Wi-Fi.
+
 ### [2026-12-27 03:00 +03:00] - v0.8.1 (waits count sleep, interrupted radio cycle, power-save profile)
 - **Changes:** cooldowns, slow retries and the hourly limit use the wall clock; limiter drops entries from the future; a radio cycle cut by stop is not reported as done; Linux does not rewrite a profile whose power save is already off.
 - **Verification:** `go test -race` of recover, flow, state and wifi, `go vet ./...` for three OSes, read-only cross reviews; `make verify` and 3-OS CI before the tag.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 01:45 +03:00] - Skip Wi-Fi recovery on DNS/VPN-only failures
 - **Changes:** merged PR #26 (`KindDNSOnly` + bounded raw TCP check to `1.1.1.1:443` / `8.8.8.8:443` on DNS failure (IPv6 targets added in `d4fb61b`); `state.Machine.onDNSOnly` stays in `L7Degraded`, logs a warning, and emits no Wi-Fi recovery or failover actions). Combined with PR #24 (`HasIP()` / IPv6-only support) and PR #22 (`onNoIP` failover).
 - **Verification:** `make verify` exit 0 (after merging #25, #27, and #26).
-
-### [2026-12-24 01:32 +03:00] - Failover when the network gives no IP address
-- **Changes:** merged PR #22 (`onNoIP` and `waitPortalNoIP` trigger failover to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts on normal networks, or after a failed DHCP renewal on portal-marked networks when `portal_failover_enabled` is on); aligned `"no IPv4"` messages to `"no IP"` for consistency with PR #24 (`HasIP()` / IPv6-only support).
-- **Verification:** `make verify` exit 0 (`gofmt`, `go vet`, `check-leaks`, `go test -race -count=1 ./...`, 6-platform cross-build, `gitleaks`, `scripts/check.sh` 34 PASS / 0 FAIL).

@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-### Fixed
+(nothing yet)
+
+## 2026-12-27 | v0.8.2 | macOS and Windows adapter fixes
 
 - macOS 14.4+/15: a connected Wi-Fi link is no longer taken for a disconnected one when `networksetup` says "not associated" (not verified on a real Mac).
 - macOS: `priority set` no longer removes the saved network and then fails to add it back; it now says it is not supported.
