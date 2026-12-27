@@ -8,7 +8,7 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-27                                                                      |
+| **Güncel**   | 2026-12-28                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |
@@ -106,6 +106,8 @@ make dist
 ```
 
 `make install` depo içine `./config.yaml` de yazar; program onu okumaz. Kendi dosyası `wifisentinel settings init` ile oluşturulur (ya da `WIFISENTINEL_CONFIG` verilir).
+
+Elle: `CGO_ENABLED=0 go build -trimpath ./cmd/wifisentinel/`, `wifisentinel help`.
 
 ---
 
@@ -213,7 +215,7 @@ Tam yapı: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 - [`docs/`](./docs/) - Çalışma belgeleri (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
 - [`internal/`](./internal/) - Çekirdek paketler (`cli`, `config`, `contract`, `flow`, `i18n`, `probe`, `diag`, `state`, `recover`, `selftest`, `supervisor`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
 - [`launchers/`](./launchers/) - Platform başlatıcıları (Windows `.cmd`, macOS `.command`, Linux `.desktop` ve `.sh`).
-- [`scripts/`](./scripts/) - Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`).
+- [`scripts/`](./scripts/) - Bakım ve hijyen betikleri (`check.sh`, `check-leaks.sh`, `live-priority-check.sh`).
 - [`tools/build/`](./tools/build/) - Derleme yardımcı betikleri.
 - [`go.mod`](./go.mod) - Go modül tanımı.
 - [`go.sum`](./go.sum) - Go modül bağımlılık doğrulama özetleri.

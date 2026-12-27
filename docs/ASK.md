@@ -30,4 +30,4 @@ All answered questions and agent decisions (`S1`-`S10`, `V1`-`V12`, `Naming E3`-
 - **chosen-network (2026-12-23):** with `ssid` set, a network the user joined is kept → [`docs/ASKED/chosen-network.md`](./ASKED/chosen-network.md)
 - **dns-failure (2026-12-23):** broken DNS with working Wi-Fi: log only, do not touch the Wi-Fi; implemented (PR #26) → [`docs/ASKED/dns-failure.md`](./ASKED/dns-failure.md)
 - **failover, logs, reconnect timing (2026-12-12):** current behaviour in `docs/features/failover.md`, `logging.md`, `recovery-ladder.md`
-- **update-check:** check-only today; `J1 update` revised 2026-12-24 for SHA-256 + built-in `self-test` auto-update (`docs/ASKED/agent-decisions-review.md`, `docs/NOTES.md`)
+- **update-check:** official release builds install a new release by themselves after 72 h (`auto_update_enabled`); other builds are check-only → `docs/features/update.md`, `docs/ASKED/agent-decisions-review.md`.

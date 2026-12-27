@@ -38,7 +38,7 @@
     - windows/wifisentinel.cmd
     - darwin/wifisentinel.command
     - linux/wifisentinel-launcher.sh + wifisentinel.desktop
-- scripts/               # check.sh, check-leaks.sh
+- scripts/               # check.sh, check-leaks.sh, live-priority-check.sh
 - tools/build/           # cross-platform release builder
 ```
 
@@ -75,6 +75,7 @@
 - internal/state/persist.go          # atomic snapshot + restore
 - internal/wifi/adapter_linux.go     # NetworkManager (nmcli) + iw + rfkill
 - internal/wifi/adapter_windows.go   # netsh wlan + ipconfig + location check
+- internal/wifi/windows_profiles.go  # netsh profile export, order, auto-connect (build-tag-free)
 - internal/wifi/windows_parse.go     # Windows netsh output parsers (build-tag-free)
 - internal/wifi/adapter_darwin.go    # networksetup + ipconfig + reduced mode
 - internal/wifi/darwin_parse.go      # macOS output parsers

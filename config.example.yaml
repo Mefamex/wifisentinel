@@ -131,8 +131,9 @@ portal_grace_sec: 75
 
 # Optional command whose output is queried during portal grace.
 # Example: gsbwifi-alive status --json
-# Recognized statuses: login_in_progress, portal_login_needed (extend grace),
-# captcha_required, login_failed (stop waiting).
+# Recognized JSON state field values: login_in_progress, portal_login_needed
+# (extend grace), captcha_required, login_failed (stop waiting), connected
+# (re-probe now), disconnected (unknown).
 # Env: WIFISENTINEL_PORTAL_HELPER_STATUS_CMD
 portal_helper_status_cmd: ""
 
