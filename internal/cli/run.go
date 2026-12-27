@@ -529,6 +529,25 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 		a.printf("%s", a.t("cli.priority.system_ok", logx.SafeSSID(rest[0]), value))
 		return ExitOK
 
+	case "autoconnect":
+		// Changes the computer, like "system".
+		if len(rest) != 2 || rest[0] == "" || (rest[1] != "on" && rest[1] != "off") {
+			return a.usageError("%s", a.t("cli.priority.autoconnect_usage"))
+		}
+		on := rest[1] == "on"
+		if err := adapter.SetProfileAutoconnect(ctx, rest[0], on); err != nil {
+			if !errors.Is(err, wifi.ErrProfileNotFound) {
+				a.printf("%s", a.t("cli.priority.set_hint"))
+			}
+			return a.failf(ExitError, "%s", a.t("cli.priority.autoconnect_err", err))
+		}
+		a.printf("%s", a.t("cli.priority.autoconnect_"+rest[1], logx.SafeSSID(rest[0])))
+		same := func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), rest[0]) }
+		if !on && (same(cfg.SSID) || slices.ContainsFunc(cfg.Priority, same)) {
+			a.printf("%s", a.t("cli.priority.autoconnect_still_used"))
+		}
+		return ExitOK
+
 	default:
 		return a.usageError("%s", a.t("cli.priority.unknown_sub", sub))
 	}

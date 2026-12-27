@@ -60,7 +60,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - DNS-only atlama: DNS başarısız olup doğrudan IP erişimi (`1.1.1.1:443`, `8.8.8.8:443`, `[2606:4700:4700::1111]:443`, `[2001:4860:4860::8888]:443`) çalışıyorsa DNS/VPN uyarısı yazar, Wi-Fi kurtarma ve failover çalıştırmaz. 
 - Senin seçimin önce gelir: kendin bağlandığın ağda kalınır, `ssid` ayarlı olsa bile. `ssid` ağına yalnız üst üste `offline_limit` başarısız kontrolden sonra ve o ağ menzildeyse dönülür; giriş sayfalı ağdan onun için hiç ayrılmaz. 
 - `failback`: yalnız programın geçtiği yedek ağdan `ssid` ağına, boşsa ayrıldığı ağa geri döner; o ağ tekrar bozuldukça daha uzun bekler; `failback_stable_polls`, `failback_min_sec`. 
-- **Öncelik:** WiFi Sentinel kendi ağ sırasını tutar (`priority set <ssid> 1` = ilk tercih, `priority remove`); bilgisayarın ağ ayarlarını değiştirmez. Bunu yalnızca `priority system <ssid> <değer>` yapar (Linux).
+- **Öncelik:** WiFi Sentinel kendi ağ sırasını tutar (`priority set <ssid> 1` = ilk tercih, `priority remove`); bilgisayarın ağ ayarlarını değiştirmez. Bunu yalnızca `priority system <ssid> <değer>` ve `priority autoconnect <ssid> on|off` yapar (Linux).
 - Linux / Windows / macOS (Linux doğrulanmış; diğerleri deneysel). 
 - `env > YAML > varsayılan`; `WIFISENTINEL_*`; `settings show`, `settings set key value`, `settings set key=value`, `settings preset`, `settings init`, `settings keys`. 
 - Hazır ayarlar `home`,`office`,`travel`,`aggressive`,`minimal`. 
@@ -163,6 +163,7 @@ wifisentinel priority list [--json]
 wifisentinel priority set <ssid> <sıra>
 wifisentinel priority remove <ssid>
 wifisentinel priority system <ssid> <değer>
+wifisentinel priority autoconnect <ssid> on|off
 wifisentinel settings show [--json] [--defaults]
 wifisentinel settings set <key> <value> | key=value
 wifisentinel settings preset [name|list]

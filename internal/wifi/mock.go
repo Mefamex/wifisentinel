@@ -119,6 +119,11 @@ func (m *MockAdapter) SetProfilePriority(_ context.Context, ssid string, priorit
 	return m.PriorityErr
 }
 
+func (m *MockAdapter) SetProfileAutoconnect(_ context.Context, ssid string, on bool) error {
+	m.record(fmt.Sprintf("autoconnect:%s=%t", ssid, on))
+	return m.PriorityErr
+}
+
 func (m *MockAdapter) Connect(_ context.Context, _, ssid string, _ time.Duration) error {
 	m.record("connect:" + ssid)
 	if m.ConnectErr != nil {

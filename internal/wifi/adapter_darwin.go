@@ -108,6 +108,11 @@ func (a *darwinAdapter) SetProfilePriority(ctx context.Context, ssid string, pri
 	return fmt.Errorf("%w: macOS cannot reorder a saved network without removing it", ErrNotSupported)
 }
 
+// SetProfileAutoconnect is not offered: networksetup has no such setting.
+func (a *darwinAdapter) SetProfileAutoconnect(context.Context, string, bool) error {
+	return fmt.Errorf("%w: auto-connect is changed on Linux only", ErrNotSupported)
+}
+
 func (a *darwinAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {
 	if a.radioOff.Load() {
 		if err := a.ReconnectDevice(ctx, device); err != nil {

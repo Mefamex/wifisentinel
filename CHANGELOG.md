@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-(nothing yet)
+- **New command:** `priority autoconnect <ssid> on|off` changes the computer's auto-connect setting of a saved network (Linux). It runs only when you type it.
 
 ## 2026-12-27 | v0.10.1 | settings keep environment values out of the file
 

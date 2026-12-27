@@ -122,6 +122,12 @@ func (a *windowsAdapter) SetProfilePriority(ctx context.Context, ssid string, pr
 	return fmt.Errorf("%w: profile priority is not exposed by netsh", ErrNotSupported)
 }
 
+// SetProfileAutoconnect is not offered: netsh profiles are not read back for
+// this setting, so the change could not be shown or verified.
+func (a *windowsAdapter) SetProfileAutoconnect(context.Context, string, bool) error {
+	return fmt.Errorf("%w: auto-connect is changed on Linux only", ErrNotSupported)
+}
+
 func (a *windowsAdapter) Connect(ctx context.Context, device, ssid string, timeout time.Duration) error {
 	iface := device
 	if iface == "" {

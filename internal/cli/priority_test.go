@@ -33,3 +33,17 @@ func TestPrioritySetAndRemoveEditOwnConfig(t *testing.T) {
 		t.Errorf("position 0: code=%d, want ExitUsage", code)
 	}
 }
+
+// A wrong value must not reach the computer.
+func TestPriorityAutoconnectUsage(t *testing.T) {
+	isolateEnv(t)
+	for _, args := range [][]string{
+		{"priority", "autoconnect", "Test Net"},
+		{"priority", "autoconnect", "Test Net", "yes"},
+		{"priority", "autoconnect", "", "off"},
+	} {
+		if code, _, _ := run(args...); code != ExitUsage {
+			t.Errorf("%v: code=%d, want ExitUsage", args, code)
+		}
+	}
+}

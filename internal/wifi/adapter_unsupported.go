@@ -32,6 +32,10 @@ func (a *unsupportedAdapter) SetProfilePriority(context.Context, string, int) er
 	return ErrNotSupported
 }
 
+func (a *unsupportedAdapter) SetProfileAutoconnect(context.Context, string, bool) error {
+	return ErrNotSupported
+}
+
 func (a *unsupportedAdapter) Connect(context.Context, string, string, time.Duration) error {
 	return ErrNotSupported
 }
