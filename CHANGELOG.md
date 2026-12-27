@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+(nothing yet)
+
+## 2026-12-28 | v0.11.0 | change auto-connect of a saved network
+
 - **New command:** `priority autoconnect <ssid> on|off` changes the computer's auto-connect setting of a saved network (Linux). It runs only when you type it.
 - **Fixed:** `priority list` reads saved networks correctly when two of them have the same connection name (Linux).
 

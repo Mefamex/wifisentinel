@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-28 00:30 +03:00] - Auto-connect on request (PR #50)
+- **Changes:** `priority autoconnect <ssid> on|off` (Linux); saved networks are read by UUID; `scripts/live-priority-check.sh` checks both computer settings before a release.
+- **Verification:** `go test ./...`, CI 6/6, live check OK on a temporary profile; reviewed by a subagent and OpenCode.
+
 ### [2026-12-27 18:06 +03:00] - Markdown audit and feature records
 - **Changes:** outdated README, feature and example-config statements fixed; five new records in `docs/features/`; continuous checks in `TODO.md`; a test keeps `config.example.yaml` complete.
 - **Verification:** `go test ./...`; audit by a subagent, cross-check by a second subagent and agy.
@@ -71,6 +75,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 - **Changes:** canonical setting renamed to `max_recovery_attempts` (`WIFISENTINEL_MAX_RECOVERY_ATTEMPTS`) across `internal/config`, `internal/cli`, `config.example.yaml`, `plugin.yaml`, and docs (`docs/ASK.md` V8). Legacy `max_retries` (`WIFISENTINEL_MAX_RETRIES`) remains supported as an alias in YAML, env, and `settings set`; when both are provided, `max_recovery_attempts` wins. `settings keys` and `settings show` display only the canonical name, and `settings set max_retries <n>` writes `max_recovery_attempts: <n>`.
 - **Verification:** `go test -race -count=1 ./internal/config ./internal/cli ./internal/state ./internal/flow && go vet ./...` exit 0; `bash scripts/check.sh` 34 PASS / 0 FAIL.
 
-### [2026-12-24 03:14 +03:00] - Local GoReleaser verification (`v2.20.7`)
-- **Changes:** installed `goreleaser v2.20.7` locally (`go install github.com/goreleaser/goreleaser/v2@latest`), validated `.goreleaser.yaml`, ran snapshot build (6 platform archives + `checksums.txt`), and cleaned `dist/` with `make clean`.
-- **Verification:** `goreleaser check` exit 0 (0 errors / 0 warnings); `goreleaser release --snapshot --clean` exit 0 (2s).
