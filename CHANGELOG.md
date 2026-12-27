@@ -14,7 +14,13 @@
 
 ## Unreleased
 
-(nothing yet)
+### Fixed
+
+- macOS 14.4+/15: a connected Wi-Fi link is no longer taken for a disconnected one when `networksetup` says "not associated" (not verified on a real Mac).
+- macOS: `priority set` no longer removes the saved network and then fails to add it back; it now says it is not supported.
+- macOS: the disconnect-and-reconnect recovery step turns the radio on again before connecting.
+- Windows: restoring the radio now names the interface in `netsh wlan set autoconfig`.
+- `help` lists `open export`; the Turkish README no longer says the program is English only.
 
 ## 2026-12-27 | v0.8.1 | recovery after sleep, fewer profile writes on Linux
 

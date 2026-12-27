@@ -35,7 +35,7 @@ var commands = []commandHelp{
 	{name: "priority", summaryKey: "cli.cmd.priority", usage: "wifisentinel priority list [--json] | priority set <ssid> <rank>", example: []string{"wifisentinel priority list", `wifisentinel priority set "MyWiFi" 1`}, groupKey: "cli.help.group.settings"},
 	{name: "settings", summaryKey: "cli.cmd.settings", usage: "wifisentinel settings show [--json] [--defaults] | settings set <key> <value> | settings set key=value | settings preset [name] | settings init [--force] | settings keys [--json]", example: []string{"wifisentinel settings show", "wifisentinel settings set interval_sec 30", "wifisentinel settings preset travel"}, groupKey: "cli.help.group.settings"},
 	{name: "logs", summaryKey: "cli.cmd.logs", usage: "wifisentinel logs [--tail N] [--detail] [--json] | logs export [--level standard|strict] [--yes] [--out path]", example: []string{"wifisentinel logs", "wifisentinel logs --detail", "wifisentinel logs export --level strict --yes"}, groupKey: "cli.help.group.diag"},
-	{name: "open", summaryKey: "cli.cmd.open", usage: "wifisentinel open [config|logs|state]", example: []string{"wifisentinel open logs"}, groupKey: "cli.help.group.everyday"},
+	{name: "open", summaryKey: "cli.cmd.open", usage: "wifisentinel open [config|logs|state|export]", example: []string{"wifisentinel open logs"}, groupKey: "cli.help.group.everyday"},
 	// Integration JSON
 	{name: "paths", summaryKey: "cli.cmd.paths", usage: "wifisentinel paths [--json]", example: []string{"wifisentinel paths --json"}, groupKey: "cli.help.group.json"},
 	{name: "version", summaryKey: "cli.cmd.version", usage: "wifisentinel version [--json] [--check]", example: []string{"wifisentinel version"}, groupKey: "cli.help.group.json"},

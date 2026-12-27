@@ -95,3 +95,27 @@ func parseDarwinPreferredNetworks(out string) []string {
 	}
 	return names
 }
+
+// parseDarwinSummary completes a "not associated" answer of networksetup with
+// `ipconfig getsummary`. From macOS 14.4 and 15 on, networksetup can say so
+// while Wi-Fi is connected; acting on it would tear down a working link. An
+// active Wi-Fi link is connected, and PermissionDenied when macOS hides the
+// name.
+func parseDarwinSummary(out string, status *LinkStatus) {
+	values := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if key, val, ok := strings.Cut(strings.TrimSpace(line), " : "); ok {
+			values[key] = strings.TrimSpace(val)
+		}
+	}
+	ssid, named := values["SSID"]
+	if !strings.EqualFold(values["LinkStatusActive"], "TRUE") || (!named && !strings.EqualFold(values["InterfaceType"], "WiFi")) {
+		return
+	}
+	if ssid == "" || strings.Contains(strings.ToLower(ssid), "<redacted>") {
+		status.PermissionDenied = true
+		return
+	}
+	status.SSID = ssid
+	status.Connected = true
+}

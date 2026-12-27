@@ -28,7 +28,7 @@
    status --json, paths --json
 ```
 
-**Terminalde** (`wifisentinel run`, program dili şimdilik İngilizce):
+**Terminalde** (`wifisentinel run`):
 
 ```text
 WiFi Sentinel 0.8.1 - checking every 15 s - Ctrl+C to stop
@@ -77,7 +77,7 @@ En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı l
 - Go 1.27+; CGO kapalı. 
 - **Linux:** NetworkManager (`nmcli`), `iw`, `rfkill`, `xdg-open`; root gerekmez. 
 - **Windows:** `netsh`, `ipconfig`, `route`; Win11 24H2+ konum izni; yönetici yalnız adaptör/radyo eylemleri. 
-- **macOS:** `networksetup`, `ipconfig`, `route`; macOS 14+ `<redacted>` + konum izni + imzalı app; düşük `L3/L7` modu. 
+- **macOS:** `networksetup`, `ipconfig`, `route`; macOS 14.4+ ağ adını gizleyebilir (`<redacted>`); program o durumda yalnızca uyarır: interneti denetlemez, hiçbir şeyi değiştirmez. 
 - Gizli bilgi repoya girmez. 
 - Başlatıcılar `.cmd`, `.command`, `.desktop`. 
 
@@ -174,7 +174,7 @@ wifisentinel update [--json] [--apply]
 
 **Yardım:** Her komuttan sonra `--help`, `-h` veya `help` yalnız yardımı gösterir, komutu çalıştırmaz. Bilinmeyen seçenek reddedilir (çıkış `2`). `wifisentinel settings` = `settings show`. 
 
-**Argümansız:** salt okunur; `run`; çift tıklamada `Press Enter to close` bekler (program dili şimdilik İngilizce). 
+**Argümansız:** salt okunur; `run`; çift tıklamada `Press Enter to close` bekler. 
 
 **Çıkış kodları:** `0` tamam; `1` çalışma hatası; `2` hatalı kullanım; `3` Wi-Fi ve hedef yok; `4` zaten çalışıyor; `5` izin yok; `6` `stop` durduracak bir şey bulamadı. 
 
