@@ -42,6 +42,7 @@
 - [ ] `docs/features/`: every user-facing feature has a record, updated in the same commit as the behaviour; refresh "Last verified" after running its command.
 - [ ] `config.example.yaml`, `internal/config/template.go`, `settings keys` and `plugin.yaml` list the same settings; every `plugin.yaml` `config_schema` key and default matches them (it is a subset).
 - [ ] Computer settings change only when the user asks; list new ones in `docs/NOTES.md`.
+- [ ] Before each release, on Linux: `scripts/live-priority-check.sh <new binary>` prints OK (`priority system` and `priority autoconnect` really change the computer; temporary profile, removed afterwards).
 - [ ] Real logs next to the NetworkManager journal: wrong causes, noise, unexpected actions.
 - [ ] No names, secrets or local paths in tracked files, releases and support bundles.
 - [ ] CI and releases: workflows green, no open PR or issue left unanswered, dependencies and Go version current.
