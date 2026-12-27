@@ -16,6 +16,7 @@ type Machine struct {
 	state           State
 	portalUntil     time.Time
 	portalExtended  int
+	loginHolds      int // checks a running login has delayed a switch
 	lastSSID        string
 	connectedAt     time.Time
 	linkLostAt      time.Time // first reading without a link; zero = connected
@@ -157,6 +158,7 @@ func (m *Machine) observe(obs Observation) Decision {
 		if m.cfg.PortalGraceSec > 0 {
 			m.portalUntil = at.Add(m.cfg.PortalGrace())
 			m.portalExtended = 0
+			m.loginHolds = 0
 		}
 	}
 
@@ -197,6 +199,7 @@ func (m *Machine) onHealthy(obs Observation, at time.Time, current string, conne
 	m.consecutiveOK++
 	m.portalUntil = time.Time{}
 	m.portalExtended = 0
+	m.loginHolds = 0
 	if ssid := current; ssid != "" {
 		m.slowRetryMul[ssid] = 0
 		m.clearCooldown(ssid)

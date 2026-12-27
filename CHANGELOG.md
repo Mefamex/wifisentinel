@@ -14,7 +14,9 @@
 
 ## Unreleased
 
-(nothing yet)
+### Fixed
+
+- A blocked login page is no longer left for a backup network while the portal helper reports a login in progress (at most 8 checks).
 
 ## 2026-12-27 | v0.8.2 | macOS and Windows adapter fixes
 
