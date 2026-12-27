@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-27 03:00 +03:00] - v0.8.1 (waits count sleep, interrupted radio cycle, power-save profile)
+- **Changes:** cooldowns, slow retries and the hourly limit use the wall clock; limiter drops entries from the future; a radio cycle cut by stop is not reported as done; Linux does not rewrite a profile whose power save is already off.
+- **Verification:** `go test -race` of recover, flow, state and wifi, `go vet ./...` for three OSes, read-only cross reviews; `make verify` and 3-OS CI before the tag.
+
 ### [2026-12-27 01:50 +03:00] - v0.8.0 (stop command, stale status, update re-check, panel JSON)
 - **Changes:** added `wifisentinel stop` (cooperative, follows an update handoff), labelled old data in `status`, re-check of a waiting release when its 72h end (wall clock), `settings keys --json`, masked `logs --json`, install date in `update`.
 - **Verification:** `go test -race` of the changed packages, `GOOS=windows|darwin go vet ./...`, two read-only cross reviews; `make verify` and 3-OS CI via the `release/v0.8.0` PR before the tag.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 01:32 +03:00] - Failover when the network gives no IP address
 - **Changes:** merged PR #22 (`onNoIP` and `waitPortalNoIP` trigger failover to a backup after `offline_limit` DHCP renewals and `max_retries` reconnect attempts on normal networks, or after a failed DHCP renewal on portal-marked networks when `portal_failover_enabled` is on); aligned `"no IPv4"` messages to `"no IP"` for consistency with PR #24 (`HasIP()` / IPv6-only support).
 - **Verification:** `make verify` exit 0 (`gofmt`, `go vet`, `check-leaks`, `go test -race -count=1 ./...`, 6-platform cross-build, `gitleaks`, `scripts/check.sh` 34 PASS / 0 FAIL).
-
-### [2026-12-23 21:48 +03:00] - A cut-off check page is not a login page
-- **Changes:** when `success.txt` or `connecttest.txt` breaks off and the received part has no login word, the check is `dead` (`rule=cut_off`), so recovery no longer waits for a login (`internal/probe/l7.go`).
-- **Verification:** `go test ./internal/probe -run 'CutOff|Portal' -count=1` (failed before the fix).
