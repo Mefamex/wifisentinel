@@ -12,6 +12,8 @@
 - A failure of DNS alone is not a dead connection.
 
 ## 2. How It Works
+`wifisentinel doctor` checks the config file and its permissions, the OS tools, the network, the single instance and (Windows) elevation. It exits 1 if a check fails and changes nothing.
+
 1. L2: the adapter reports connected / disconnected / no device / permission denied.
 2. L3: an IPv4 or global IPv6 address.
 3. DNS: the host of the probe URLs is resolved. If it fails, four public addresses (IPv4 and IPv6, TCP 443) are tried: reachable means `dns_only`, otherwise `dns_dead`.

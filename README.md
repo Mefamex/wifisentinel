@@ -8,7 +8,7 @@
 | **Website**  | [https://mefamex.com](https://mefamex.com)                                      |
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
-| **Updated**  | 2026-12-27                                                                      |
+| **Updated**  | 2026-12-28                                                                      |
 | **Stack**    | Go 1.27+; CGO_ENABLED=0 single binary                                           |
 | **Platform** | Linux (verified); Windows, macOS (experimental); amd64 + arm64                  |
 | **Status**   | Early development (v0.x); see [CHANGELOG](./CHANGELOG.md)                        |
@@ -227,7 +227,7 @@ Full layout: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md).
 - [`docs/`](./docs/) - Working documents (`TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `ASK`, `ASKED`, `features`, `standards`).
 - [`internal/`](./internal/) - Core packages (`cli`, `config`, `contract`, `flow`, `i18n`, `probe`, `diag`, `state`, `recover`, `selftest`, `supervisor`, `wifi`, `logx`, `lockfile`, `open`, `update`, `buildinfo`).
 - [`launchers/`](./launchers/) - Platform launchers (Windows `.cmd`, macOS `.command`, Linux `.desktop` and `.sh`).
-- [`scripts/`](./scripts/) - Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`).
+- [`scripts/`](./scripts/) - Maintenance and hygiene scripts (`check.sh`, `check-leaks.sh`, `live-priority-check.sh`).
 - [`tools/build/`](./tools/build/) - Build helper scripts.
 - [`go.mod`](./go.mod) - Go module definition.
 - [`go.sum`](./go.sum) - Go module dependency checksums.
