@@ -18,6 +18,9 @@
 ## Lost link
 The first 10 seconds belong to the user and the operating system (state `disconnected`, no action). The wait starts again after the computer sleeps. `wifisentinel once` does not wait. After that the connection ladder starts. A network that works again loses its cooldown at once.
 
+## Manual reconnect
+`wifisentinel reconnect` disconnects and reconnects `ssid`, or the current network; it exits 3 if there is no target.
+
 ## Connection ladder
 Evaluated in order (`internal/state/ladder.go`):
 1. `connect` (`fails == 1`)
