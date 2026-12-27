@@ -7,11 +7,11 @@
 > **Verification command:** `go test ./internal/state/ -run 'Portal|NoIP' -count=1`
 
 ## 1. Invariants (DO NOT)
-- Never `disconnect`, `connect`, `reconnect_device`, `cycle_radio` on a portal-marked network.
+- Never `disconnect`, `connect`, `reconnect_device`, `cycle_radio` while connected to a portal-marked network (a lost link is reconnected as usual).
 - At most one `renew_dhcp` per cooldown period on a portal-marked network.
 - Never leave a portal-marked network for `ssid` ([decision](../ASKED/chosen-network.md)).
 - Never run recovery during `portal_grace`.
-- Portal-marked = a login page was seen (remembered 24h) or the network is in `portal_ssids`. Helper states only extend or end the grace wait.
+- Portal-marked = a login page was seen (remembered 24h) or the network is in `portal_ssids`. Helper states do not mark a network: they extend or end the grace wait, and `login_in_progress` delays leaving a blocked portal.
 
 ## 2. How It Works
 1. Newly associated network or L7 `portal` → `portal_grace` + `portalUntil`.

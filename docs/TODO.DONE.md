@@ -14,7 +14,7 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
-### [2026-12-27 18:10 +03:00] - Markdown audit and feature records
+### [2026-12-27 18:06 +03:00] - Markdown audit and feature records
 - **Changes:** outdated README, feature and example-config statements fixed; five new records in `docs/features/`; continuous checks in `TODO.md`; a test keeps `config.example.yaml` complete.
 - **Verification:** `go test ./...`; audit by a subagent, cross-check by a second subagent and agy.
 

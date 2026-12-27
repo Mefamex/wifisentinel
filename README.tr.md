@@ -43,7 +43,7 @@ WiFi Sentinel 0.10.0 - checking every 15 s - Ctrl+C to stop
 
 En alttaki satır canlıdır, her kontrolde yenilenir. Ayrıntıların tamamı log dosyalarındadır.
 
-**Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
+**Captive portal:** yeni veya portal ağlarında yıkıcı eylemler durur. Bağlıyken portal işaretli ağa cooldown başına en çok bir `renew_dhcp`; asla `connect`, `disconnect_connect`, `reconnect_device`, `cycle_radio`. `portal_helper_status_cmd` (argv, kabuk yok) JSON `state`: `login_in_progress`, `portal_login_needed`, `captcha_required`, `login_failed`, `connected`, `disconnected`.
 
 **Güvenlik:** per-SSID `cooldown`, üstel geri çekilme, `max_recovery_attempts` (eski ad `max_retries`), `max_actions_per_hour`, `max_radio_cycles_per_hour`, `slow_retry_sec`, `portal_grace_sec`. `modprobe -r`, `reboot`, otomatik `rfkill unblock`, otomatik BSSID roaming, portal şifresi, rastgele MAC, ölçülü/hariç failover **yok**.
 

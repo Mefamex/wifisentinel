@@ -40,7 +40,7 @@
 
 - [ ] All tracked `*.md` against the code: commands, flags, settings, defaults, version, dates, links; README EN and TR say the same. Cross-check with a subagent.
 - [ ] `docs/features/`: every user-facing feature has a record, updated in the same commit as the behaviour; refresh "Last verified" after running its command.
-- [ ] `config.example.yaml`, `internal/config/template.go`, `settings keys` and `plugin.yaml` list the same settings.
+- [ ] `config.example.yaml`, `internal/config/template.go`, `settings keys` and `plugin.yaml` list the same settings; every `plugin.yaml` `config_schema` key and default matches them (it is a subset).
 - [ ] Computer settings change only when the user asks; list new ones in `docs/NOTES.md`.
 - [ ] Real logs next to the NetworkManager journal: wrong causes, noise, unexpected actions.
 - [ ] No names, secrets or local paths in tracked files, releases and support bundles.

@@ -136,9 +136,9 @@ portal_grace_sec: 75
 # Env: WIFISENTINEL_PORTAL_HELPER_STATUS_CMD
 portal_helper_status_cmd: ""
 
-# Networks known to require a portal login; on these networks WiFi Sentinel
-# never runs disconnect/connect/cycle_radio/radio cycling - at most one
-# renew_dhcp per cooldown. Env: WIFISENTINEL_PORTAL_SSIDS (comma separated)
+# Networks known to require a portal login; while connected to one, WiFi
+# Sentinel never disconnects, reconnects or cycles the radio - at most one
+# renew_dhcp per cooldown (a lost link is reconnected as usual). Env: WIFISENTINEL_PORTAL_SSIDS (comma separated)
 portal_ssids: []
 
 # --- 7. FAILOVER AND PRIORITY ---

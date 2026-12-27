@@ -15,7 +15,7 @@
 1. L2: the adapter reports connected / disconnected / no device / permission denied.
 2. L3: an IPv4 or global IPv6 address.
 3. DNS: the host of the probe URLs is resolved. If it fails, four public addresses (IPv4 and IPv6, TCP 443) are tried: reachable means `dns_only`, otherwise `dns_dead`.
-4. HTTP: probe URLs are tried in order until one answers `ok` or `portal`; redirects are not followed. `generate_204` must return 204; an unexpected answer is a login page (`portal`).
+4. HTTP: probe URLs are tried in order until one answers `ok` or `portal`; redirects are not followed. A redirect, 401/407/511 or unexpected 200/204 content is a login page (`portal`); other 4xx/5xx answers and a cut-off check page are `dead`. `generate_204` expects 204 and also accepts other empty 2xx answers.
 5. Separately, `keepalive_sec > 0` sends a small request while healthy.
 
 ## 3. Settings

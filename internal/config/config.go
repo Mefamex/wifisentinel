@@ -163,6 +163,18 @@ func LoadFile(path string) (Config, string, error) {
 	return loadFile(path, ApplyEnv)
 }
 
+// LoadStored is Load without the environment overrides: what a command that
+// edits the file must start from.
+func LoadStored() (Config, string, error) {
+	path, err := DefaultPath()
+	if err != nil {
+		return Default(), "", err
+	}
+	return loadFile(path, noEnv)
+}
+
+func noEnv(*Config) error { return nil }
+
 // loadFile reads path over the defaults; env adds the environment overrides,
 // which an edit of the file must not write back into it.
 func loadFile(path string, env func(*Config) error) (Config, string, error) {
