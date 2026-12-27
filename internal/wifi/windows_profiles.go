@@ -144,10 +144,11 @@ func setNetshOrder(ctx context.Context, run netshRunner, ssid, iface string, pos
 	if err != nil {
 		return err
 	}
-	// Every profile of the network, together, from the asked place on.
-	for i, name := range names {
-		if out, err := run(ctx, "wlan", "set", "profileorder", ofProfile("name=", name), ofDevice("interface=", iface), "priority="+strconv.Itoa(position+i)); err != nil {
-			return fmt.Errorf("set position of %q: %w: %s", ssid, err, tailLine(out))
+	// Every profile of the network, together: inserting each at the same place,
+	// last one first, never asks for a place past the end.
+	for i := len(names) - 1; i >= 0; i-- {
+		if out, err := run(ctx, "wlan", "set", "profileorder", ofProfile("name=", names[i]), ofDevice("interface=", iface), "priority="+strconv.Itoa(position)); err != nil {
+			return fmt.Errorf("set position of %q (%d of %d saved profiles moved): %w: %s", ssid, len(names)-1-i, len(names), err, tailLine(out))
 		}
 	}
 	return nil
