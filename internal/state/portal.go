@@ -64,6 +64,11 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 
 	if m.state == PortalBlocked {
 		if m.mayLeavePortal(obs, current) {
+			// Switching now would cut off a login that is running.
+			if obs.Helper == HelperLoginInProgress && m.loginHolds < maxLoginHolds {
+				m.loginHolds++
+				return m.decide(PortalBlocked, "info", "waiting for portal login", m.cfg.Interval(), ""), true
+			}
 			return m.failover(obs.Candidate.SSID, ssid, at, 0, "portal still blocked; trying backup network", "captive portal blocked"), true
 		}
 		return m.decide(PortalBlocked, "warn", "captive portal requires manual login; automatic recovery is paused", m.cooldownWait(), ""), true
@@ -75,6 +80,7 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 		if !at.Before(m.portalUntil) {
 			m.portalUntil = at.Add(m.cfg.PortalGrace())
 			m.portalExtended = 0
+			m.loginHolds = 0
 		}
 		m.state = PortalGrace
 		return m.decide(PortalGrace, "info", "captive portal detected; waiting for login", m.cfg.Interval(), ""), true
@@ -109,6 +115,10 @@ func (m *Machine) onPortal(obs Observation, at time.Time, current string) (Decis
 	m.state = PortalBlocked
 	return m.decide(PortalBlocked, "warn", "portal grace expired; network blocked for one cooldown period", m.cooldownWait(), "portal_blocked"), true
 }
+
+// maxLoginHolds bounds how many checks a running login can delay leaving a
+// blocked portal, so that a stuck helper cannot hold the network forever.
+const maxLoginHolds = 8
 
 // waitPortalNoIP handles a portal-marked network that gave no IP address.
 // Without an address the user cannot log in either, so keep asking for one:
