@@ -18,6 +18,7 @@
 ---
 
 ## 2. How It Works
+- `wifisentinel logs` shows the newest lines; `--tail N` sets how many; `--json` returns a JSON array with network names and addresses always masked.
 - `internal/flow/decisionlog.go` logs each state decision. Warnings and recovery steps carry the evidence: `reason`, `l2`, `l3`, `l7`, `l7_detail`, `rssi_dbm`.
 - An unchanged decision without an action is shown once, then again every 10 minutes with `repeated=N`; repeats in between are `debug`.
 - Each recovery step ends with `recovery action done` or `recovery action failed`, with `kind`, `reason` and `took`.

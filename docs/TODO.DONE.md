@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-27 18:10 +03:00] - Markdown audit and feature records
+- **Changes:** outdated README, feature and example-config statements fixed; five new records in `docs/features/`; continuous checks in `TODO.md`; a test keeps `config.example.yaml` complete.
+- **Verification:** `go test ./...`; audit by a subagent, cross-check by a second subagent and agy.
+
 ### [2026-12-27 17:55 +03:00] - Power saving only on request (PR #46)
 - **Changes:** new `disable_power_save` setting, default false; without it the computer's Wi-Fi power saving is not touched.
 - **Verification:** `go test ./...` and CI 6/6 green; reviewed by a subagent and agy.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 03:14 +03:00] - Local GoReleaser verification (`v2.20.7`)
 - **Changes:** installed `goreleaser v2.20.7` locally (`go install github.com/goreleaser/goreleaser/v2@latest`), validated `.goreleaser.yaml`, ran snapshot build (6 platform archives + `checksums.txt`), and cleaned `dist/` with `make clean`.
 - **Verification:** `goreleaser check` exit 0 (0 errors / 0 warnings); `goreleaser release --snapshot --clean` exit 0 (2s).
-
-### [2026-12-24 03:05 +03:00] - Diagnostic cause tests (`dns_only`, refused DNS, IPv6 ULA)
-- **Changes:** merged `test/cause-accuracy` (`fc17bfc` / `b7fcb68`) adding test cases in `internal/diag/diag_test.go` covering `dns_only`, refused DNS, and IPv6 ULA cause classification.
-- **Verification:** merged on `main` (`b7fcb68`); `go test -race -count=1 ./internal/diag` covered in CI.

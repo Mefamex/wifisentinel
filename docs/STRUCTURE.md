@@ -60,6 +60,11 @@
 - internal/diag/diag.go, dnsquery.go # gateway, network DNS, system DNS, direct IP tests
 - internal/diag/cause.go             # evidence -> probable cause
 - internal/lockfile/replace.go       # cooperative run --replace primitives
+- internal/lockfile/stop.go, internal/cli/stop.go # stop the running instance
+- internal/update/                   # release check, download, swap, rollback
+- internal/supervisor/               # runs the freshly updated program in the foreground
+- internal/selftest/                 # offline self-test
+- internal/config/keys.go, describe.go # setting names, values, descriptions
 - internal/recover/recover.go        # action executor + rate limiter
 - internal/state/machine.go          # observe dispatcher
 - internal/state/portal.go           # portal grace/blocked + safety

@@ -18,6 +18,7 @@
 - **Link lost:** after `max_recovery_attempts` failed reconnects, even if the lost network is in cooldown.
 - **No IP address:** after `offline_limit` DHCP renewals and `max_recovery_attempts` reconnect attempts; on a portal-marked network (only when `portal_failover_enabled` is on), after a DHCP renewal fails to produce an address.
 - **No internet:** after the L7 ladder is exhausted.
+- **Login page:** with `portal_failover_enabled`, after the grace wait; not while the portal helper reports a login in progress (at most 8 checks).
 
 ## A chosen network while `ssid` is set
 Every network that failover did not choose counts as chosen by the user, also one the system joined.
