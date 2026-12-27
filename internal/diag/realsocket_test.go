@@ -3,6 +3,7 @@ package diag
 import (
 	"context"
 	"net"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -42,10 +43,17 @@ func TestRealSocketErrors(t *testing.T) {
 			return (&net.Dialer{}).DialContext(ctx, network, address)
 		}}
 	}
-	// A closed UDP port answers with ICMP: "refused", on Windows "reset".
-	r = to(closedPort(t, "udp")).askDNS(ctx, "127.0.0.1", "example.com")
-	if r.Answer != Refused {
-		t.Errorf("closed UDP port: answer=%v detail=%q", r.Answer, r.Detail)
+	// A closed UDP port answers with ICMP. Go does not report that on Windows,
+	// so there it looks like a silent server.
+	want := Refused
+	if runtime.GOOS == "windows" {
+		want = Timeout
+	}
+	short, stop := context.WithTimeout(ctx, 3*time.Second)
+	defer stop()
+	r = to(closedPort(t, "udp")).askDNS(short, "127.0.0.1", "example.com")
+	if r.Answer != want {
+		t.Errorf("closed UDP port: answer=%v detail=%q, want %v", r.Answer, r.Detail, want)
 	}
 
 	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -53,8 +61,8 @@ func TestRealSocketErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer silent.Close()
-	short, stop := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer stop()
+	short, cancelShort := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancelShort()
 	r = to(silent.LocalAddr().String()).askDNS(short, "127.0.0.1", "example.com")
 	if r.Answer != Timeout || r.Detail != "timeout" {
 		t.Errorf("silent server: answer=%v detail=%q", r.Answer, r.Detail)
