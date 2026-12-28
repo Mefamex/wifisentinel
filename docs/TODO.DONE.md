@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-28 05:30 +03:00] - v0.12.1 (code page 857 words, settings_cmd, plugin.yaml test)
+- **Changes:** `netsh` words in code page 857 are recognised; `plugin.yaml` names the settings command; a test keeps its defaults in step (PR #57, #58).
+- **Verification:** `go test ./...`, CI 6/6; reviewed by a subagent. Not run on a real Windows machine.
+
 ### [2026-12-28 01:45 +03:00] - Windows order and auto-connect, experimental (PR #52)
 - **Changes:** `priority system` and `priority autoconnect` work through netsh; `priority list` and failover follow Windows' order.
 - **Verification:** `go test ./...` with a fake netsh, CI 6/6; reviewed by a subagent and OpenCode. Not run on a real Windows machine.
@@ -70,8 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 04:01 +03:00] - Cross-platform Windows netsh parsers and unknown-locale fail-safe
 - **Changes:** extracted pure Windows `netsh` parsers from `internal/wifi/adapter_windows.go` into build-tag-free `internal/wifi/windows_parse.go`, shared `normalizeNetshKey` with `internal/wifi/signal.go`, added three-way `classifyNetshState` + unknown-locale fail-safe (`wifi.L2LinkUnknownLocale` skips all recovery in `internal/state/machine.go` and warns once in `internal/flow/decisionlog.go`, keeping verified EN/TR exact matching without unverified locale guesses), added cross-platform Windows EN/TR, macOS, and invented-locale (`Zustandx : foo`) tests across `internal/wifi`, `internal/state`, and `internal/flow`, documented `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) in `docs/NOTES.md`, fixed stale `docs/features/log-export.md` link, and tagged v0.6.0/v0.7.0 targets in `docs/TODO.md`.
 - **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && GOOS=windows go test -c -o /dev/null ./internal/wifi && GOOS=darwin go test -c -o /dev/null ./internal/wifi` exit 0.
-
-### [2026-12-24 03:52 +03:00] - Candidate ranking by RSSI
-- **Changes:** added optional `wifi.VisibleSignalScanner` interface and build-tag-free `nmcli`/`netsh` visible-signal parsers (`internal/wifi/signal.go`), wired `VisibleNetworks` on Linux, Windows, and `MockAdapter` with fallback to `VisibleSSIDs` in `daemonRunner.refreshProfiles`, and added `flow.SelectCandidateWithSignals` so ties after `priority`, OS `autoconnect-priority`, and `Autoconnect` prefer stronger known RSSI (`< 0` dBm, known beats unknown `0`) before alphabetical fallback.
-- **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...` exit 0.
-

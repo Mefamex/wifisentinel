@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+- (nothing yet)
+
+## 2026-12-28 | v0.12.1 | Turkish Windows console words, Go 1.27.5
+
 - **Security maintenance:** built with Go 1.27.5.
 - **Windows, Turkish console (experimental):** `netsh` words written in code page 857 are recognised.
 - **NerveDispatch:** `plugin.yaml` names the settings command (`settings_cmd`).
