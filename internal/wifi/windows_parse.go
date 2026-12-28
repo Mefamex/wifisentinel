@@ -18,7 +18,7 @@ const (
 // disconnected, or unknown (for unrecognized locales or omitted state).
 // Only verified English and Turkish values are matched (exact match only).
 func classifyNetshState(state string) netshConnState {
-	switch strings.ToLower(strings.TrimSpace(state)) {
+	switch netshWord(state) {
 	case "connected", "bağlı", "bağlandı":
 		return connStateConnected
 	case "disconnected", "disconnecting", "associating", "authenticating",
@@ -164,7 +164,7 @@ func parseNetshInterfaces(out string) []map[string]string {
 			continue
 		}
 		parts := strings.SplitN(line, ":", 2)
-		key := strings.ToLower(strings.TrimSpace(parts[0]))
+		key := netshWord(parts[0])
 		value := strings.TrimSpace(parts[1])
 		normalized := normalizeNetshKey(key)
 		if normalized == "" {
@@ -254,7 +254,7 @@ func parseWindowsBuild(out string) int {
 // altogether, and unknown-locale values are unrecognized; both default
 // fail-safe to radio on and not hardware-blocked.
 func parseRadioStatus(radio string) (radioOn, rfkillBlocked bool) {
-	r := strings.ToLower(strings.TrimSpace(radio))
+	r := netshWord(radio)
 	if r == "" {
 		return true, false
 	}
@@ -278,7 +278,7 @@ func parseProfileSSID(out string) string {
 			continue
 		}
 		parts := strings.SplitN(line, ":", 2)
-		key := strings.ToLower(strings.TrimSpace(parts[0]))
+		key := netshWord(parts[0])
 		if key != "ssid name" && key != "ssid adı" {
 			continue
 		}
@@ -335,7 +335,7 @@ func parseNetshProfiles(out string) []string {
 			continue
 		}
 		parts := strings.SplitN(line, ":", 2)
-		key := strings.ToLower(strings.TrimSpace(parts[0]))
+		key := netshWord(parts[0])
 		if !isNetshProfileKey(key) {
 			continue
 		}
@@ -360,7 +360,7 @@ func isNetshProfileKey(key string) bool {
 }
 
 func isEmptyNetshValue(val string) bool {
-	switch strings.ToLower(strings.TrimSpace(val)) {
+	switch netshWord(val) {
 	case "<none>", "none", "<yok>", "yok":
 		return true
 	}

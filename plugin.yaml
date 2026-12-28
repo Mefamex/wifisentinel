@@ -16,6 +16,7 @@ run:
 
 status_cmd: ["./wifisentinel", "status", "--json"]
 paths_cmd: ["./wifisentinel", "paths", "--json"]
+settings_cmd: ["./wifisentinel", "settings"]
 
 config_schema:
   ssid:

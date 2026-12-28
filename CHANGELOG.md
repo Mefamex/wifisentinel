@@ -15,6 +15,8 @@
 ## Unreleased
 
 - **Security maintenance:** built with Go 1.27.5.
+- **Windows, Turkish console (experimental):** `netsh` words written in code page 857 are recognised.
+- **NerveDispatch:** `plugin.yaml` names the settings command (`settings_cmd`).
 
 ## 2026-12-28 | v0.12.0 | network order and auto-connect on Windows (experimental)
 
