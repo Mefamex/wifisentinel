@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.12.1** - Turkish Windows console words are read, built with Go 1.27.5. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.12.2** - Linux `priority system`, the desktop launcher and an update cleanup race are fixed. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed. So far `no_link` matched the journal twice (2026-12-24 wake from sleep, 2026-12-27 manual disconnect); no DNS outage has been recorded with a cause yet.
 
@@ -52,7 +52,7 @@
 
 ## 3. High Priority
 
-- [ ] **Update cleanup, two narrow windows left:** the background download of `run` does not hold `update-apply.lock`, so confirming the previous update can still delete it (it is retried later); `CompletePending` does not check which update it confirms, so an `update --apply` inside the health window can lose its rollback files.
+- [ ] **Update cleanup, two narrow windows left:** the background download of `run` does not hold `update-apply.lock`, so confirming the previous update can still delete it (it is retried later); `CompletePending` does not check which update it confirms, so an `update --apply` inside the health window can lose its rollback files. `internal/update/soak.go` also replaces its state files with a plain rename, which Windows refuses while another process reads them.
 - [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs ([`history-2026-12.md`](./ASKED/history-2026-12.md) S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.
 - [ ] **`priority system|autoconnect` on a real Windows device (PR #52):** check both commands without administrator, and that `priority list` shows the new values.
 - [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.

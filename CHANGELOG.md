@@ -14,10 +14,15 @@
 
 ## Unreleased
 
+- (nothing yet)
+
+## 2026-12-30 | v0.12.2 | exact network for `priority system`, launcher and update fixes
+
 - **Linux, `priority system`:** changes every saved profile of exactly that network, by UUID; before, it could change another connection with the same name or a network differing only in letter case. An unsaved network is now reported.
 - **Linux launcher:** the `.desktop` file in the release archive could not be opened.
 - **Example config:** the header says it is not read by the program.
 - **Update:** confirming one update could delete the download of an `update --apply` running at the same moment, which then failed; the cleanup now waits for the next start.
+- **Windows, `stop`:** could fail with "Access denied" while the running program was reading the request file; it now retries.
 
 ## 2026-12-28 | v0.12.1 | Turkish Windows console words, Go 1.27.5
 
