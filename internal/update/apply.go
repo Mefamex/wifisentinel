@@ -274,11 +274,29 @@ func DecrementStartupAttempt(stateDir, currentVersion string) {
 	_ = SavePending(stateDir, p)
 }
 
-// CompletePending marks an active update healthy: removes update-pending.json
-// and machine.json.pre-update, and best-effort cleans old backup binaries.
-func CompletePending(stateDir string) error {
+// confirmLockWait bounds how long a confirmation waits for a running
+// `update --apply`.
+var confirmLockWait = 5 * time.Minute
+
+// CompletePending marks the update to version healthy: removes
+// update-pending.json and machine.json.pre-update, and best-effort cleans old
+// backup binaries. A pending update to any other version is left alone.
+//
+// It runs under update-apply.lock, so it cannot remove the records of an
+// update being applied at the same moment; it may block while one runs.
+// Unfinished downloads are not touched here: the next start removes them.
+func CompletePending(stateDir, version string) error {
+	if _, ok := LoadPending(stateDir); !ok {
+		return nil
+	}
+	lock, err := lockfile.AcquireWithRetry(context.Background(), filepath.Join(stateDir, applyLockFile), confirmLockWait)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+
 	p, ok := LoadPending(stateDir)
-	if !ok {
+	if !ok || normalizeTag(p.ToVersion) != normalizeTag(version) {
 		return nil
 	}
 	if p.MachineBackupPath != "" {
@@ -286,14 +304,23 @@ func CompletePending(stateDir string) error {
 	}
 	_ = os.Remove(filepath.Join(stateDir, pendingFile))
 	if p.BinaryPath != "" {
-		// An `update --apply` running now owns the `.new-*` files: leave the
-		// cleanup to the next start instead of deleting its download.
-		if lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile)); err == nil {
-			defer lock.Close()
-			CleanupStaleFiles(filepath.Dir(p.BinaryPath), filepath.Base(p.BinaryPath), "")
-		}
+		removeBackups(filepath.Dir(p.BinaryPath), filepath.Base(p.BinaryPath))
 	}
 	return nil
+}
+
+// removeBackups deletes the `.old-*` and `.failed-*` files of binaryBase.
+func removeBackups(dir, binaryBase string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() && isOwnedStaleFile(name, binaryBase) && !reNewSuffix.MatchString(strings.TrimPrefix(name, binaryBase)) {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
 }
 
 // IsBlacklisted reports whether ver is listed in state_dir/failed-updates.json

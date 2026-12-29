@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"os"
 	"path/filepath"
 	"time"
@@ -212,5 +213,5 @@ func writeJSONAtomic(path string, v any) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	return lockfile.RenameReplacing(tmpName, path)
 }

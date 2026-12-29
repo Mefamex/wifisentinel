@@ -140,7 +140,7 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 		if p, ok := update.LoadPending(paths.StateDir); ok && p.ToVersion == version() {
 			hw := update.EffectiveHealthWindow(testOverrideHealthWindow())
 			healthTimer := time.AfterFunc(hw, func() {
-				_ = update.CompletePending(paths.StateDir)
+				_ = update.CompletePending(paths.StateDir, p.ToVersion)
 			})
 			defer healthTimer.Stop()
 		}
