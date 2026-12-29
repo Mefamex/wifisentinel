@@ -14,7 +14,8 @@
 
 ## Unreleased
 
-- (nothing yet)
+- **Update:** confirming an update now waits for a running `update --apply`, confirms only its own version and leaves unfinished downloads to the next start.
+- **Windows, update:** saving the update state could fail while another process was reading the file; it now retries.
 
 ## 2026-12-30 | v0.12.2 | exact network for `priority system`, launcher and update fixes
 

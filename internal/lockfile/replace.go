@@ -314,8 +314,11 @@ func writeJSONAtomic(path string, v any) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return renameReplacing(tmpName, path, os.Rename)
+	return RenameReplacing(tmpName, path)
 }
+
+// RenameReplacing is os.Rename for a state file another process may be reading.
+func RenameReplacing(from, to string) error { return renameReplacing(from, to, os.Rename) }
 
 // renameReplacing retries while the target is refused: Windows does not replace
 // a file another process has open, and the holder reads these files often.

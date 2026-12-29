@@ -14,7 +14,7 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
-### [2026-12-30 20:00 +03:00] - v0.12.2 (file audit fixes, update cleanup race; PR #61)
+### [2026-12-30 01:00 +03:00] - v0.12.2 (file audit fixes, update cleanup race; PR #61)
 - **Changes:** Linux `priority system` changes exactly that network by UUID; the `.desktop` launcher opens; confirming an update no longer deletes a running apply's download.
 - **Verification:** `go test ./...`, CI 6/6, `gio launch` of the launcher, live priority check; reviewed by subagents.
 

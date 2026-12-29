@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
+
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 )
 
 const soakStateFile = "update-soak.json"
@@ -212,5 +214,5 @@ func writeJSONAtomic(path string, v any) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	return lockfile.RenameReplacing(tmpName, path)
 }

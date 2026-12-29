@@ -241,7 +241,11 @@ func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWind
 		select {
 		case <-healthC:
 			healthC = nil
-			_ = update.CompletePending(opts.StateDir)
+			// In the background: it waits for a running `update --apply`,
+			// and signals must still reach the child meanwhile.
+			if p, ok := update.LoadPending(opts.StateDir); ok {
+				go func() { _ = update.CompletePending(opts.StateDir, p.ToVersion) }()
+			}
 		case sig := <-sigCh:
 			userStopped.Store(true)
 			forwardSignal(cmd, sig)

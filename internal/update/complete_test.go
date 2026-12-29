@@ -4,41 +4,54 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/lockfile"
 )
 
-// Confirming one update must not delete the download of another in progress.
-func TestCompletePendingKeepsFilesOfRunningApply(t *testing.T) {
+// Confirming an update waits for a running apply, confirms only its own
+// version and never deletes an unfinished download.
+func TestCompletePending(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "wifisentinel")
-	candidate := exe + ".new-0.7.2.123"
-	complete := func() {
-		if err := SavePending(dir, PendingUpdate{ToVersion: "0.7.1", BinaryPath: exe}); err != nil {
+	download := exe + ".new-0.7.2.123"
+	backup := exe + ".old-0.7.0"
+	for _, f := range []string{download, backup} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(candidate, []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := CompletePending(dir); err != nil {
-			t.Fatal(err)
-		}
+	}
+	if err := SavePending(dir, PendingUpdate{ToVersion: "0.7.1", BinaryPath: exe}); err != nil {
+		t.Fatal(err)
+	}
+	exists := func(f string) bool { _, err := os.Stat(f); return err == nil }
+
+	if err := CompletePending(dir, "0.7.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := LoadPending(dir); !ok || !exists(backup) {
+		t.Fatal("another version's update was confirmed")
 	}
 
 	lock, err := lockfile.Acquire(filepath.Join(dir, applyLockFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	complete()
-	if _, err := os.Stat(candidate); err != nil {
-		t.Fatalf("download of the running apply was removed: %v", err)
-	}
-	if _, ok := LoadPending(dir); ok {
-		t.Fatal("pending update not confirmed")
+	done := make(chan error, 1)
+	go func() { done <- CompletePending(dir, "v0.7.1") }()
+	select {
+	case err := <-done:
+		t.Fatalf("did not wait for the apply lock: %v", err)
+	case <-time.After(200 * time.Millisecond):
 	}
 	lock.Close()
-	complete()
-	if _, err := os.Stat(candidate); !os.IsNotExist(err) {
-		t.Fatalf("leftover not cleaned without an apply: %v", err)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := LoadPending(dir); ok || exists(backup) {
+		t.Fatal("update not confirmed")
+	}
+	if !exists(download) {
+		t.Fatal("unfinished download removed")
 	}
 }
