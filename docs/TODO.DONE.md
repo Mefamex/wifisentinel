@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-30 20:00 +03:00] - v0.12.2 (file audit fixes, update cleanup race; PR #61)
+- **Changes:** Linux `priority system` changes exactly that network by UUID; the `.desktop` launcher opens; confirming an update no longer deletes a running apply's download.
+- **Verification:** `go test ./...`, CI 6/6, `gio launch` of the launcher, live priority check; reviewed by subagents.
+
 ### [2026-12-28 05:30 +03:00] - v0.12.1 (code page 857 words, settings_cmd, plugin.yaml test)
 - **Changes:** `netsh` words in code page 857 are recognised; `plugin.yaml` names the settings command; a test keeps its defaults in step (PR #57, #58).
 - **Verification:** `go test ./...`, CI 6/6; reviewed by a subagent. Not run on a real Windows machine.
@@ -70,7 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 04:22 +03:00] - v0.5.0 release preparation
 - **Changes:** bumped version to `0.5.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`; updated `.github/workflows/release.yml` and `.goreleaser.yaml` so tagged immutable releases publish directly with the readable CHANGELOG heading and body. Includes `max_recovery_attempts` rename (compatible alias), RSSI-ranked failover candidate selection, cross-platform Windows `netsh` parsers, and `unknown_locale` fail-safe.
 - **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL), `goreleaser check` exit 0, and 3-OS CI via `release/v0.5.0` PR before annotated tag `v0.5.0`.
-
-### [2026-12-24 04:01 +03:00] - Cross-platform Windows netsh parsers and unknown-locale fail-safe
-- **Changes:** extracted pure Windows `netsh` parsers from `internal/wifi/adapter_windows.go` into build-tag-free `internal/wifi/windows_parse.go`, shared `normalizeNetshKey` with `internal/wifi/signal.go`, added three-way `classifyNetshState` + unknown-locale fail-safe (`wifi.L2LinkUnknownLocale` skips all recovery in `internal/state/machine.go` and warns once in `internal/flow/decisionlog.go`, keeping verified EN/TR exact matching without unverified locale guesses), added cross-platform Windows EN/TR, macOS, and invented-locale (`Zustandx : foo`) tests across `internal/wifi`, `internal/state`, and `internal/flow`, documented `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) in `docs/NOTES.md`, fixed stale `docs/features/log-export.md` link, and tagged v0.6.0/v0.7.0 targets in `docs/TODO.md`.
-- **Verification:** `go test -race -count=1 ./internal/wifi ./internal/flow ./internal/state && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && GOOS=windows go test -c -o /dev/null ./internal/wifi && GOOS=darwin go test -c -o /dev/null ./internal/wifi` exit 0.

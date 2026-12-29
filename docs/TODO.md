@@ -29,7 +29,7 @@
 
 ## 2. Active Sprint
 
-**v0.12.1** - Turkish Windows console words are read, built with Go 1.27.5. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
+**v0.12.2** - Linux `priority system`, the desktop launcher and an update cleanup race are fixed. Finished work is in [`TODO.DONE.md`](./TODO.DONE.md).
 
 - [ ] Read the logs of real use next to the NetworkManager journal, first of all the next outage: does `cause=...` name it correctly? The DNS-only skip rule (PR #26) is implemented; real outage logs will confirm whether tuning is needed. So far `no_link` matched the journal twice (2026-12-24 wake from sleep, 2026-12-27 manual disconnect); no DNS outage has been recorded with a cause yet.
 
