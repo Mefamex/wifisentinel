@@ -32,6 +32,12 @@ func TestSetProfileAutoconnect(t *testing.T) {
 	if err := a.SetProfileAutoconnect(context.Background(), "Other", true); !errors.Is(err, ErrProfileNotFound) {
 		t.Fatalf("unsaved network: err = %v", err)
 	}
+	if err := a.SetProfilePriority(context.Background(), "Home:Net", 7); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetProfilePriority(context.Background(), "HOME:NET", 7); !errors.Is(err, ErrProfileNotFound) {
+		t.Fatalf("another network's case: err = %v", err)
+	}
 	data, err := os.ReadFile(calls)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +48,8 @@ func TestSetProfileAutoconnect(t *testing.T) {
 			writes = append(writes, line)
 		}
 	}
-	want := "connection modify uuid u1 connection.autoconnect no\nconnection modify uuid u3 connection.autoconnect no"
+	want := "connection modify uuid u1 connection.autoconnect no\nconnection modify uuid u3 connection.autoconnect no\n" +
+		"connection modify uuid u1 connection.autoconnect-priority 7\nconnection modify uuid u3 connection.autoconnect-priority 7"
 	if got := strings.Join(writes, "\n"); got != want {
 		t.Fatalf("writes:\n%s\nwant:\n%s", got, want)
 	}

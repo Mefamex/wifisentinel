@@ -286,7 +286,12 @@ func CompletePending(stateDir string) error {
 	}
 	_ = os.Remove(filepath.Join(stateDir, pendingFile))
 	if p.BinaryPath != "" {
-		CleanupStaleFiles(filepath.Dir(p.BinaryPath), filepath.Base(p.BinaryPath), "")
+		// An `update --apply` running now owns the `.new-*` files: leave the
+		// cleanup to the next start instead of deleting its download.
+		if lock, err := lockfile.Acquire(filepath.Join(stateDir, applyLockFile)); err == nil {
+			defer lock.Close()
+			CleanupStaleFiles(filepath.Dir(p.BinaryPath), filepath.Base(p.BinaryPath), "")
+		}
 	}
 	return nil
 }

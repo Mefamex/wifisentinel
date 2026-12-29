@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=WiFi Sentinel
 Comment=WiFi Connection Guard and Smart Recovery
-Exec=/bin/sh -c "D=\"\$(dirname \"\$1\")\"; exec \"\$D/wifisentinel-launcher.sh\"" sh %k
+Exec=/bin/sh -c "exec \\"\\$(dirname \\"\\$1\\")/wifisentinel-launcher.sh\\"" sh %k
 Terminal=true
 Type=Application
 Categories=Network;Utility;

@@ -304,30 +304,14 @@ func (a *linuxAdapter) ListSavedProfiles(ctx context.Context) ([]SavedProfile, e
 	return profiles, nil
 }
 
-func (a *linuxAdapter) SetProfilePriority(ctx context.Context, ssid string, priority int) error {
-	name := ssid
-	if profiles, err := a.ListSavedProfiles(ctx); err == nil {
-		for _, p := range profiles {
-			if strings.EqualFold(p.SSID, ssid) {
-				name = p.Name
-				break
-			}
-		}
-	}
-	if _, err := runCmd(ctx, "nmcli", "connection", "modify", ofProfile("", name), "connection.autoconnect-priority", strconv.Itoa(priority)); err != nil {
-		return fmt.Errorf("set priority for %q: %w", ssid, err)
-	}
-	return nil
-}
-
-// SetProfileAutoconnect changes every saved profile of the network, since one
-// left on would still join it. Profiles are addressed by UUID: names repeat.
-func (a *linuxAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, on bool) error {
+// profileUUIDs returns every saved Wi-Fi profile of the network. Profiles are
+// addressed by UUID: names repeat, also between wired and Wi-Fi connections.
+// Everything is read first, so that a read failure changes nothing.
+func (a *linuxAdapter) profileUUIDs(ctx context.Context, ssid string) ([]string, error) {
 	out, err := runCmd(ctx, "nmcli", "-t", "-f", "UUID,TYPE", "connection", "show")
 	if err != nil {
-		return fmt.Errorf("nmcli connection show: %w", err)
+		return nil, fmt.Errorf("nmcli connection show: %w", err)
 	}
-	// Read everything first, so that a read failure changes nothing.
 	var matches []string
 	for _, line := range strings.Split(out, "\n") {
 		fields := splitTerse(line)
@@ -336,15 +320,39 @@ func (a *linuxAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, o
 		}
 		name, err := runCmd(ctx, "nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", ofProfile("", fields[0]))
 		if err != nil {
-			return fmt.Errorf("read saved profile: %w", err)
+			return nil, fmt.Errorf("read saved profile: %w", err)
 		}
-		// Exact: spaces at either end are part of an SSID.
+		// Exact: case and spaces at either end are part of an SSID.
 		if strings.Join(splitTerse(strings.TrimRight(name, "\r\n")), ":") == ssid {
 			matches = append(matches, fields[0])
 		}
 	}
 	if len(matches) == 0 {
-		return fmt.Errorf("%w: %q", ErrProfileNotFound, ssid)
+		return nil, fmt.Errorf("%w: %q", ErrProfileNotFound, ssid)
+	}
+	return matches, nil
+}
+
+// SetProfilePriority changes every saved profile of the network.
+func (a *linuxAdapter) SetProfilePriority(ctx context.Context, ssid string, priority int) error {
+	matches, err := a.profileUUIDs(ctx, ssid)
+	if err != nil {
+		return err
+	}
+	for done, uuid := range matches {
+		if out, err := runCmd(ctx, "nmcli", "connection", "modify", "uuid", ofProfile("", uuid), "connection.autoconnect-priority", strconv.Itoa(priority)); err != nil {
+			return fmt.Errorf("set priority for %q (%d of %d saved profiles changed): %w: %s", ssid, done, len(matches), err, tailLine(out))
+		}
+	}
+	return nil
+}
+
+// SetProfileAutoconnect changes every saved profile of the network, since one
+// left on would still join it.
+func (a *linuxAdapter) SetProfileAutoconnect(ctx context.Context, ssid string, on bool) error {
+	matches, err := a.profileUUIDs(ctx, ssid)
+	if err != nil {
+		return err
 	}
 	for done, uuid := range matches {
 		args := []any{"connection", "modify", "uuid", ofProfile("", uuid), "connection.autoconnect"}

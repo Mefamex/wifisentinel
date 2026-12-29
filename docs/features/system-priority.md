@@ -11,7 +11,7 @@
 - Never test on a real saved network; the check script uses a temporary one.
 
 ## 2. How It Works
-- `priority system <ssid> <value>` sets `connection.autoconnect-priority` of the saved profile (higher is preferred).
+- `priority system <ssid> <value>` sets `connection.autoconnect-priority` of every saved profile of exactly that network (higher is preferred).
 - `priority autoconnect <ssid> on|off` sets `connection.autoconnect` of every saved profile of that network (exact name).
 - Windows: `priority system <ssid> <n>` uses `netsh wlan set profileorder` (n = place, 1 = first); `autoconnect` uses `set profileparameter connectionmode=auto|manual`. SSID and mode are read from `netsh wlan export profile` (keys stay protected, files removed at once).
 - `priority list [--json]` shows both values (`priority`, higher is preferred, and `autoconnect`).

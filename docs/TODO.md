@@ -52,6 +52,7 @@
 
 ## 3. High Priority
 
+- [ ] **Update cleanup, two narrow windows left:** the background download of `run` does not hold `update-apply.lock`, so confirming the previous update can still delete it (it is retried later); `CompletePending` does not check which update it confirms, so an `update --apply` inside the health window can lose its rollback files.
 - [ ] **Real-device verification:** Linux verified; Windows 11 non-elevated verified (issue #29, `08c55b3` + PR #28, 2026-12-24); macOS remains "experimental" until run on a real machine. Follow issues and PRs ([`history-2026-12.md`](./ASKED/history-2026-12.md) S4). Open: elevated Windows actions (`CycleRadio`), `wifisentinel open` through `explorer.exe`, live failover on Windows, any macOS run.
 - [ ] **`priority system|autoconnect` on a real Windows device (PR #52):** check both commands without administrator, and that `priority list` shows the new values.
 - [ ] **Failover on real Windows and macOS devices:** verified live on Linux only.
