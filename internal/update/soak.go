@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
+
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 )
 
 const soakStateFile = "update-soak.json"
