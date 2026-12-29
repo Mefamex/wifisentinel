@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-30 02:51 +03:00] - v0.12.3 (safer update confirmation; PR #63)
+- **Changes:** confirmation waits for a running apply, confirms only its own version and keeps unfinished downloads; the update state files are replaced with a retry on Windows.
+- **Verification:** `go test -race ./...`, CI 6/6, live priority check; reviewed by a subagent.
+
 ### [2026-12-30 01:00 +03:00] - v0.12.2 (file audit fixes, update cleanup race; PR #61)
 - **Changes:** Linux `priority system` changes exactly that network by UUID; the `.desktop` launcher opens; confirming an update no longer deletes a running apply's download.
 - **Verification:** `go test ./...`, CI 6/6, `gio launch` of the launcher, live priority check; reviewed by subagents.
@@ -71,6 +75,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 - **Feature:** i18n
 - **Changes:** added zero-dependency leaf package `internal/i18n` (`en`/`tr` catalogs with `TestCatalogParity`, 3-OS `CGO_ENABLED=0` locale detection), `language` setting (`auto`/`en`/`tr`, `WIFISENTINEL_LANGUAGE`), localized `internal/logx` terminal output and `logs export` preview/prompt while keeping on-disk `slog` files 100% English, localized all human-facing `internal/cli` output (including `--help` `<= 80` runes in EN/TR, `doctor`, `settings`, `status`, `paths`, `update`, `friendlyConfigError`) while keeping JSON contracts and CLI grammar English, isolated CLI tests via `WIFISENTINEL_LANGUAGE=en` in `TestMain`, and documented `docs/features/i18n.md`.
 - **Verification:** `go test -race -count=1 ./internal/i18n ./internal/config ./internal/logx ./internal/cli && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && bash scripts/check.sh` exit 0 (0 FAIL).
-### [2026-12-24 04:22 +03:00] - v0.5.0 release preparation
-- **Changes:** bumped version to `0.5.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`; updated `.github/workflows/release.yml` and `.goreleaser.yaml` so tagged immutable releases publish directly with the readable CHANGELOG heading and body. Includes `max_recovery_attempts` rename (compatible alias), RSSI-ranked failover candidate selection, cross-platform Windows `netsh` parsers, and `unknown_locale` fail-safe.
-- **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL), `goreleaser check` exit 0, and 3-OS CI via `release/v0.5.0` PR before annotated tag `v0.5.0`.
