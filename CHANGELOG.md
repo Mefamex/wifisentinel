@@ -17,6 +17,7 @@
 - **Linux, `priority system`:** changes every saved profile of exactly that network, by UUID; before, it could change another connection with the same name or a network differing only in letter case. An unsaved network is now reported.
 - **Linux launcher:** the `.desktop` file in the release archive could not be opened.
 - **Example config:** the header says it is not read by the program.
+- **Update:** confirming one update could delete the download of an `update --apply` running at the same moment, which then failed; the cleanup now waits for the next start.
 
 ## 2026-12-28 | v0.12.1 | Turkish Windows console words, Go 1.27.5
 
