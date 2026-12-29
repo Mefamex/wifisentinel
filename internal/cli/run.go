@@ -524,6 +524,9 @@ func (a *App) cmdPriority(ctx context.Context, args []string) int {
 			return a.usageError("%s", a.t("cli.priority.system_int", rest[1]))
 		}
 		if err := adapter.SetProfilePriority(ctx, rest[0], value); err != nil {
+			if errors.Is(err, wifi.ErrProfileNotFound) {
+				return a.failf(ExitError, "%s", a.t("cli.priority.not_found", logx.SafeSSID(rest[0])))
+			}
 			a.printf("%s", a.t("cli.priority.set_hint"))
 			return a.failf(ExitError, "%s", a.t("cli.priority.set_err", err))
 		}

@@ -61,7 +61,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TITLE: ${{ env.RELEASE_TITLE }}
 
-      - name: Fallback release (no goreleaser) - build checksums + upload
+      - name: Point to the local build when the release fails
         if: failure()
         shell: bash
         run: |

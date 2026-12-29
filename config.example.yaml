@@ -1,26 +1,16 @@
 # WiFi Sentinel — configuration (config.example.yaml)
 #
-# This file is the tracked template. Real settings live in `config.yaml`,
-# which is gitignored and never enters the repository.
-# `make install` copies this file to `config.yaml` if missing.
+# This file is an example and is not read by the program. Create your own with
+# `wifisentinel settings init`; `wifisentinel paths` shows where it is, and
+# WIFISENTINEL_CONFIG points somewhere else.
 #
 # PRECEDENCE ORDER (12-Factor):
 # 1. Environment Variables (ENV) -> [HIGHEST] Runtime overrides (e.g. WIFISENTINEL_SSID=MyWiFi)
-# 2. config.yaml Values          -> [MEDIUM]  Project/environment-specific settings
+# 2. Your config file            -> [MEDIUM]  Your settings
 # 3. In-Code Defaults            -> [LOWEST]  Safe fallbacks even if config.yaml is absent
 #
-# RULES FOR DEVELOPERS AND AI AGENTS:
-# - ZERO SECRETS: Never store API keys, passwords, or tokens here; read them from
-#   environment variables (WIFISENTINEL_*).
-# - EXPLICIT UNITS: Always include units in duration and size field names
-#   (e.g. timeout_sec, delay_ms, max_size_mb, cache_ttl_sec).
-# - SAFE DEFAULTS: A fresh clone must start safely without editing this file.
-# - FIELD COMMENTS: Document what each setting does and which ENV variable overrides it.
-# - ENV NAMING: <PREFIX>_<SECTION>_<KEY> in UPPER_SNAKE_CASE.
-#   Example: system.timeout_sec -> WIFISENTINEL_SYSTEM_TIMEOUT_SEC (replace system with your prefix).
-# - KEY STYLE: English snake_case for all keys.
+# No passwords or tokens belong here.
 #
-# Template: https://github.com/Mefamex/mfmx-project-conventions — latest version and other templates live there.
 # =============================================================================
 
 # --- 1. TARGET NETWORK ---
