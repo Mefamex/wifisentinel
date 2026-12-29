@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -313,5 +314,18 @@ func writeJSONAtomic(path string, v any) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	return renameReplacing(tmpName, path, os.Rename)
+}
+
+// renameReplacing retries while the target is refused: Windows does not replace
+// a file another process has open, and the holder reads these files often.
+func renameReplacing(from, to string, rename func(string, string) error) error {
+	var err error
+	for attempt := 0; attempt < 50; attempt++ {
+		if err = rename(from, to); err == nil || !errors.Is(err, fs.ErrPermission) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return err
 }
