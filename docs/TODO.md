@@ -42,6 +42,7 @@
 - [ ] `docs/features/`: every user-facing feature has a record, updated in the same commit as the behaviour; refresh "Last verified" after running its command.
 - [ ] `config.example.yaml`, `internal/config/template.go`, `settings keys` and `plugin.yaml` list the same settings; every `plugin.yaml` `config_schema` key and default matches them (it is a subset).
 - [ ] Computer settings change only when the user asks; list new ones in `docs/NOTES.md`.
+- [ ] Code written for Windows or macOS without a run on a real device gets its own "check on a real device" item in this file, in the same change.
 - [ ] Before each release, on Linux: `scripts/live-priority-check.sh <new binary>` prints OK (`priority system` and `priority autoconnect` really change the computer; temporary profile, removed afterwards).
 - [ ] Real logs next to the NetworkManager journal: wrong causes, noise, unexpected actions.
 - [ ] No names, secrets or local paths in tracked files, releases and support bundles.
@@ -65,7 +66,8 @@
 - [ ] **Closed DNS port on Windows:** Go does not report the ICMP answer on a UDP socket, so it reads as `timeout` instead of `refused`. With a silent gateway the cause can say `nothing answers` instead of `no internet`. Fix only if real Windows logs show it.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
 - [ ] **macOS with a hidden network name (14.4+/15):** the program only warns there, so a missing address or dead internet is not detected. Decide after a real Mac run whether to keep the internet checks without recovery.
-- [ ] **Turkish Windows console code page:** `netsh` likely answers in the OEM code page (CP857), so Turkish values with `ğ`/`ı` may not match (radio off would read as on; connected still works through the SSID). Confirm with a real capture before changing the parser. CP857 output is now read for labels and values (unit test only; a real capture is still needed, and network names are not converted).
+- [ ] **Windows retry when a state file is in use (v0.12.2, v0.12.3; check on a real device):** run `stop` several times while the program is running, and apply an update there; neither may fail with "Access denied". Covered by CI tests only.
+- [ ] **Turkish Windows console code page (check on a real device):** CP857 labels and values are read since v0.12.1 (unit tests only). Check that `status` shows connected and radio on/off correctly, capture the real `netsh` output, and see whether network names with `ğ`/`ı` come through (they are not converted).
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.
 - [ ] Additional Windows netsh localization support / `wlanapi.dll` (`syscall.NewLazyDLL`, `CGO_ENABLED=0`) migration: EN/TR verified and unknown-locale fail-safe are done in `internal/wifi/windows_parse.go`; additional locales require verified real `netsh` captures or `wlanapi.dll` migration.
 

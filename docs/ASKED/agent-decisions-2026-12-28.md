@@ -1,4 +1,4 @@
-# Agent decisions made overnight - 2026-12-28 (waiting for the owner's approval)
+# Agent decisions made overnight - 2026-12-28 (approved by the owner)
 
 The owner asked the agent to decide by itself unless a decision is extremely critical or cannot be undone. Each row can be reverted from git history; a published release is the exception (fix forward with a new one).
 
@@ -11,3 +11,5 @@ The owner asked the agent to decide by itself unless a decision is extremely cri
 | 5 | Did not convert non-UTF-8 network or profile names | Guessing the code page could corrupt a name | decide after a real capture |
 
 Windows support for `priority system|autoconnect` (v0.12.0) was chosen by the owner and is not listed here.
+
+The owner approved all five, one by one, on 2026-12-30: no. 1 should reach every platform (macOS is in `docs/TODO.md`), and anything written for Windows without a real run gets a TODO item.
