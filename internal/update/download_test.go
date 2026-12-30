@@ -259,6 +259,7 @@ func TestSoak72HourWaitChecksumChangeReleaseDeletedAndNewerVersion(t *testing.T)
 
 	var srvURL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Date", now.Format(http.TimeFormat))
 		if deleted {
 			w.WriteHeader(http.StatusNotFound)
 			return

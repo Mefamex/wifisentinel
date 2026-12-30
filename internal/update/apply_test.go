@@ -444,7 +444,9 @@ func TestSoakChecksumsDigestBoundToInstall(t *testing.T) {
 
 	var csFetches atomic.Int32
 	var srvURL string
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Date", now.Format(http.TimeFormat))
 		switch r.URL.Path {
 		case "/releases/latest":
 			_ = json.NewEncoder(w).Encode(ReleaseFull{
@@ -472,7 +474,6 @@ func TestSoakChecksumsDigestBoundToInstall(t *testing.T) {
 	defer srv.Close()
 	srvURL = srv.URL
 
-	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 	opts := ApplyOptions{
 		CurrentVersion:   "0.7.0",
 		ExePath:          exePath,

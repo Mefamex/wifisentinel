@@ -70,6 +70,8 @@ type ReleaseFull struct {
 	Draft      bool    `json:"draft"`
 	Prerelease bool    `json:"prerelease"`
 	Assets     []Asset `json:"assets"`
+	// ServerTime is the Date header of the release answer (zero if unknown).
+	ServerTime time.Time `json:"-"`
 }
 
 // DownloadOptions configures release fetching and downloading.
@@ -237,6 +239,9 @@ func FetchRelease(ctx context.Context, opts DownloadOptions) (ReleaseFull, error
 	var rel ReleaseFull
 	if err := json.Unmarshal(body, &rel); err != nil {
 		return ReleaseFull{}, fmt.Errorf("parse release JSON: %w", err)
+	}
+	if t, err := http.ParseTime(resp.Header.Get("Date")); err == nil {
+		rel.ServerTime = t.UTC()
 	}
 	return rel, nil
 }
