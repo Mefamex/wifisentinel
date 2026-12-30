@@ -16,6 +16,9 @@ import (
 
 const soakStateFile = "update-soak.json"
 
+// soakClockSlack is how far a stored first sight may be ahead of the server.
+const soakClockSlack = time.Hour
+
 // SoakDecision describes the outcome of EvaluateSoak.
 type SoakDecision string
 
@@ -72,7 +75,6 @@ func EvaluateSoak(ctx context.Context, opts SoakOptions) (SoakResult, error) {
 	if nowFn == nil {
 		nowFn = time.Now
 	}
-	now := nowFn().UTC()
 	soakDur := effectiveSoakDuration(opts)
 
 	rel, err := FetchRelease(ctx, opts.Download)
@@ -81,6 +83,14 @@ func EvaluateSoak(ctx context.Context, opts SoakOptions) (SoakResult, error) {
 			return SoakResult{Decision: SoakReleaseDeleted}, nil
 		}
 		return SoakResult{}, err
+	}
+
+	// The wait is measured by the server's clock at both ends, so a local clock
+	// that is wrong neither shortens nor extends it. The local clock is used
+	// only when the answer has no Date header.
+	now := rel.ServerTime
+	if now.IsZero() {
+		now = nowFn().UTC()
 	}
 
 	if rel.Draft || rel.Prerelease || !IsStableSemver(rel.TagName) {
@@ -149,6 +159,14 @@ func EvaluateSoak(ctx context.Context, opts SoakOptions) (SoakResult, error) {
 		}, nil
 	}
 
+	// A first sight written with a clock that was ahead would make the wait
+	// last until that date. Only the server's time may move it.
+	if !rel.ServerTime.IsZero() && stored.FirstSeen.After(now.Add(soakClockSlack)) {
+		stored.FirstSeen = now
+		if err := saveSoakState(soakPath, stored); err != nil {
+			return SoakResult{}, err
+		}
+	}
 	elapsed := now.Sub(stored.FirstSeen)
 	if elapsed < soakDur {
 		return SoakResult{

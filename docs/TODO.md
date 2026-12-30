@@ -66,6 +66,7 @@
 - [ ] **Closed DNS port on Windows:** Go does not report the ICMP answer on a UDP socket, so it reads as `timeout` instead of `refused`. With a silent gateway the cause can say `nothing answers` instead of `no internet`. Fix only if real Windows logs show it.
 - [ ] **IPv6-only networks on real devices:** L3 check accepts IPv4 or global unicast IPv6 and is unit-tested; real IPv6-only device verification remains.
 - [ ] **macOS with a hidden network name (14.4+/15):** the program only warns there, so a missing address or dead internet is not detected. Decide after a real Mac run whether to keep the internet checks without recovery.
+- [ ] **Automatic update from start to end on real Windows and macOS (deferred by the owner, 2026-12-30):** 72 h wait, download, swap, handoff, 90 s confirmation and rollback. Covered by CI tests only.
 - [ ] **Windows retry when a state file is in use (v0.12.2, v0.12.3; check on a real device):** run `stop` several times while the program is running, and apply an update there; neither may fail with "Access denied". Covered by CI tests only.
 - [ ] **Turkish Windows console code page (check on a real device):** CP857 labels and values are read since v0.12.1 (unit tests only). Check that `status` shows connected and radio on/off correctly, capture the real `netsh` output, and see whether network names with `ğ`/`ı` come through (they are not converted).
 - [ ] Look at the terminal output on real Windows and macOS (colors, live line); only compiled so far.

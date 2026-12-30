@@ -14,7 +14,7 @@
 
 ## Unreleased
 
-- (nothing yet)
+- **Update waiting period:** the 72 hours are now measured with GitHub's clock. A wrong computer clock could make the wait last for months, or end it early.
 
 ## 2026-12-30 | v0.12.3 | safer update confirmation
 
