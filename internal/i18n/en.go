@@ -474,6 +474,7 @@ var enCatalog = map[string]string{
 	"cli.doctor.device":                 "wireless device",
 	"cli.doctor.device_missing":         "%s (from the device setting) does not exist",
 	"cli.doctor.device_missing_fix":     "wifisentinel settings set device \"\"   (auto-detect)",
+	"cli.doctor.device_none":            "no wireless device found",
 	"cli.doctor.device_err_fix":         "ensure Wi-Fi hardware is present and enabled",
 	"cli.doctor.link_status":            "link status",
 	"cli.doctor.link_status_fix":        "check Wi-Fi permissions and that system wireless tools are working",
