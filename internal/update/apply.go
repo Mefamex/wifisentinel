@@ -154,34 +154,47 @@ func isManagedPath(p string) bool {
 	return strings.Contains(norm, "/scoop/apps/")
 }
 
+// binaryRunTimeout bounds running a downloaded or installed binary. A virus
+// scanner holds back the first run of a new file: Windows Defender needed 11-12
+// seconds in a VM, so a 10 second limit made every update fail there.
+var binaryRunTimeout = 90 * time.Second
+
+// runError names a timeout; a killed process only reports its exit status.
+func runError(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("no answer within %s: %w", binaryRunTimeout, err)
+	}
+	return err
+}
+
 // VerifyCandidateBinary runs `<candidate> version` and `<candidate> self-test --json`
 // to confirm the downloaded binary reports the exact expected version and passes
 // all offline self-tests before touching the installed executable.
 func VerifyCandidateBinary(ctx context.Context, candidatePath, expectedVersion string) error {
 	wantVer := "wifisentinel version " + normalizeTag(expectedVersion)
 
-	verCtx, verCancel := context.WithTimeout(ctx, 10*time.Second)
+	verCtx, verCancel := context.WithTimeout(ctx, binaryRunTimeout)
 	defer verCancel()
 	var verOut, verErr bytes.Buffer
 	verCmd := exec.CommandContext(verCtx, candidatePath, "version")
 	verCmd.Stdout = &verOut
 	verCmd.Stderr = &verErr
 	if err := verCmd.Run(); err != nil {
-		return fmt.Errorf("%w: version command failed: %v", ErrCandidateInvalid, err)
+		return fmt.Errorf("%w: version command failed: %v", ErrCandidateInvalid, runError(verCtx, err))
 	}
 	if !matchesExactVersionLine(verOut.String(), verErr.String(), wantVer) {
 		combined := strings.TrimSpace(verOut.String() + "\n" + verErr.String())
 		return fmt.Errorf("%w: version output %q does not exactly match %q", ErrCandidateInvalid, combined, wantVer)
 	}
 
-	stCtx, stCancel := context.WithTimeout(ctx, 30*time.Second)
+	stCtx, stCancel := context.WithTimeout(ctx, binaryRunTimeout)
 	defer stCancel()
 	var stOut, stErr bytes.Buffer
 	stCmd := exec.CommandContext(stCtx, candidatePath, "self-test", "--json")
 	stCmd.Stdout = &stOut
 	stCmd.Stderr = &stErr
 	if err := stCmd.Run(); err != nil {
-		return fmt.Errorf("%w: self-test failed: %v (%s)", ErrCandidateInvalid, err, strings.TrimSpace(stErr.String()))
+		return fmt.Errorf("%w: self-test failed: %v (%s)", ErrCandidateInvalid, runError(stCtx, err), strings.TrimSpace(stErr.String()))
 	}
 	var rep struct {
 		OK bool `json:"ok"`
@@ -380,7 +393,7 @@ func loadBlacklist(stateDir string) []FailedUpdate {
 var diskVersionReader = readBinaryVersion
 
 func readBinaryVersion(ctx context.Context, exePath string) (string, error) {
-	vCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	vCtx, cancel := context.WithTimeout(ctx, binaryRunTimeout)
 	defer cancel()
 	var out, errBuf bytes.Buffer
 	cmd := exec.CommandContext(vCtx, exePath, "version")

@@ -29,6 +29,7 @@
    - `wifisentinel update --apply` skips the 72-hour wait and installs immediately after full verification.
 2. **Download & candidate verification (`internal/update/download.go`, `apply.go`, `internal/selftest`):**
    - Downloads `checksums.txt` (bound to the pinned soak digest in auto mode) and the platform archive (`.tar.gz` or `.zip`, at most 1 allowlisted HTTPS redirect, 5-minute archive timeout, 32 MiB cap).
+   - Each run of a binary has 90 seconds: a virus scanner holds back the first run of a new file (Windows Defender: 11-12 s in a VM).
    - Verifies archive SHA-256, extracts only the expected binary, runs `<candidate> version` (exact line match `wifisentinel version X.Y.Z`), and runs `<candidate> self-test --json` (6 offline read-only checks inside an isolated temp dir).
 3. **Swap, foreground supervisor & rollback (`internal/update/apply.go`, `internal/supervisor`):**
    - Backs up `machine.json` to `state_dir/machine.json.pre-update` and writes `state_dir/update-pending.json` BEFORE swapping binaries.

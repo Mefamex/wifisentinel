@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -121,6 +122,11 @@ func checkDoctorNetwork(ctx context.Context, cat *i18n.Catalog, adapter wifi.Ada
 	device, err := wifi.Device(ctx, adapter, cfg.Device)
 	if _, ifErr := net.InterfaceByName(cfg.Device); cfg.Device != "" && ifErr != nil {
 		add("fail", cat.T("cli.doctor.device"), cat.T("cli.doctor.device_missing", cfg.Device), cat.T("cli.doctor.device_missing_fix"))
+	} else if errors.Is(err, wifi.ErrNoDevice) {
+		// Without an adapter the radio, address and internet checks would
+		// report on nothing.
+		add("fail", cat.T("cli.doctor.device"), cat.T("cli.doctor.device_none"), cat.T("cli.doctor.device_err_fix"))
+		return
 	} else if err != nil {
 		add("fail", cat.T("cli.doctor.device"), err.Error(), cat.T("cli.doctor.device_err_fix"))
 	} else {

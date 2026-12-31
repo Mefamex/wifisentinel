@@ -474,6 +474,7 @@ var trCatalog = map[string]string{
 	"cli.doctor.device":                 "kablosuz aygıt",
 	"cli.doctor.device_missing":         "%s (device ayarındaki aygıt) bulunamadı",
 	"cli.doctor.device_missing_fix":     "wifisentinel settings set device \"\"   (otomatik algıla)",
+	"cli.doctor.device_none":            "kablosuz aygıt bulunamadı",
 	"cli.doctor.device_err_fix":         "Wi-Fi donanımının mevcut ve etkin olduğundan emin olun",
 	"cli.doctor.link_status":            "bağlantı durumu",
 	"cli.doctor.link_status_fix":        "Wi-Fi izinlerini ve sistem kablosuz araçlarının çalıştığını doğrulayın",
