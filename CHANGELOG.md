@@ -14,6 +14,10 @@
 
 ## Unreleased
 
+- (nothing yet)
+
+## 2026-12-31 | v0.12.4 | updating works on Windows
+
 - **Update installed while another was still unconfirmed:** the foreground supervisor could mark the newer, never started version as healthy (no rollback possible) or blacklist it. It now only judges the version it actually started.
 - **Windows, state files:** saving also retries when another program holds the file open, not only on "access denied".
 - **macOS:** an error or warning line from `networksetup` could be taken for a network name.

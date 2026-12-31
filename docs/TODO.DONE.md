@@ -14,6 +14,10 @@
 
 Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12.md).
 
+### [2026-12-31 04:10 +03:00] - v0.12.4 (Windows update, startup stop, supervisor; PR #69-#71)
+- **Changes:** a new binary gets 90 s for its first run (Defender), `stop` finds a starting program, `doctor` without adapter, the supervisor judges only the version it started, Windows rename retry, macOS network line, 72 h wait by GitHub's clock.
+- **Verification:** `go test -race ./...`, CI 6/6, Windows 11 VM (update, confirmation, rollback), live priority check; reviewed by a subagent, second scan by agy.
+
 ### [2026-12-30 02:51 +03:00] - v0.12.3 (safer update confirmation; PR #63)
 - **Changes:** confirmation waits for a running apply, confirms only its own version and keeps unfinished downloads; the update state files are replaced with a retry on Windows.
 - **Verification:** `go test -race ./...`, CI 6/6, live priority check; reviewed by a subagent.
@@ -70,8 +74,3 @@ Older entries: [`docs/archive/todo.done/2026-12.md`](./archive/todo.done/2026-12
 ### [2026-12-24 05:03 +03:00] - v0.6.0 release preparation
 - **Changes:** fixed YAML unmarshal internal struct/type leaks in `friendlyConfigError` (EN and TR), closed Turkish CLI/config/status/paths/current/gettext `LANGUAGE` gaps with AST and disk-log regression tests (`5670b2e`), and bumped version to `0.6.0` across `CHANGELOG.md`, `internal/buildinfo/buildinfo.go`, `plugin.yaml`, `docs/NOTES.md`, `docs/TODO.md`, `README.md`, and `README.tr.md`.
 - **Verification:** `make verify` (ALL_OK, 34 PASS / 0 FAIL) and 3-OS CI via `release/v0.6.0` PR before annotated tag `v0.6.0`.
-
-### [2026-12-24 04:30 +03:00] - Language option (`auto`/`en`/`tr`) across `i18n`, `config`, `logx`, and `cli`
-- **Feature:** i18n
-- **Changes:** added zero-dependency leaf package `internal/i18n` (`en`/`tr` catalogs with `TestCatalogParity`, 3-OS `CGO_ENABLED=0` locale detection), `language` setting (`auto`/`en`/`tr`, `WIFISENTINEL_LANGUAGE`), localized `internal/logx` terminal output and `logs export` preview/prompt while keeping on-disk `slog` files 100% English, localized all human-facing `internal/cli` output (including `--help` `<= 80` runes in EN/TR, `doctor`, `settings`, `status`, `paths`, `update`, `friendlyConfigError`) while keeping JSON contracts and CLI grammar English, isolated CLI tests via `WIFISENTINEL_LANGUAGE=en` in `TestMain`, and documented `docs/features/i18n.md`.
-- **Verification:** `go test -race -count=1 ./internal/i18n ./internal/config ./internal/logx ./internal/cli && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && bash scripts/check.sh` exit 0 (0 FAIL).
