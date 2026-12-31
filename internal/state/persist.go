@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 )
 
 // PersistedState is the serializable form of a Machine (runtime.json).
@@ -181,5 +183,5 @@ func SavePersisted(path string, s PersistedState) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	return lockfile.RenameReplacing(tmpName, path)
 }

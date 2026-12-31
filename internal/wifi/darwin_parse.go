@@ -45,8 +45,17 @@ func parseDarwinAirportNetwork(out string, status *LinkStatus) {
 		status.Connected = false
 		return
 	}
-	if idx := strings.Index(line, ":"); idx >= 0 {
-		ssid := strings.TrimSpace(line[idx+1:])
+	// Only the answer line: warnings and errors contain colons too.
+	for _, l := range strings.Split(line, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "Current ") {
+			continue
+		}
+		_, after, ok := strings.Cut(l, ":")
+		if !ok {
+			continue
+		}
+		ssid := strings.TrimSpace(after)
 		if strings.Contains(strings.ToLower(ssid), "<redacted>") {
 			status.PermissionDenied = true
 		} else if ssid != "" {

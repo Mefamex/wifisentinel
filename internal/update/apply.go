@@ -736,7 +736,7 @@ func copyFileAtomic(src, dst string, mode os.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, dst)
+	return lockfile.RenameReplacing(tmpName, dst)
 }
 
 func syncDir(dir string) {

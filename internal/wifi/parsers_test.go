@@ -435,6 +435,8 @@ Ethernet Address: 66:77:88:99:aa:bb
 		{"connected", "Current Wi-Fi Network: OfficeNet\n", LinkStatus{SSID: "OfficeNet", Connected: true}},
 		{"ssid with colon", "Current Wi-Fi Network: Cafe:Guest\n", LinkStatus{SSID: "Cafe:Guest", Connected: true}},
 		{"not associated", "You are not associated with an AirPort network.\n", LinkStatus{Connected: false}},
+		{"error text", "en0 is not a Wi-Fi interface.\n** Error: Error obtaining wireless information.\n", LinkStatus{}},
+		{"warning first", "objc[1]: warning\nCurrent Wi-Fi Network: OfficeNet\n", LinkStatus{SSID: "OfficeNet", Connected: true}},
 		{"redacted", "Current Wi-Fi Network: <redacted>\n", LinkStatus{PermissionDenied: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

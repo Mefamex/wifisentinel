@@ -101,23 +101,6 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		lockfile.RemoveMetaIfMatch(opts.Paths.LockFile, meta.InstanceID)
 		_ = lock.Close()
 	}()
-	if !opts.Once && opts.OnLockAcquired != nil {
-		opts.OnLockAcquired()
-	}
-
-	// Only after the lock: these queries take seconds on some systems, and
-	// `stop` must already find this instance.
-	device, err := resolveDevice(ctx, opts.Adapter, opts.Cfg.Device, opts.Device)
-	if err != nil {
-		if opts.Once {
-			return fmt.Errorf("%w: %v", ErrNoConnection, err)
-		}
-		if ctx.Err() == nil {
-			logger.Warn("no wireless device; will retry", "err", err)
-		}
-		device = opts.Cfg.Device
-	}
-
 	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
 	defer detail.flush()
 	watchDone := startStopWatcher(daemonCtx, opts, meta, logger, cancelDaemon)
@@ -125,6 +108,23 @@ func RunDaemon(ctx context.Context, opts Options) error {
 		cancelDaemon()
 		<-watchDone
 	}()
+
+	if !opts.Once && opts.OnLockAcquired != nil {
+		opts.OnLockAcquired()
+	}
+
+	// Only after the lock: these queries take seconds on some systems, and
+	// `stop` must already find this instance.
+	device, err := resolveDevice(daemonCtx, opts.Adapter, opts.Cfg.Device, opts.Device)
+	if err != nil {
+		if opts.Once {
+			return fmt.Errorf("%w: %v", ErrNoConnection, err)
+		}
+		if daemonCtx.Err() == nil {
+			logger.Warn("no wireless device; will retry", "err", err)
+		}
+		device = opts.Cfg.Device
+	}
 
 	m, executor := initDaemonState(opts, device, logger)
 	r := &daemonRunner{

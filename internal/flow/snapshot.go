@@ -13,6 +13,7 @@ import (
 	"github.com/Mefamex/wifisentinel/internal/buildinfo"
 	"github.com/Mefamex/wifisentinel/internal/config"
 	"github.com/Mefamex/wifisentinel/internal/contract"
+	"github.com/Mefamex/wifisentinel/internal/lockfile"
 	"github.com/Mefamex/wifisentinel/internal/logx"
 	"github.com/Mefamex/wifisentinel/internal/state"
 	"github.com/Mefamex/wifisentinel/internal/wifi"
@@ -154,7 +155,7 @@ func writeStatusSnapshot(paths contract.Paths, snapshot contract.Snapshot) error
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpName, paths.RuntimeFile()); err != nil {
+	if err := lockfile.RenameReplacing(tmpName, paths.RuntimeFile()); err != nil {
 		return fmt.Errorf("rename status snapshot: %w", err)
 	}
 	return nil

@@ -37,6 +37,15 @@ func TestSupervisorHelperProcess(t *testing.T) {
 	}
 
 	switch {
+	case strings.HasPrefix(mode, "newer:"):
+		// An `update --apply` installs 9.9.9 while this child runs.
+		_ = update.SavePending(stateDir, update.PendingUpdate{FromVersion: "0.7.1", ToVersion: "9.9.9"})
+		if mode == "newer:crash" {
+			_ = os.WriteFile(markerFile, []byte("sleep_ok:20\n"), 0o600)
+			os.Exit(2)
+		}
+		time.Sleep(3 * time.Second)
+		os.Exit(0)
 	case strings.HasPrefix(mode, "sleep_ok:"):
 		ms, _ := strconv.Atoi(strings.TrimPrefix(mode, "sleep_ok:"))
 		time.Sleep(time.Duration(ms) * time.Millisecond)
@@ -210,4 +219,41 @@ func TestSupervisorExitCodeClassification(t *testing.T) {
 			t.Fatalf("exit 75 handoff failed: code=%d out=%q", code, out.String())
 		}
 	})
+}
+
+func TestSupervisorLeavesANewerUnstartedUpdateAlone(t *testing.T) {
+	for _, mode := range []string{"newer:crash", "newer:healthy"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			stateDir := filepath.Join(dir, "state")
+			if err := update.SavePending(stateDir, update.PendingUpdate{FromVersion: "0.7.0", ToVersion: "0.7.1"}); err != nil {
+				t.Fatal(err)
+			}
+			marker := filepath.Join(dir, "mode.txt")
+			_ = os.WriteFile(marker, []byte(mode+"\n"), 0o600)
+			t.Setenv("GO_WANT_SUPERVISOR_HELPER", "1")
+			t.Setenv("SUPERVISOR_HELPER_MARKER", marker)
+			t.Setenv("SUPERVISOR_HELPER_STATEDIR", stateDir)
+
+			// The window must elapse while the first child is still running, and
+			// never for the restarted one (a -race child takes over 1 s to exit).
+			window := time.Minute
+			if mode == "newer:healthy" {
+				window = 1500 * time.Millisecond
+			}
+			code := Run(context.Background(), Options{
+				BinaryPath: os.Args[0], Args: []string{"-test.run=TestSupervisorHelperProcess"}, StateDir: stateDir,
+				HealthWindow: window, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{},
+			})
+			if code != 0 {
+				t.Fatalf("code = %d", code)
+			}
+			if update.IsBlacklisted(stateDir, "9.9.9") {
+				t.Fatal("an unstarted version was blacklisted")
+			}
+			if p, ok := update.LoadPending(stateDir); !ok || p.ToVersion != "9.9.9" {
+				t.Fatalf("pending = %+v, %v; want 9.9.9 still unconfirmed", p, ok)
+			}
+		})
+	}
 }

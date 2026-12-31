@@ -61,3 +61,5 @@ func IsLocked(path string) bool {
 	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 	return false
 }
+
+func isSharingViolation(error) bool { return false }
