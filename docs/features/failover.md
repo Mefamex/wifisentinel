@@ -3,7 +3,7 @@
 > **What It Does:** Switches to a safe backup saved network when target is portal-blocked/exhausted/unavailable; returns to the primary network with hysteresis. A network the user joined is kept.  
 > **Status:** Experimental (Linux: verified live between two real networks; Windows and macOS not yet)  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `9494827` (+ `feat/rssi-candidate-ranking`)  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/flow ./internal/state -run 'Candidate|Backup|Retried|Return|Portal|Metered|NoIP|Chosen' -count=1`
 
 ## Invariants

@@ -3,7 +3,7 @@
 > **What It Does:** `run`, `once`, `stop` and `run --replace`: one running instance per user, started by the user.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-27, v0.10.0  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/lockfile/ -count=1`
 
 ## 1. Invariants (DO NOT)
@@ -12,9 +12,9 @@
 - Plain `run` never takes over: it exits with code 4.
 
 ## 2. How It Works
-1. `run` takes a lock file and writes the instance data next to it.
+1. `run` takes a lock file and writes the instance data next to it, before it asks the system about the adapter, and listens for `stop` from then on.
 2. `run --replace` and `stop` write a stop request for that instance and wait up to 15 s for the lock.
-3. The running instance sees the request, saves its state (rate limits included) and exits.
+3. The running instance sees the request, saves its state (rate limits included) and exits. `stop` also stops a new version that takes over after an update.
 4. `once` does one check and repair and exits; it takes the same lock.
 5. Ctrl+C, SIGTERM and closing the terminal (SIGHUP, unless started with `nohup`) stop it the same way.
 

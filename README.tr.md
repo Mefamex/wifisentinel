@@ -8,7 +8,7 @@
 | **Web**      | [https://mefamex.com](https://mefamex.com)                                      |
 | **Lisans**   | MIT                                                                             |
 | **Oluşturma**| 2026-12-08                                                                      |
-| **Güncel**   | 2026-12-28                                                                      |
+| **Güncel**   | 2026-12-31                                                                      |
 | **Teknoloji**| Go 1.27+; CGO_ENABLED=0 tek binary                                              |
 | **Platform** | Linux (doğrulanmış); Windows, macOS (deneysel); amd64 + arm64                  |
 | **Durum**    | Erken geliştirme (v0.x); bkz. [CHANGELOG](./CHANGELOG.md)                        |

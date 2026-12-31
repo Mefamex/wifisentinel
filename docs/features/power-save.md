@@ -3,7 +3,7 @@
 > **What It Does:** Turns Wi-Fi power saving off, only when asked with `disable_power_save: true`.  
 > **Status:** Active (opt-in)  
 > **Private notes:** No  
-> **Last verified:** 2026-12-27, v0.10.0  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/flow ./internal/wifi -run PowerSave -count=1`
 
 ## 1. Invariants (DO NOT)

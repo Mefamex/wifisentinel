@@ -3,7 +3,7 @@
 > **What It Does:** Waits a bounded grace period on newly connected or captive-portal networks before any recovery; never disconnects/radio-cycles a portal network.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/state/ -run 'Portal|NoIP' -count=1`
 
 ## 1. Invariants (DO NOT)
