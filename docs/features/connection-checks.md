@@ -3,7 +3,7 @@
 > **What It Does:** Measures whether Wi-Fi really works: link (L2), IP address (L3), DNS and internet (L7). It only reads.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-27, v0.10.0  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/probe/ -count=1`
 
 ## 1. Invariants (DO NOT)
@@ -12,7 +12,7 @@
 - A failure of DNS alone is not a dead connection.
 
 ## 2. How It Works
-`wifisentinel doctor` checks the config file and its permissions, the OS tools, the network, the single instance and (Windows) elevation. It exits 1 if a check fails and changes nothing.
+`wifisentinel doctor` checks the config file and its permissions, the OS tools, the network, the single instance and (Windows) elevation. It exits 1 if a check fails and changes nothing. Without a wireless adapter the radio, address and internet checks are left out.
 
 1. L2: the adapter reports connected / disconnected / no device / permission denied.
 2. L3: an IPv4 or global IPv6 address.

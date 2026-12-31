@@ -3,7 +3,7 @@
 > **What It Does:** One YAML file with safe defaults; show, change, create and apply presets from the command line.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-27, v0.10.0  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/config/ -count=1`
 
 ## 1. Invariants (DO NOT)

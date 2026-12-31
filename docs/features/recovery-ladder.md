@@ -3,7 +3,7 @@
 > **What It Does:** Runs bounded, escalating recovery for disconnected or L7-dead networks, protecting portal networks + rate limits.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/state/ -run 'Ladder|Recovery|Reconnect|NoIP|Grace|Cooldown|NoDevice|DNS' -count=1`
 
 ## Invariants (DO NOT)

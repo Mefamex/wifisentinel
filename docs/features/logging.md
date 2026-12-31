@@ -3,7 +3,7 @@
 > **What It Does:** Records what the daemon saw, what it decided, what it did and why, in two log files per day and as short lines in the terminal.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `75cd9ec`  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/flow ./internal/logx -run 'Decision|Log|Detail|Outage|Healthy|Diagnos|Heartbeat|Signal|Unclean|Redactor|Daily|Prune|Console' -count=1`
 
 ---

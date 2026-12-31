@@ -3,7 +3,7 @@
 > **What It Does:** Keeps official GitHub Release installations of WiFi Sentinel up to date automatically (opt-out) after a 72-hour soak window, verifying `checksums.txt` SHA-256, exact `version` output, and built-in offline `wifisentinel self-test` before handing off to a foreground supervisor with automatic rollback.  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-30 (`772ae2a` + the clock fix)  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test -race -count=1 ./internal/update ./internal/flow ./internal/selftest ./internal/supervisor ./internal/cli`
 
 ---
@@ -36,14 +36,14 @@
    - Saves the current binary as versioned `<exe>.old-<fromVersion>` (avoiding Windows file-lock collisions across consecutive updates) and installs the candidate.
    - On first update, the running process becomes a depth-1 foreground supervisor (Linux `Pdeathsig` + `runtime.LockOSThread`, Windows Job Object `KILL_ON_JOB_CLOSE`, macOS parent pipe EOF). On subsequent updates, the supervised child exits with code `75` so the same supervisor starts the newer binary without nesting deeper.
    - Startup `attempts` are persisted at the very start of `run` before loading config; clean exits decrement the counter. After 90 seconds the version is confirmed: the confirmation waits up to 5 minutes for a running `update --apply`, confirms only its own version, removes `.old-*` and `.failed-*` backups and never an unfinished download. If a new version crashes or exits `2` before 90 seconds, the supervisor blacklists it in `state_dir/failed-updates.json`, restores `<exe>.old-<fromVersion>` and `machine.json.pre-update`, prints a notice, and restarts the previous version.
+   - The supervisor judges only the version it started. A newer one installed meanwhile is neither confirmed nor blacklisted: it is started and gets its own 90 seconds.
 
 ---
 
 ## 3. Security Model and Residual Risk
 
 - **What is protected:** Corrupted/truncated downloads, captive-portal or MITM tampering, downgrade/prerelease tricks, package-managed directory overwrites, and crashing releases.
-- **No separate signing key (owner decision, 2026-12-30: not critical enough).**
-- **Residual risk (no offline signing key in v0.7.0):** `v0.7.0` relies on GitHub immutable releases, 2FA/passkey account protection, SHA-pinned GitHub Actions workflows, and the 72-hour soak window rather than a separate offline signing key. A compromised GitHub account, token, or release workflow could publish a malicious release that would roll out automatically if not noticed and deleted within 72 hours. Users who prefer manual updates can disable automatic installation at any time with `wifisentinel settings set auto_update_enabled false`.
+- **Residual risk:** there is no separate offline signing key (owner decision, 2026-12-30: not critical enough). Updates rely on GitHub immutable releases, 2FA/passkey account protection, SHA-pinned GitHub Actions workflows, and the 72-hour soak window rather than a separate offline signing key. A compromised GitHub account, token, or release workflow could publish a malicious release that would roll out automatically if not noticed and deleted within 72 hours. Users who prefer manual updates can disable automatic installation at any time with `wifisentinel settings set auto_update_enabled false`.
 
 ---
 

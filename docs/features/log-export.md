@@ -3,7 +3,7 @@
 > **What It Does:** Builds a redacted support bundle from the newest 7 short and 2 detailed log files; shows preview; asks confirmation (or `--yes`).  
 > **Status:** Active  
 > **Private notes:** No  
-> **Last verified:** 2026-12-24, commit `c21a478` (v0.4.0)  
+> **Last verified:** 2026-12-31, v0.12.4  
 > **Verification command:** `go test ./internal/logx/ -count=1`
 
 ## Invariants
