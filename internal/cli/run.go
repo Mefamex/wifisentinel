@@ -84,20 +84,26 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 
 	adapter := testOverrideAdapter(wifi.New())
 
-	device, _ := wifi.Device(ctx, adapter, cfg.Device)
-
 	// First run: no config file yet; run on safe defaults + tell the user.
-	if !configFileExists() {
-		a.printf("%s", a.t("cli.run.using_defaults"))
+	firstRunNotice := func() {
+		if !configFileExists() {
+			a.printf("%s", a.t("cli.run.using_defaults"))
+		}
 	}
-
-	// First-run / no-connection checks.
-	status, _ := adapter.Status(ctx, device)
-	if !status.Connected && !status.PermissionDenied && cfg.SSID == "" {
-		if once {
+	// noConnection reports a start without any network to work with.
+	noConnection := func(c context.Context) bool {
+		device, _ := wifi.Device(c, adapter, cfg.Device)
+		status, _ := adapter.Status(c, device)
+		// A cancelled query (Ctrl+C) says nothing about the connection.
+		return c.Err() == nil && !status.Connected && !status.PermissionDenied && cfg.SSID == ""
+	}
+	// The daemon asks only after it holds its lock (see OnLockAcquired), so
+	// that `stop` finds it while the system is still answering.
+	if once {
+		firstRunNotice()
+		if noConnection(ctx) {
 			return a.failf(ExitNoConnection, "%s", a.t("cli.run.once_no_conn"))
 		}
-		a.printf("%s", a.t("cli.run.warn_no_conn"))
 	}
 
 	// Logging.
@@ -162,13 +168,16 @@ func (a *App) cmdRun(ctx context.Context, args []string, once bool) (exitCode in
 		Paths:    paths,
 		Adapter:  adapter,
 		Logger:   logger,
-		Device:   device,
 		Once:     once,
 		Replace:  replace,
 		LockWait: lockWait,
 		Probe:    testOverrideProbe(),
 		OnLockAcquired: func() {
 			update.CleanupOnStartup(initialExePath, paths.StateDir)
+			firstRunNotice()
+			if noConnection(runCtx) {
+				a.printf("%s", a.t("cli.run.warn_no_conn"))
+			}
 		},
 		UpdateCheck: func(c context.Context) update.Result {
 			// With auto-update the wait timer asks GitHub itself; a day-old

@@ -14,6 +14,7 @@
 
 ## Unreleased
 
+- **`stop` right after `run`:** it could answer "not running" while the program was still starting, which then kept running. The program now marks itself as running before it asks the system about the adapter.
 - **`doctor` without a Wi-Fi adapter:** it no longer reports the radio as on and the details as readable; it says in your language that no wireless device was found.
 - **Windows, update:** installing a new version could fail with "version command failed" because the virus scanner holds back the first run of a new file longer than the 10 seconds allowed. The limit is now 90 seconds. Copies up to 0.12.3 on such a computer must be updated by hand once.
 - **Update waiting period:** the 72 hours are now measured with GitHub's clock. A wrong computer clock could make the wait last for months, or end it early.

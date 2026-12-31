@@ -93,15 +93,6 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	logger := incident.Attach(opts.Logger)
 	detail := newDetailLog(logger, incident)
 
-	device, err := resolveDevice(ctx, opts.Adapter, opts.Cfg.Device, opts.Device)
-	if err != nil {
-		if opts.Once {
-			return fmt.Errorf("%w: %v", ErrNoConnection, err)
-		}
-		logger.Warn("no wireless device; will retry", "err", err)
-		device = opts.Cfg.Device
-	}
-
 	lock, meta, err := acquireDaemonLock(ctx, opts)
 	if err != nil {
 		return err
@@ -112,6 +103,19 @@ func RunDaemon(ctx context.Context, opts Options) error {
 	}()
 	if !opts.Once && opts.OnLockAcquired != nil {
 		opts.OnLockAcquired()
+	}
+
+	// Only after the lock: these queries take seconds on some systems, and
+	// `stop` must already find this instance.
+	device, err := resolveDevice(ctx, opts.Adapter, opts.Cfg.Device, opts.Device)
+	if err != nil {
+		if opts.Once {
+			return fmt.Errorf("%w: %v", ErrNoConnection, err)
+		}
+		if ctx.Err() == nil {
+			logger.Warn("no wireless device; will retry", "err", err)
+		}
+		device = opts.Cfg.Device
 	}
 
 	daemonCtx, cancelDaemon := context.WithCancel(detail.watch(ctx))
