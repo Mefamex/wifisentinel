@@ -85,7 +85,7 @@ func Run(ctx context.Context, opts Options) int {
 
 	for {
 		pending, hasPending := update.LoadPending(opts.StateDir)
-		exitCode, userStopped, startErr := runChildOnce(ctx, opts, hasPending, healthWindow, sessionFailed)
+		exitCode, userStopped, startErr := runChildOnce(ctx, opts, pending.ToVersion, healthWindow, sessionFailed)
 		if startErr != nil {
 			// Failed to even spawn the new binary (e.g. corrupt executable):
 			// roll back if an update is pending.
@@ -147,6 +147,11 @@ func Run(ctx context.Context, opts Options) int {
 		// the user's config): if update-pending.json is still present, the health
 		// window has not elapsed -> roll back, blacklist, and restart old version.
 		if curPending, stillPending := update.LoadPending(opts.StateDir); stillPending {
+			// Installed while the child ran: it has not been started, so it is
+			// neither at fault nor healthy. Start it.
+			if curPending.ToVersion != pending.ToVersion {
+				continue
+			}
 			reason := fmt.Sprintf("exited with code %d before health window elapsed", exitCode)
 			fromVer, rbErr := update.RollbackPending(opts.StateDir, reason)
 			if rbErr == nil || errors.Is(rbErr, update.ErrBlacklistWriteFailed) {
@@ -165,7 +170,9 @@ func Run(ctx context.Context, opts Options) int {
 	}
 }
 
-func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWindow time.Duration, sessionFailed []string) (int, bool, error) {
+// runChildOnce runs one child. pendingVersion is the unconfirmed update it was
+// started as, or "".
+func runChildOnce(ctx context.Context, opts Options, pendingVersion string, healthWindow time.Duration, sessionFailed []string) (int, bool, error) {
 	sigCh := make(chan os.Signal, 4)
 	signal.Notify(sigCh, supervisorSignals()...)
 	defer signal.Stop(sigCh)
@@ -231,7 +238,7 @@ func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWind
 
 	var healthTimer *time.Timer
 	var healthC <-chan time.Time
-	if hasPending {
+	if pendingVersion != "" {
 		healthTimer = time.NewTimer(healthWindow)
 		defer healthTimer.Stop()
 		healthC = healthTimer.C
@@ -243,9 +250,9 @@ func runChildOnce(ctx context.Context, opts Options, hasPending bool, healthWind
 			healthC = nil
 			// In the background: it waits for a running `update --apply`,
 			// and signals must still reach the child meanwhile.
-			if p, ok := update.LoadPending(opts.StateDir); ok {
-				go func() { _ = update.CompletePending(opts.StateDir, p.ToVersion) }()
-			}
+			// Only the version this child runs: a newer one installed
+			// meanwhile has not started yet.
+			go func() { _ = update.CompletePending(opts.StateDir, pendingVersion) }()
 		case sig := <-sigCh:
 			userStopped.Store(true)
 			forwardSignal(cmd, sig)

@@ -325,7 +325,7 @@ func RenameReplacing(from, to string) error { return renameReplacing(from, to, o
 func renameReplacing(from, to string, rename func(string, string) error) error {
 	var err error
 	for attempt := 0; attempt < 50; attempt++ {
-		if err = rename(from, to); err == nil || !errors.Is(err, fs.ErrPermission) {
+		if err = rename(from, to); err == nil || !errors.Is(err, fs.ErrPermission) && !isSharingViolation(err) {
 			return err
 		}
 		time.Sleep(20 * time.Millisecond)

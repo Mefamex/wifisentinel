@@ -16,6 +16,8 @@ var ErrLocked = errors.New("another wifisentinel instance is already running")
 // syscall package does not export it.
 const errorSharingViolation syscall.Errno = 32
 
+func isSharingViolation(err error) bool { return errors.Is(err, errorSharingViolation) }
+
 // Lock is an acquired exclusive file handle.
 type Lock struct {
 	handle syscall.Handle

@@ -45,3 +45,5 @@ func IsLocked(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+func isSharingViolation(error) bool { return false }
