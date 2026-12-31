@@ -1,4 +1,4 @@
-# Agent decisions made overnight - 2026-12-31 (waiting for the owner's approval)
+# Agent decisions made overnight - 2026-12-31 (approved by the owner)
 
 | # | Decision | Why | Undo |
 | :-: | :--- | :--- | :--- |
@@ -8,3 +8,5 @@
 | 4 | `stop` during a Windows update handoff stays unchanged (noted in TODO) | The new file is already scanned during verification, so the gap is unlikely to grow | fix if seen on a real device |
 | 5 | The test VM was not reverted to a snapshot; only our own files and snapshot were removed | Two other sessions were working in the same VM and a revert would have erased their work | the older snapshots are still there |
 | 6 | Published v0.12.4 | Windows copies could not update at all | releases are immutable; fix forward |
+
+The owner approved all six on 2026-12-31 and added that such decisions need no approval. For no. 5: once the other sessions had finished, the owner asked for the revert; the VM went back to `temiz` without a new snapshot.
